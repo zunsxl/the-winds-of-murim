@@ -55,6 +55,7 @@ from check_gpu import PIXEL, SIZE, VIEWS  # noqa: E402
 from check_solids import Solid  # noqa: E402,F401  part of the API
 
 SHOWN = .5
+BENDS = 'PickUp', 'PutDown', 'TakeOff', 'PutOn'
 CLIPS = ROOT / 'Saved/ResidentMoves/clips'
 LIMITS = {
     'slide': 2., 'scuff': 10., 'floor': 5.,                # mm
@@ -543,6 +544,8 @@ def load(person, move):
     clip = Clip(move, worlds, loop, fact.get('kind', ''), fact.get('cycleCm', 0.), fact.get('plant', {}))
     check_solids.furnish(clip, facts, fact)
     check_solids.carry(person, clip, fact)
+    if move in BENDS:                                      # the game spreads the ground there, see SpreadGround in MurimResidentActorMoves.cpp
+        clip.top = check_solids.Top(0., 0., -.004, 1.5, 1.5)
     return clip
 
 

@@ -67,7 +67,7 @@ LIVE = {
     'Stumble': dict(length=360, orders=tuple((90 * k, f'Stumble {side}') for k, side in enumerate(('front', 'back', 'left', 'right')))),
     'Work': dict(length=190, orders=((0, 'Work'), (140, 'Rest'))),
     'Sweep': dict(bare=True, length=190, orders=((0, 'Sweep'), (140, 'Rest'))),
-    'PickUp': dict(bare=True, length=300, orders=((0, 'PickUp'), (100, 'PutDown'), (190, '?PutOn'))),
+    'PickUp': dict(bare=True, length=200, orders=((0, 'PickUp'), (100, 'PutDown'), (190, '?PutOn'))),
     'TakeOff': dict(bare=True, length=120, orders=((0, 'TakeOff'), (20, 'PutOn'))),
     'Salute': dict(length=90, orders=((0, 'Salute'),)),
     'GestureOut': dict(length=190, orders=((0, 'GestureOut'), (140, 'Rest'))),
@@ -166,7 +166,7 @@ def live_take(person, name, args, helped=True):
     start = start_of(spot, top)
     back = round(math.remainder(spot['yaw'] + 170., 360.), 1)
     wait = person['moves'].get('TakeOff', {}).get('frames', 0) if act.get('bare') else 0
-    length = act['length'] + wait
+    length = act['length'] + wait + any('PutOn' in text for _, text in act['orders']) * person['moves'].get('PutOn', {}).get('frames', 0)
     orders = [(frame + wait * (frame > 0), '?' * text.startswith('?') + f"murim.Residents.Do {person['id']} " + text.lstrip('?').format(back=back))
               for frame, text in act['orders']]
     orders.insert(0, (0, f'murim.Residents.SurfaceHelp {int(helped)}'))
@@ -583,6 +583,11 @@ class Player:
         actor, _ = self.people[one['mesh']]
         actor.set_actor_location_and_rotation(ue.Vector(*at), ue.Rotator(pitch=0., yaw=yaw, roll=0.), False, True)
 
+    def tidy(self, one):
+        """What somebody left on the ground must not lie about in the next take."""
+        for piece in self.people[one['mesh']][0].get_components_by_class(ue.StaticMeshComponent):
+            piece.set_visibility(False)
+
     def run(self, command):
         ue.SystemLibrary.execute_console_command(self.world, command)
 
@@ -676,6 +681,8 @@ def act(player, one, index, raw):
             player.run(order)
         found.append(rows)
     player.put(one, *home)
+    if one['live']:
+        player.tidy(one)
     (raw / f'{index:03d}.json').write_text(json.dumps(dict(parts=found)), encoding='utf8')
 
 
