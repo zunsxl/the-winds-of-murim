@@ -701,14 +701,23 @@ def say(text):
     ue.log('[RES] ' + text)
 
 
+def fit_file(path):
+    """One file of resident_fits as a module. Unreal does not put the folder on its path."""
+    plan = importlib.util.spec_from_file_location(f'resident_fit_{path.stem}', path)
+    found = importlib.util.module_from_spec(plan)
+    plan.loader.exec_module(found)
+    return found
+
+
 def read_fits(folder=None):
-    """({(person, slot): {stage: HLSL}}, {person: {slot: values}}) from rNN.py: FIT and OWN. See resident_fits/README.md."""
-    fits, own = {}, {}
+    """({(person, slot): {stage: HLSL}}, {person: {slot: values}}) from rNN.py: FIT, LIDS and OWN. See resident_fits/README.md."""
+    fits, own, lids = {}, {}, fit_file(FITS / 'lids.py')
     for path in sorted((folder or FITS).glob('r[0-9][0-9].py')):
-        i, plan = int(path.stem[1:]), importlib.util.spec_from_file_location(f'resident_fit_{path.stem}', path)
-        found = importlib.util.module_from_spec(plan)
-        plan.loader.exec_module(found)
-        for slot, steps in getattr(found, 'FIT', {}).items():
+        i, found = int(path.stem[1:]), fit_file(path)
+        slots = dict(getattr(found, 'FIT', {}))
+        for slot, numbers in getattr(found, 'LIDS', {}).items():
+            slots[slot] = lids.shut(slots.get(slot, {}), numbers)
+        for slot, steps in slots.items():
             if unknown := set(steps) - set(STAGES):
                 raise ValueError(f'{path.name} {slot} has unknown stages {sorted(unknown)}')
             fits[i, slot] = {stage: text.strip() for stage, text in steps.items()}

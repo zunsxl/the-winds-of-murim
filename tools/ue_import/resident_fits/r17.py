@@ -174,36 +174,15 @@ DENT = '''{
     }
 }'''
 FIT['Orchard']['bend'] += DENT
-# ---- closed lids
-# On a closed eye the dark rim and crease of the open one stay behind as an almond in the middle of the lid. As the lid shuts, give
-# it one skin colour and an even curve, and one dark line where the lashes of both lids meet. Nothing changes on an open eye.
-LIDS = '''
-// Closed lids. x across, h above the edge of the upper lid, l below that of the lower one, on the open eye in bind cm.
-float lid = 0, lash = 0; float3 round = float3(0, 1, 0);
-[branch] if (Shut > .01) {
-    static const float3 eye[2] = {float3(4.264, 6.893, 147.066), float3(-2.200, 7.314, 146.932)};
-    static const float4 upper[2] = {float4(0.020, -0.167, 0.008, 0.257), float4(-0.040, -0.184, 0.055, 0.260)}, lower[2] = {float4(0.058, 0.130, -0.007, -0.347), float4(-0.062, 0.077, 0.164, -0.300)};
-    static const float2 ends[2] = {float2(-1.370, 1.290), float2(-1.490, 1.170)};
-    static const float drop[2] = {0.52, 0.49};      // cm that the edge comes down
-    int k = Rest.x > .5 * (eye[0].x + eye[1].x) ? 0 : 1;
-    float3 p = Rest - eye[k];
-    float x = clamp(p.x, ends[k].x, ends[k].y), past = abs(p.x - x);
-    float h = p.z - dot(upper[k], float4(x * x * x, x * x, x, 1)), l = dot(lower[k], float4(x * x * x, x * x, x, 1)) - p.z;
-    float closed = smoothstep(.35, .95, Shut) * smoothstep(-.4, .1, p.y);
-    float taper = 1 - smoothstep(0, .28, past);
-    lid = closed * (1 - smoothstep(.1, .5, past)) * (1 - smoothstep(.6, 1, h / (1 - .16 * min(p.x * p.x, 2.6)))) * (1 - smoothstep(0, .12, l));
-    float corner = abs(2 * x - ends[k].x - ends[k].y) / (ends[k].y - ends[k].x), wide = 1 - .7 * corner * corner * corner;
-    lash = closed * taper * (1 - smoothstep(.09 * wide, .25 * wide, h)) * (1 - smoothstep(.02, .1, l));
-    round = normalize(float3(p.x, 1.9, .5 * (p.z - drop[k] * (1 - smoothstep(.15, 1, h)))));
-}
-'''
-SHUT_PAINT = '{' + LIDS + '''
-c = lerp(c, float3(0.222, 0.090, 0.053), .8 * lid);
-c = lerp(c, float3(.016, .011, .009), .93 * lash);
-r = lerp(r, .62, max(lid, lash));
-}'''
-SHUT_BEND = '{' + LIDS + '''
-n = normalize(lerp(n, Side * dot(float3(0.996, -0.057, 0.066), round) + Ahead * dot(float3(0.070, 0.977, -0.204), round) + Up * dot(float3(-0.052, 0.208, 0.977), round), .85 * lid));
-}'''
-_face = dict(FIT.get('Orchard_Face', {}))
-FIT['Orchard_Face'] = dict(_face, paint=_face.get('paint', '') + SHUT_PAINT, bend=_face.get('bend', '') + SHUT_BEND)
+
+# Closed lids, see lids.py. One entry per eye, the person's left first, bind cm.
+LIDS = {'Orchard_Face': dict(
+    eye='float3(4.264, 6.893, 147.066), float3(-2.200, 7.314, 146.932)',
+    upper='float4(0.020, -0.167, 0.008, 0.257), float4(-0.040, -0.184, 0.055, 0.260)',
+    lower='float4(0.058, 0.130, -0.007, -0.347), float4(-0.062, 0.077, 0.164, -0.300)',
+    ends='float2(-1.370, 1.290), float2(-1.490, 1.170)',
+    drop='0.52, 0.49',
+    skin='float3(0.222, 0.090, 0.053)',
+    side='float3(0.996, -0.057, 0.066)',
+    ahead='float3(0.070, 0.977, -0.204)',
+    up='float3(-0.052, 0.208, 0.977)')}

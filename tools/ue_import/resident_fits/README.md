@@ -7,6 +7,8 @@ OWN = {'Cook': dict(HandLeast=.62)}          # {slot without M_SJ2_: values}, la
 FIT = {'Hemp': dict(move='...', paint='...', bend='...')}      # {slot: {stage: HLSL}}
 ```
 
+`LIDS = {'Dyer_Face': dict(eye=..., upper=..., ...)}` adds the closed lids of [lids.py](lids.py) with that person's numbers.
+
 | Stage | Surfaces | Changes | May read |
 |---|---|---|---|
 | `move` | Cloth and body | `float3 o`, cm along the axes of the standing mesh: +X is the person's left, +Y forward, +Z up | `Rest`, `Main`, `Detail` |
