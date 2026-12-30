@@ -35,6 +35,7 @@ SHUT = None              # the slot of custom primitive data that tells how far 
 PLAIN_SHADOW = False     # hair casts the shadow of the plain cut-out. The dither leaves grains on the skin under a bright sun
 EYE_SCATTERS = True      # light under the white of the eye. The engine works in blocks of 8 pixels, which showed in dark irises
 TUNE = {}                # {slot without M_SJ2_, or parent, or Face: values}, laid over those of the recipe
+WARDROBE = None          # only the game supplies panels, loads and per-person colour
 OVERHEAD = 0.            # share of the mirror taken from the sky high overhead, which an eye that looks up would show on its pupil
 NOTES = {                # goes into every record, for the reviewers
     'eyes': f'An iris refracted under a clear film. The film mirrors the open sky {PEAK:g} times as strongly as water, and '
@@ -371,6 +372,8 @@ def body():
         return (w / max(dot(w, 1), 1) * Cloth + trim) * bare;''',
                  Rgb=maps['CLS'], A=maps['CLS'].a, Msk=maps['MSK'], Cloth=g.scalar('Cloth', 1.),
                  HempTrim=g.scalar('HempTrim', 0.), LacquerTrim=g.scalar('LacquerTrim', 0.))
+    if WARDROBE:
+        maps['D'] = WARDROBE.body(g, maps, cls, rest, atlas, flat('MSK'))
     relief = g.scalar('WeaveRelief', 1.)
     normal = g.code('Weave and pores over the sculpted normal', 3, '''
         float2 weave = H.xy / max(H.z, .2) * W.x + S.xy / max(S.z, .2) * W.y
@@ -726,7 +729,8 @@ def coat_threads(g):
 
 
 def tile():
-    g = Graph(f'{BASE}/M_SJ2_Tile', two_sided=True)
+    clip = dict(blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5) if WARDROBE else {}
+    g = Graph(f'{BASE}/M_SJ2_Tile', two_sided=True, **clip)
     if EXPOSED is not None:
         cloth_clearance(g)
     uv = g.code('Tile coordinates', 2, 'return lerp(Main, Detail * .1 / max(Width, 1e-3), UseDetail);',
@@ -739,6 +743,8 @@ def tile():
     on = g.code('Where folds are added', 1, 'return max(step(1e-5, Detail.x), Everywhere);', Detail=g.uv(1),
                 Everywhere=g.scalar('FoldEverywhere', 0.))
     dye = Dye(g)
+    if WARDROBE:
+        dye.rgb = WARDROBE.tile(g, Wire, dye.rgb)
     level = None if GARMENT_LOD is None else g.scalar('GarmentLod', 0., 'Look', use_custom_primitive_data=True,
                                                        primitive_data_index=GARMENT_LOD)
     plate = plate_relief(g, level)
@@ -843,6 +849,9 @@ def lock():
     uv = g.uv(0)
     da, hrt, flow = (g.texture(tag, flat(tag), uv) for tag in ('DA', 'HRT', 'FLOW'))
     dye, wet, raw = Dye(g), wetness(g), g.node('VertexColor')
+    share, ashen = Wire(raw, 'A'), g.scalar('Ashen', 0.)
+    if WARDROBE:
+        dye.rgb, share, ashen = WARDROBE.locks(g, dye.rgb, share, ashen)
     # The dye's alpha is the share of grey strands. A strand is grey when its ID falls below it.
     # The first few are only part grey, or they would flash white on black. Same recipe as hair.py uses in Blender.
     colour = g.code('Dye, grey strands, root and depth', 3, '''
@@ -871,13 +880,13 @@ def lock():
         shade *= 1 - WhiskerRoot * whisker * (1 - smoothstep(.47, .68, laneV));
         c *= lerp(Da, .42, Soft) * shade * lerp(1 - Vary, 1 + Vary, frac(id * 7.31));
         c = lerp(c, dot(c, float3(.3, .59, .11)) * float3(1.25, 1, .78), (frac(id * 3.7) - .5) * Warm);
-        return saturate(c) * lerp(1, .6, Wet);''', Hrt=hrt, Da=da, Dye=dye.rgb, Share=Wire(raw, 'A'),
+        return saturate(c) * lerp(1, .6, Wet);''', Hrt=hrt, Da=da, Dye=dye.rgb, Share=share,
                     Atlas=uv, GreyBlend=g.scalar('GreyBlend', 0.),
                     WhiskerEven=g.scalar('WhiskerEven', 0.), WhiskerRoot=g.scalar('WhiskerRoot', 0.),
                     LockLift=g.scalar('LockLift', 0.), LockGrey=g.scalar('LockGrey', 0.),
                     Floor=g.scalar('Floor', .002), Root=g.scalar('RootTone', .68), Tip=g.scalar('TipTone', 1.),
                     Vary=g.scalar('StrandVary', .14), Warm=g.scalar('StrandWarm', .25), Wet=wet,
-                    Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.), Dark=g.scalar('Dark', 1.), Ashen=g.scalar('Ashen', 0.),
+                    Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.), Dark=g.scalar('Dark', 1.), Ashen=ashen,
                     DarkFrom=g.scalar('DarkFrom', .16), DarkTo=g.scalar('DarkTo', .3))
     along = g.code('Towards the root', 2, 'return normalize(1 - Flow.rg * 2 + float2(1e-4, 0));', Flow=flow)
     slab = g.closure('SlabBSDF', {
@@ -1102,6 +1111,8 @@ def tile_recipe(find, root, name, new):
     """Cloth, leather, metal and the like, with the folds of the second pass."""
     kind = name if new else OLD.get(name, 'Hemp')
     values = dict(TILES.get(kind, TILES['Hemp']), WidthM=tile_info().get(kind, {}).get('width_m', .1), **(dict(UseDetail=1., UseWear=1.) if new else {}))
+    if WARDROBE:
+        values['ClothSlot'] = WARDROBE.SLOTS.index(kind)
     maps = find(('D', 'N', 'ORM'), root, name)
     if new and kind in FOLDS:
         large, slope, rub, deep, uneven = FOLDS[kind]
@@ -1122,6 +1133,8 @@ def recipe(slot, p):
     if name in (p.key, p.key + '_Face'):
         face = name.endswith('_Face')
         maps = find(('D', 'N', 'ORM', 'MSK', 'CLS'), root / p.key, name)
+        if WARDROBE and not face:
+            maps['Garment'] = WARDROBE.mask(p.key)
         return 'Body', maps, dict(CmPerUV=29. if face else 205., Cloth=0. if face else 1., FindSkin=0. if new or face else 1., **(dict(UseDetail=1.) if new and not face else {}))
     if name in ('Hair', 'Fibres', 'Lash'):
         return strands(find, root, name)

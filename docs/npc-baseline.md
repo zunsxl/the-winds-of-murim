@@ -70,7 +70,7 @@ What decides is **whether someone is settled or passing through once**, never wh
 
 **Time leaves them alone.** Nobody ages, is born or dies of old age.
 
-**Faces.** The city is filled from the **24 people we already have**, in varied colours, and no new faces are made ([DEC-176](decisions.md#character-direction)). With 250 residents and 60 visitors, about 13 people share each model.
+**Faces.** The city is filled from the **24 people we already have**, in varied colours, and no new faces are made ([DEC-176](decisions.md#character-direction)). The [look catalogue](specs/v0.4.0-technical-spec.md#9-permanent-looks) gives the 250 residents and 60 visitor slots fixed appearances. The three striking models each occur four times, the others 14 or 15 times. Only the 24 standing actors appear until crowd work begins.
 
 | What varies | How |
 |---|---|
@@ -311,7 +311,7 @@ The product rules above leave these to the Software Architect.
 - **Levels of detail for behaviour,** in the order the owner set, without breaking the no-popping rule.
 - **City data.** Homes, beds, posts and work points need records checked against the survey. The [activity schema](city-life-contract.md#one-connected-activity-per-zone) already holds working and waiting points for a zone.
 - **Beds for everyone.** Checked in the [resident data](../tools/shuangjin/population/README.md#beds). The furnished rooms hold 373 beds for 310 people, and nine residents in ten live within 100 m of work. The wharves have one bed for 20 workers, so most dock hands walk further.
-- **Colour variants.** The second pass already colours its hair, eyes, tools and newly built garments through a separate dye layer. Clothes painted on the body are only marked by kind of cloth, so they need a mask for each garment first. Check which hats and tools can come off.
+- **Colour variants.** [ART-048](specs/v0.4.0.md#art-048) adds separate weights for painted and woven garments. A lighter load removes only a tested assembly. Keep the hats, the contents of the fish seller's creel and anything gripped in a hand. See the [review](reviews/v0.4.0-looks/README.md) for the city readings and their limits.
 - **Visitor looks.** Decide how long a model in one set of colours rests before it returns as a new stranger.
 - **Saving.** Keep each person's memory in a form a later save system can store.
 

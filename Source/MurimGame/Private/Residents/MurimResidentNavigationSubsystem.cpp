@@ -8,6 +8,7 @@
 #include "Residents/MurimFootpathData.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentSubsystem.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
@@ -355,6 +356,10 @@ void UMurimResidentNavigationSubsystem::ResetWalks()
 		}
 	}
 	Walks.Reset();
+	if (UMurimResidentSubsystem* People = GetWorld()->GetSubsystem<UMurimResidentSubsystem>())
+	{
+		People->ResetLooks();
+	}
 }
 
 bool UMurimResidentNavigationSubsystem::ClearPassage(AMurimResidentActor& Walker, FWalk& Walk,

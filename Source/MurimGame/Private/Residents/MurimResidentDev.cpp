@@ -13,6 +13,7 @@
 #include "RenderingThread.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentLook.h"
 #include "Residents/MurimResidentMaterial.h"
 #include "Residents/MurimResidentNavigationSubsystem.h"
 #include "Residents/MurimResidentSubsystem.h"
@@ -48,6 +49,31 @@ const FAutoConsoleCommandWithWorldAndArgs
                         TEXT("Walk to a surveyed destination. Example: murim.Residents.Walk 1 D4-02_Training"),
                         FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RequestResidentWalk), ECVF_Cheat);
 
+void PreviewResidentLook(const TArray<FString>& Args, UWorld* World)
+{
+	auto* People = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
+	if (People && Args.Num() == 1)
+	{
+		if (Args[0] == TEXT("reset"))
+		{
+			People->ResetLooks();
+			return;
+		}
+		int32 Id = 0;
+		if (Args[0].IsNumeric() && LexTryParseString(Id, *Args[0]) && FString::FromInt(Id) == Args[0] &&
+		    People->ApplyLook(Id))
+		{
+			return;
+		}
+	}
+	UE_LOG(LogMurimGame, Warning, TEXT("Look refused. In a live city use murim.Residents.Look <1..310 or reset>"));
+}
+
+const FAutoConsoleCommandWithWorldAndArgs
+    ResidentLookCommand(TEXT("murim.Residents.Look"),
+                        TEXT("Preview one look on its standing model. Use reset to restore all 24."),
+                        FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&PreviewResidentLook), ECVF_Cheat);
+
 constexpr float MostHeldYawDeg = 90.0f;
 constexpr float MostHeldPitchDeg = 60.0f;
 
@@ -63,11 +89,11 @@ TAutoConsoleVariable<int32> CVarResidentForceLod(TEXT("murim.Residents.ForceLod"
                                                  TEXT("Detail level of every resident, 0 to 2. -1 goes by distance."));
 
 /** The console can refuse a value without a word to the caller, so whoever writes has to read it back. */
-template <typename TValue>
-void Write(TAutoConsoleVariable<TValue>& Variable, TValue Value)
+template <typename TValue> void Write(TAutoConsoleVariable<TValue>& Variable, TValue Value)
 {
 	const uint32 Now = static_cast<uint32>(Variable->GetFlags()) & static_cast<uint32>(ECVF_SetByMask);
-	const uint32 By = FMath::Max(Now, static_cast<uint32>(ECVF_SetByCode)); // Typed into the console, it stays that high
+	const uint32 By =
+	    FMath::Max(Now, static_cast<uint32>(ECVF_SetByCode)); // Typed into the console, it stays that high
 	Variable->Set(Value, static_cast<EConsoleVariableFlags>(By));
 }
 
@@ -114,6 +140,22 @@ bool MurimResidentDev::SetForcedLod(int32 Lod)
 	return GetForcedLod() == Wanted;
 }
 
+int32 MurimResidentDev::SetLook(UWorld* World, int32 LookId)
+{
+	auto* People = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
+	if (People && LookId >= 1 && LookId <= FMurimResidentLooks::Count && People->ApplyLook(LookId))
+	{
+		for (const AMurimResidentActor* Person : People->GetResidents())
+		{
+			if (IsValid(Person) && Person->GetLookId() == LookId)
+			{
+				return Person->GetResident().Id;
+			}
+		}
+	}
+	return INDEX_NONE;
+}
+
 void MurimResidentDev::Reset()
 {
 	SetFace(FFace{});
@@ -143,11 +185,12 @@ int32 RenderedResidentLod(const USkeletalMeshComponent& Mesh)
 	if (Object && Mesh.WasRecentlyRendered())
 	{
 		ENQUEUE_RENDER_COMMAND(MurimReadResidentLod)
-		([Object, &Lod](FRHICommandListImmediate&)
-		 {
-			 // With no dynamic data GetLOD() would report 0 even when there was nothing to draw.
-			 Lod = Object->HaveValidDynamicData() ? Object->GetLOD() : INDEX_NONE;
-		 });
+		(
+		    [Object, &Lod](FRHICommandListImmediate&)
+		    {
+			    // With no dynamic data GetLOD() would report 0 even when there was nothing to draw.
+			    Lod = Object->HaveValidDynamicData() ? Object->GetLOD() : INDEX_NONE;
+		    });
 		FlushRenderingCommands();
 	}
 	return Lod;
@@ -199,6 +242,15 @@ TSharedPtr<FJsonObject> MurimResidentDev::CaptureState(const UWorld* World, int3
 	const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
 	constexpr int32 Garment = MurimResidentMaterial::GarmentSlot;
 	State->SetNumberField(TEXT("garmentLod"), Slots.IsValidIndex(Garment) ? Slots[Garment] : 0.0f);
+	// Read the mesh again at the frame, even for the original looks. Unallocated primitive data reads as zero.
+	State->SetNumberField(TEXT("lookId"), Person->GetLookId());
+	State->SetNumberField(TEXT("heightScale"), Mesh.GetComponentTransform().GetScale3D().Z);
+	TArray<TSharedPtr<FJsonValue>> LookSlots;
+	for (int32 Slot = Garment + 1; Slot <= 16; ++Slot)
+	{
+		LookSlots.Add(MakeShared<FJsonValueNumber>(Slots.IsValidIndex(Slot) ? Slots[Slot] : 0.0f));
+	}
+	State->SetArrayField(TEXT("lookSlots"), LookSlots);
 	State->SetBoolField(TEXT("held"), GetFace().bHold);
 	State->SetBoolField(TEXT("shapesMatch"), Lod >= 0 && Lod < 2 && ResidentShapesMatch(Mesh, Face));
 	State->SetNumberField(TEXT("blink"), Face.Blink);
@@ -237,7 +289,8 @@ FString MurimResidentDev::DescribeNearest(const UWorld* World)
 	double NearestCm = 0.0;
 	for (const AMurimResidentActor* Person : Residents->GetResidents())
 	{
-		const double Cm = IsValid(Person) ? FVector::Dist(Person->GetMesh()->Bounds.Origin, View.LensCm) : UE_BIG_NUMBER;
+		const double Cm =
+		    IsValid(Person) ? FVector::Dist(Person->GetMesh()->Bounds.Origin, View.LensCm) : UE_BIG_NUMBER;
 		if (IsValid(Person) && (!Nearest || Cm < NearestCm))
 		{
 			Nearest = Person;

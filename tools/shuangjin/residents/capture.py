@@ -42,6 +42,7 @@ from tools.ue_import import import_residents as importer  # noqa: E402
 DATA = ROOT / "Content/Data/Residents.json"
 ASSETS = ROOT / "Content/Characters/Residents"
 OUT = ROOT / "Saved/Residents/captures"
+LOOK_OUT = ROOT / "Saved/Residents/looks"
 TRIAL = False  # the separate light study has no face shapes
 SCRIPTS = ROOT / "Saved/Residents/scripts"
 LOGS = ROOT / "Saved/Crossings/logs"
@@ -94,6 +95,7 @@ LOW_EYES = ("eyes-closed", "eyes-left")  # Low starts one detail level lower, so
 STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "sides", "closed", "back")),
           ("epic", ("lod", "levels")), ("low", LOW_VIEWS))
 PEOPLE_PER_LAUNCH, PEOPLE_PER_SCRIPT = 24, 6
+LOOK_STEPS_PER_SCRIPT = 512
 UPSCALE = {"upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35}
 NEXT_FRAMES, FACE_FRAMES, LEVEL_FRAMES = 45, 16, 30  # settling after a new angle, eye pose or level
 
@@ -203,7 +205,7 @@ def _camera(job):
     return camera(*job)
 
 
-def cameras(rows):
+def cameras(rows, views=None):
     """{id: {view: camera}}, kept on disk per place, because a search takes seconds."""
     store = CAMERAS
     rules = hashlib.sha256(json.dumps([VIEWS, NARROW, sorted(LOD_PAIRS.items()), sorted(map(str, HAND.items())), city_seal(), CAMERA_RULES]).encode()).hexdigest()
@@ -215,11 +217,11 @@ def cameras(rows):
     beside = {r["id"]: [{"key": o["key"], "feetCm": o["feetCm"]} for o in cast if o["id"] != r["id"]] for r in rows}
     keys = {r["id"]: json.dumps([r["feetCm"], r["yawDeg"], people[r["key"]]["eyeCm"],
                                  people[r["key"]]["maxCm"][2], level_centres()[r["key"]], beside[r["id"]]]) for r in rows}
-    todo = [r for r in rows if keys[r["id"]] not in kept]
-    if todo:
-        jobs = [(name, r, people[r["key"]], beside[r["id"]]) for r in todo for name in VIEWS
-                if not name.startswith("lod") or name in distances(r["id"])]
-        with ProcessPoolExecutor(10) as pool:
+    jobs = [(name, r, people[r["key"]], beside[r["id"]]) for r in rows for name in VIEWS
+            if (views is None or name in views) and name not in kept.get(keys[r["id"]], {})
+            and (not name.startswith("lod") or name in distances(r["id"]))]
+    if jobs:
+        with ProcessPoolExecutor(min(10, len(jobs))) as pool:
             for (name, row, *_), found in zip(jobs, pool.map(_camera, jobs)):
                 kept.setdefault(keys[row["id"]], {})[name] = found
         store.parent.mkdir(parents=True, exist_ok=True)
@@ -317,8 +319,11 @@ def frame_seal(shot, build, seals, cast):
     the way it is taken. `cast` is everybody in Residents.json."""
     seen = [[{k: r[k] for k in ("id", "feetCm", "yawDeg", "eyes", "contactShadow")}, seals[r["id"]]]
             for r in in_picture(shot["pose"], shot["lens"], cast)]
-    return seal([{k: v for k, v in build.items() if k != "commit"}, seen, shot["id"], shot["pose"], LENSES[shot["lens"]],
-                 shot["preset"], shot["condition"], face(shot), LEVELS.get(shot["view"], -1), how(shot)])
+    inputs = [{k: v for k, v in build.items() if k != "commit"}, seen, shot["id"], shot["pose"], LENSES[shot["lens"]],
+              shot["preset"], shot["condition"], face(shot), LEVELS.get(shot["view"], -1), how(shot)]
+    if "look" in shot:
+        inputs.extend((shot["look"], shot["view"], shot["row"], seals[shot["id"]]))
+    return seal(inputs)
 
 
 def face(shot):
@@ -334,6 +339,29 @@ def expected_level(shot):
     return min(2, int(shot["preset"] == "low") + sum(cm >= at for at in switches))
 
 
+def look_slots(look):
+    """The mesh holds linear RGB, while Looks.json gives the three dyes in sRGB."""
+    def linear(byte):
+        c = byte / 255
+        return c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+
+    rgb = [linear(b) for key in ("main", "layer", "trim") for b in bytes.fromhex(look[key])]
+    return [*rgb, look["hair"], look["weather"], look["wear"], look["carry"], 0 if look["id"] <= 24 else look["model"]]
+
+
+def check_look(look, state):
+    if type(state.get("lookId")) is not int or state["lookId"] != look["id"] or state["id"] != look["model"]:
+        raise ValueError(f"expected look {look['id']} on model {look['model']}, saw {state.get('lookId')} on {state['id']}")
+    slots = state.get("lookSlots")
+    if not isinstance(slots, list) or len(slots) != 14:
+        raise ValueError("missing material readback for slots 3 to 16")
+    values = [("heightScale", state.get("heightScale"), look["height"] / 100)]
+    values += [(f"slot {i}", v, wanted) for i, (v, wanted) in enumerate(zip(slots, look_slots(look), strict=True), 3)]
+    for name, value, wanted in values:
+        if type(value) not in (int, float) or not math.isclose(value, wanted, abs_tol=1e-6):
+            raise ValueError(f"resident {name} is {value!r}, expected {wanted!r}")
+
+
 def check_resident(shot, game):
     """Check both a fresh sidecar and one being reused. The far mesh has no eye or lid shapes."""
     if game.get("captureMethod") not in ("playerViewport", "offscreenViewport"):
@@ -347,6 +375,8 @@ def check_resident(shot, game):
     for key, value in wanted.items():
         if type(state.get(key)) is not type(value) or state[key] != value:
             raise ValueError(f"resident {key} is {state.get(key)!r}, expected {value!r}")
+    if "look" in shot:
+        check_look(shot["look"], state)
     for key, value in zip(("blink", "lookYawDeg", "lookPitchDeg"), face(shot)):
         if type(state.get(key)) not in (int, float) or not math.isclose(state[key], value, abs_tol=.001):
             raise ValueError(f"resident {key} is {state.get(key)!r}, expected {value!r}")
@@ -377,11 +407,20 @@ def shot_list(rows, found, presets, conditions, groups, rain=False):
 
 
 def folder(shot):
+    if "look" in shot:
+        return LOOK_OUT / shot["preset"] / f"{shot['look']['id']:03d}"
     return OUT / shot["preset"] / f"{shot['id']:02d}_{shot['key']}"
 
 
 def raw_name(shot):
+    if "look" in shot:
+        return f"XL-{shot['preset']}-{shot['look']['id']:03d}-{shot['view']}__{shot['condition']}.png"
     return f"XR-{shot['preset']}-{shot['id']:02d}-{shot['view']}__{shot['condition']}.png"
+
+
+def look_label(shot, run_id):
+    """Keep scripts and logs from separate looks runs distinct, even with several batches queued."""
+    return f"XL-{shot['preset']}-{shot['lens']}-{shot['condition']}-{run_id[:12]}"
 
 
 def is_ready(shot, wanted):
@@ -393,10 +432,21 @@ def is_ready(shot, wanted):
         data = json.loads(record.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("frameSeal") != wanted or not isinstance(data.get("game"), dict):
             return False
+        if "look" in shot:
+            expected = {k: shot[k] for k in ("id", "key", "look", "view", "preset", "condition")}
+            expected.update(file=picture.name, lookId=shot["look"]["id"],
+                            exec=[] if shot["lens"] == "play" else [f"fov {LENSES['face']:g}"])
+            if data.pop("recordSeal", None) != seal(data) or any(data.get(k) != v for k, v in expected.items()):
+                return False
+            game = data["game"]
+            check_metadata(shot, raw_name(shot), game)
+            raw = picture.read_bytes()
+            return (game.get("pngSha1") == hashlib.sha1(raw).hexdigest()
+                    and data.get("sha256") == hashlib.sha256(raw).hexdigest())
         check_resident(shot, data["game"])
-    except ValueError:
+        return data.get("sha256") == city_capture.digest(picture)
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):
         return False
-    return data.get("sha256") == city_capture.digest(picture)
 
 
 def approach(near, far):
@@ -467,6 +517,8 @@ def steps_for(shots, spent):
         if spent[0] + budget > city_capture.SESSION_TICKS:
             steps += city_capture.renew_session()
             spent[0], setup, last = 0, None, None
+            if "look" in shot:
+                forced = None
         if setup != shot["condition"]:
             steps += sky
             setup, last = shot["condition"], None
@@ -475,7 +527,11 @@ def steps_for(shots, spent):
         level = LEVELS.get(shot["view"], -1)
         if level != forced:
             steps.append({"op": "resident_lod", "speed": level})
-        steps.append({"op": "resident_face", "flag": True, "x": blink, "yaw": right, "pitch": up})
+        if "look" in shot:
+            # Apply even the 24 originals and repeat after any session restart.
+            steps.append({"op": "resident_look", "lookId": shot["look"]["id"]})
+        if "look" not in shot or last is None:
+            steps.append({"op": "resident_face", "flag": True, "x": blink, "yaw": right, "pitch": up})
         here = (shot["id"], tuple(shot["pose"]))
         if last is None or last[0] != shot["id"]:
             frames = city_capture.FIRST_SETTLE_FRAMES if last is None else city_capture.SETTLE_FRAMES
@@ -487,11 +543,17 @@ def steps_for(shots, spent):
                       {"op": "wait_ready"}, clock, {"op": "wait_frames", "frames": NEXT_FRAMES},
                       dict(clock), {"op": "wait_frames", "frames": 12}]
             spent[0] += NEXT_FRAMES + 40
+            if "look" in shot and weather == city_capture.RAIN:
+                spent[0] += city_capture.WET_TICKS
         else:
             frames = FACE_FRAMES if level == forced else LEVEL_FRAMES
             steps += [dict(clock), {"op": "wait_frames", "frames": frames}]
             spent[0] += frames + 12
         steps.append({"op": "capture_screenshot", "output": raw_name(shot), "residentId": shot["id"]})
+        # Other actors can appear in the background. Leave them in their original clothes, including across scripts.
+        if ("look" in shot and shot["look"]["id"] != shot["id"]
+                and (index + 1 == len(shots) or shots[index + 1]["id"] != shot["id"])):
+            steps.append({"op": "resident_look", "lookId": shot["id"]})
         last, forced = here, level
     return steps
 
@@ -533,7 +595,8 @@ def split(shots, preset, label):
         # One condition after the other: a change of hour costs a long settle.
         some = sorted(some, key=lambda s: list(city_capture.CONDITIONS).index(s["condition"]))
         data = script(f"{label}-{len(done)}", some, preset)
-        if len(city_capture.script_text(data)) > city_capture.MAX_SCRIPT_BYTES:
+        if (len(city_capture.script_text(data)) > city_capture.MAX_SCRIPT_BYTES
+                or ("look" in some[0] and len(data["steps"]) > LOOK_STEPS_PER_SCRIPT)):
             middle = len(some) // 2
             if middle and approach(some[middle - 1], some[middle]):
                 middle += -1 if middle > 1 else 1
@@ -547,25 +610,26 @@ def split(shots, preset, label):
 
 # ---- the run -------------------------------------------------------------------------------------------------------
 
-def check(shot, picture, game, script_id, run_id):
-    """Refuse a picture that is not what the shot list asked for."""
-    from PIL import Image, ImageStat
-
+def check_metadata(shot, filename, game, script_id=None, run_id=None):
+    if not isinstance(game, dict):
+        raise ValueError("invalid viewport metadata")
     label, width, height = city_capture.PRESETS[shot["preset"]]
     hour, season, day, weather = city_capture.CONDITIONS[shot["condition"]]
-    wanted = {"filename": picture.name, "checkId": script_id, "runId": run_id, "effectivePreset": label,
+    wanted = {"filename": filename, "effectivePreset": label,
               "observedBackbufferWidth": width, "observedBackbufferHeight": height, "screenPercentageActual": 100,
               "lensBlocked": False}
+    if script_id is not None:
+        wanted.update(checkId=script_id, runId=run_id)
     for key, value in wanted.items():
         if game.get(key) != value:
             raise ValueError(f"{key} is {game.get(key)!r}, expected {value!r}")
     pose = game["cameraPose"]
     for key, value in zip(("eyeXCm", "eyeYCm", "eyeZCm", "pitchDeg"), (*shot["pose"][:3], shot["pose"][4])):
-        if abs(pose[key] - value) > .02:
+        if not math.isclose(pose[key], value, abs_tol=.02, rel_tol=0):
             raise ValueError(f"camera {key} is {pose[key]}, expected {value}")
-    if abs(math.remainder(pose["yawDeg"] - shot["pose"][3], 360)) > .02:
+    if not math.isclose(math.remainder(pose["yawDeg"] - shot["pose"][3], 360), 0, abs_tol=.02):
         raise ValueError("camera yaw differs")
-    if abs(pose["fovDeg"] - LENSES[shot["lens"]]) > .05:
+    if not math.isclose(pose["fovDeg"], LENSES[shot["lens"]], abs_tol=.05):
         raise ValueError(f"the lens is {pose['fovDeg']} degrees, expected {LENSES[shot['lens']]}")
     check_resident(shot, game)
     ticks = game["clock"]["tickInDay"] - round(hour * city_capture.TICKS_PER_HOUR)
@@ -575,6 +639,29 @@ def check(shot, picture, game, script_id, run_id):
     state = {city_capture.CLEAR: "Clear", city_capture.RAIN: "Rain"}[weather]
     if game["weather"]["state"] != state or game["weather"]["blendAlpha"] != 1:
         raise ValueError(f"the weather is {game['weather']['state']}")
+    if "look" in shot:
+        if type(game.get("frameId")) is not int or game["frameId"] < 0 or game.get("packaged") is not False:
+            raise ValueError("no editor frame id")
+        run = game.get("runId", "")
+        if (not city_capture.RUN_ID_RE.fullmatch(run)
+                or not re.fullmatch(look_label(shot, run) + r"-[0-9]+", game.get("checkId", ""))):
+            raise ValueError("wrong run or script")
+        if game.get("seed") != "20260101" or game["overrides"]["forcedWeather"] is not True:
+            raise ValueError("uncontrolled seed or weather")
+        if weather == city_capture.RAIN and game["overrides"]["precipitationSettled"] is not True:
+            raise ValueError("rain has not settled")
+
+
+def check(shot, picture, game, script_id, run_id):
+    """Refuse a picture that is not what the shot list asked for."""
+    from PIL import Image, ImageStat
+
+    check_metadata(shot, picture.name, game, script_id, run_id)
+    if "look" in shot:
+        with picture.open("rb") as stream:
+            if game.get("pngSha1") != hashlib.file_digest(stream, "sha1").hexdigest():
+                raise ValueError("PNG does not match the viewport frame")
+    _, width, height = city_capture.PRESETS[shot["preset"]]
     with Image.open(picture) as image:
         if image.size != (width, height) or ImageStat.Stat(image.convert("L")).mean[0] < .3:
             raise ValueError("wrong size or a black picture")
@@ -621,10 +708,13 @@ def launch_fault(code, log, scripts, people):
     return ""
 
 
-def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
+def run(preset, lens, shots, build, seals, cast, commands=(), again=True, *, read_build=None):
     """One start of the game. Returns the number of pictures that passed."""
     label, width, height = city_capture.PRESETS[preset]
-    name = f"XR-{preset}-{lens}"
+    looks = "look" in shots[0]
+    run_id = uuid.uuid4().hex
+    name = look_label(shots[0], run_id) if looks else f"XR-{preset}-{lens}"
+    log_name = f"{name}.log" if looks else f"residents-{preset}-{lens}.log"
     parts = split(shots, preset, name)
     paths, ids = [], {}
     for index, (data, some) in enumerate(parts):
@@ -641,7 +731,6 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
         batch = SCRIPTS / f"{name}-batch.json"
         city_capture.write(batch, {"schemaVersion": 1, "scripts": paths})
         source = f"-PlaytestBatch={batch.relative_to(ROOT).as_posix()}"
-    run_id = uuid.uuid4().hex
     commands = [*([] if lens == "play" else [f"fov {LENSES[lens]:g}"]), *commands]
     extra = [f"-ExecCmds={','.join(commands)}"] if commands else []
     print(f"{preset} {lens}: {len(shots)} pictures of {sorted({s['id'] for s in shots})}", flush=True)
@@ -650,27 +739,44 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
          f"-MurimPlaytestIni=Saved/Playtest/residents_{preset}.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
          "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
          "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
-         f"-PlaytestRunId={run_id}", *extra], f"residents-{preset}-{lens}.log", {}, success="Playtest script finished: PASS")
+         f"-PlaytestRunId={run_id}", *extra], log_name, {}, success="Playtest script finished: PASS")
     if cast != on_disk():
         print("Residents.json changed since it was read, so nothing is kept. Run the same command again.")
         return 0
-    if not same_build(build, build_inputs()) or seals != people_seals(cast):
+    if not same_build(build, (read_build or build_inputs)()) or seals != people_seals(cast):
         print("The build changed during the run, so nothing is kept. Run the same command again.")
         return 0
-    log = (LOGS / f"residents-{preset}-{lens}.log").read_text(encoding="utf-8", errors="replace")
+    path = LOGS / log_name
+    if not path.is_file():
+        print(f"No editor log for {name}, so nothing is kept. Check the launch and build receipt.")
+        return 0
+    log = path.read_text(encoding="utf-8", errors="replace")
     if fault := launch_fault(code, log, len(parts), len(cast)):
         print(f"Nothing of this launch is kept: {fault}")
         return 0
     if built := textures_built(log):
         print(f"{built} textures of the people were still being built, so these pictures show black skin and are dropped")
-        return run(preset, lens, shots, build, seals, cast, commands[bool(lens != "play"):], again=False) if again else 0
+        return run(preset, lens, shots, build, seals, cast, commands[bool(lens != "play"):],
+                   again=False, read_build=read_build) if again else 0
+    return collect(parts, build, seals, cast, commands, ids, run_id)
+
+
+def collect(parts, build, seals, cast, commands, ids, run_id):
+    """Only save validated pairs of game metadata and PNG, in actual capture order."""
+    shots = [s for _, part in parts for s in part]
+    looks = "look" in shots[0]
     passed = 0
+    last_frame = -1
     for shot in shots:
         raw = city_capture.HOOK_OUT / raw_name(shot)
         meta = raw.with_suffix(".meta.json")
         try:
             game = json.loads(meta.read_text(encoding="utf-8-sig"))
             check(shot, raw, game, ids[raw.name], run_id)
+            if looks:
+                if game["frameId"] <= last_frame:
+                    raise ValueError("viewport frames out of order")
+                last_frame = game["frameId"]
         except (OSError, ValueError, KeyError, TypeError) as error:
             print(f"{raw.name}: {error}")
             continue
@@ -678,13 +784,16 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
         target.mkdir(parents=True, exist_ok=True)
         picture = raw.replace(target / f"{shot['view']}__{shot['condition']}.png")
         record = {"file": picture.name, "sha256": city_capture.digest(picture), "id": shot["id"], "key": shot["key"],
-                  "view": shot["view"], "condition": shot["condition"], "preset": preset,
+                  "view": shot["view"], "condition": shot["condition"], "preset": shot["preset"],
                   "lensDeg": game["cameraPose"]["fovDeg"], "farCm": shot["farCm"], "sideDeg": shot["sideDeg"],
                   "headPx": head_px(shot), "faceGrey": face_grey(picture) if shot["view"] == "portrait" else None,
                   "face": face(shot), "forcedLevel": LEVELS.get(shot["view"]),  # requests. game.resident is the read-back
                   "feetCm": shot["row"]["feetCm"], "yawDeg": shot["row"]["yawDeg"],
                   "frameSeal": frame_seal(shot, build, seals, cast), "build": build,
                   "personSha256": seals[shot["id"]], "exec": commands, "game": game}
+        if looks:
+            record.update(look=shot["look"], lookId=shot["look"]["id"])
+            record["recordSeal"] = seal(record)
         if record["faceGrey"] is not None and record["faceGrey"] < DARK_FACE:
             print(f"{shot['id']:02d} {shot['key']} is too dark to judge at {shot['condition']}: face {record['faceGrey']}")
         picture.with_suffix(".json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8", newline="\n")

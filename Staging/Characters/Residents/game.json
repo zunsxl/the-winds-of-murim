@@ -16,19 +16,19 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 9001,
+   "instructions": 9087,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 2719,
+   "instructions": 2785,
    "samplers": 3,
    "wet": true
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1432,
+   "instructions": 1445,
    "samplers": 3,
    "wet": true
   },
@@ -84,6 +84,56 @@
   "sourceSha256": "5f38afe23ee7d44f91c6d9323a77d8ca8b6230cc850482b8f3afda9eca423726"
  },
  "garmentLodSlot": 2,
+ "wardrobe": {
+  "slots": {
+   "3": "MainR",
+   "4": "MainG",
+   "5": "MainB",
+   "6": "LayerR",
+   "7": "LayerG",
+   "8": "LayerB",
+   "9": "TrimR",
+   "10": "TrimG",
+   "11": "TrimB",
+   "12": "HairTone",
+   "13": "Weathering",
+   "14": "ClothWear",
+   "15": "LightLoad",
+   "16": "LookModel"
+  },
+  "parents": {
+   "Body": "6d483dedc3512f00e5d64fb9bea085ecea1ffae187951a1a0bc957c7f16afed2",
+   "Tile": "e7edb5d8d486d89c21da35702200f1ac8c0f1bb3ed905deac49bc14b64112372",
+   "Lock": "6d483dedc3512f00e5d64fb9bea085ecea1ffae187951a1a0bc957c7f16afed2"
+  },
+  "charts": "55bd63a3f767895174c56d4215e222fcfe19259fd98a92cef80b277f2a5ca798",
+  "masks": {
+   "Porter": "19f129fe1e34bdcba136811ce9a253175db62a1f889983b02cd61a1f8c0db4f7",
+   "Pilot": "1f982b02d9bc35b6654513e9893a3d1b4d0ff4e49240413144f606c31a2aa1c7",
+   "Shipwright": "41c0e0762044e121f21fb93cb4004ab6839bf37891ce1c0227af4f170624c83a",
+   "Runner": "78766d9c61d788996042ef42640114a7532f5f80573bd50fea0cc5339a51ef78",
+   "TeaFactor": "9e0dc73b26c80130288e9aeec7f5685551e5ad88b4f4e668fd90642943452d94",
+   "FishSeller": "8dbb99194d1a171d0a21ea7275f18998748b6d53a5560e0fcbabf10ed9b7bc14",
+   "Dyer": "91cf53d8a39569feb71bae253c19aba481350b1c5d85b29e24310a1f5d78b9e8",
+   "Cook": "3b01b84b84c983028a8d8cbd72610acb4c698b88601a5b7966e92f45e66a121a",
+   "Inspector": "955a76478f2ad3edfad8a347e657b072542a522d95176479b43e5f4e2dccf67f",
+   "Scribe": "31d826642578d5ee9946176dfbad4fb845fa68c3b1dcb71b7dc2782bf0f85f81",
+   "Constable": "b0845e0c06f6f73a7113d39e0e03a6f1f1cea344e548731e93f80179d6b91633",
+   "Broker": "878863567c734cc775db5722def15b60434251b679a6215b0f01ec7277acba0e",
+   "TeaHost": "7982c4f6edec25cb356cf801e71a5d0aa35d4ee8f62e5c3325ed5d5fda94373b",
+   "LanternMaker": "28d86a9e1aea965e4697a6eec11f9853e09140eba66b455925f6ef67a7fd21ce",
+   "Instructor": "8b47dc2611583d4f5f9b51c802d62d487bcdda5546af819ad5b33a8ba1ae7fcc",
+   "Escort": "b339cd5e166c46185d637290cfd74d8b06a32e33871d58bf55b4f992a70a038d",
+   "Orchard": "9057e7d2b0ad1296d2316419c80f4ada177796cbb1b3bba46504a2f8388da27f",
+   "Weaver": "ce5ac016af38df4652ea2ed78171f97f41251467aac3ebaaef2dfafed079acf9",
+   "Mender": "45bf89c67e13b7dbf0510b91f5cb1fb9e52f27287a35b6d6c4fcede8b4966bbd",
+   "WaterCarrier": "123c7404d79adc3378fc6a15cafe5747d53fc493e169b3dafd0349a89521f07a",
+   "Florist": "3cda7aa53549bd965d77c988a4d57743b9cc8c20b1c7a3cbdd150d9867404430",
+   "Attendant": "8235f3fe47457b6b7510803d6a39e57e3cf5fe25c816c703694d636fdd500b49",
+   "SignalKeeper": "a9b44f31ffadf313e14f9445739b4dbea40cb42297badfb7676e26e1ea3726c6",
+   "Watchman": "f5280a5c93d37d177c5817e709e35723ceaed6ff73c000f4633d8aa1fe814a1c"
+  }
+ },
  "textures": {
   "T_SJ2Lab_Cloth_ORM": {
    "size": [
@@ -108,6 +158,17 @@
    "sizeLimit": 0
   },
   "T_SJ2Lab_Hemp_CLS": {
+   "size": [
+    8,
+    8
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2Lab_None_MSK": {
    "size": [
     8,
     8
@@ -196,6 +257,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Attendant_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Attendant_Garment": {
    "size": [
     2048,
     2048
@@ -328,6 +400,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Broker_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Broker_Garment": {
    "size": [
     2048,
     2048
@@ -503,6 +586,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Constable_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Constable_MSK": {
    "size": [
     2048,
@@ -592,6 +686,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Cook_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Cook_Garment": {
    "size": [
     2048,
     2048
@@ -756,6 +861,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Dyer_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Dyer_MSK": {
    "size": [
     2048,
@@ -845,6 +961,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Escort_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_Garment": {
    "size": [
     2048,
     2048
@@ -965,6 +1092,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_FishSeller_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_FishSeller_MSK": {
    "size": [
     2048,
@@ -1054,6 +1192,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Florist_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_Garment": {
    "size": [
     2048,
     2048
@@ -1273,6 +1422,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Inspector_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Inspector_MSK": {
    "size": [
     2048,
@@ -1362,6 +1522,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Instructor_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_Garment": {
    "size": [
     2048,
     2048
@@ -1527,6 +1698,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_LanternMaker_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_Garment": {
    "size": [
     2048,
     2048
@@ -1713,6 +1895,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Mender_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Mender_MSK": {
    "size": [
     2048,
@@ -1834,6 +2027,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Orchard_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Orchard_MSK": {
    "size": [
     2048,
@@ -1933,6 +2137,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Pilot_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Pilot_MSK": {
    "size": [
     2048,
@@ -2022,6 +2237,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Porter_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Porter_Garment": {
    "size": [
     2048,
     2048
@@ -2197,6 +2423,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Runner_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Runner_MSK": {
    "size": [
     2048,
@@ -2286,6 +2523,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Scribe_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_Garment": {
    "size": [
     2048,
     2048
@@ -2395,6 +2643,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Shipwright_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Shipwright_MSK": {
    "size": [
     2048,
@@ -2484,6 +2743,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_SignalKeeper_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_Garment": {
    "size": [
     2048,
     2048
@@ -2648,6 +2918,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_TeaFactor_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_TeaFactor_MSK": {
    "size": [
     2048,
@@ -2737,6 +3018,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_TeaHost_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_TeaHost_Garment": {
    "size": [
     2048,
     2048
@@ -2879,6 +3171,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Watchman_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Watchman_MSK": {
    "size": [
     2048,
@@ -2978,6 +3281,17 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_WaterCarrier_Garment": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_WaterCarrier_MSK": {
    "size": [
     2048,
@@ -3067,6 +3381,17 @@
    "sizeLimit": 0
   },
   "T_SJ2_Weaver_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Weaver_Garment": {
    "size": [
     2048,
     2048
@@ -3324,6 +3649,7 @@
      "textures": {
       "CLS": "T_SJ2_Porter_CLS",
       "D": "T_SJ2_Porter_D",
+      "Garment": "T_SJ2_Porter_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -3369,6 +3695,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Porter_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -3410,6 +3737,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -3435,6 +3763,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -3454,6 +3783,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -3480,6 +3810,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -3515,6 +3846,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -3778,6 +4110,7 @@
      "textures": {
       "CLS": "T_SJ2_Pilot_CLS",
       "D": "T_SJ2_Pilot_D",
+      "Garment": "T_SJ2_Pilot_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -3821,6 +4154,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Pilot_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -3868,6 +4202,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -3895,6 +4230,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -3914,6 +4250,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -3933,6 +4270,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 201.0,
       "Fold": 2.8,
@@ -3975,6 +4313,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 204.0,
       "Fuzz": 0.2,
@@ -4017,6 +4356,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -4262,6 +4602,7 @@
      "textures": {
       "CLS": "T_SJ2_Shipwright_CLS",
       "D": "T_SJ2_Shipwright_D",
+      "Garment": "T_SJ2_Shipwright_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -4297,6 +4638,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Shipwright_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -4337,6 +4679,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -4357,6 +4700,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -4376,6 +4720,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -4405,6 +4750,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -4430,6 +4776,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -4465,6 +4812,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 302.0,
       "Fold": 0.8,
@@ -4491,6 +4839,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 303.0,
       "Fuzz": 0.2,
@@ -4742,6 +5091,7 @@
      "textures": {
       "CLS": "T_SJ2_Runner_CLS",
       "D": "T_SJ2_Runner_D",
+      "Garment": "T_SJ2_Runner_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -4778,6 +5128,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Runner_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -4819,6 +5170,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -4844,6 +5196,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -4871,6 +5224,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -4891,6 +5245,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -4917,6 +5272,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -4952,6 +5308,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 402.0,
       "Fold": 2.8,
@@ -5210,6 +5567,7 @@
      "textures": {
       "CLS": "T_SJ2_TeaFactor_CLS",
       "D": "T_SJ2_TeaFactor_D",
+      "Garment": "T_SJ2_TeaFactor_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -5247,6 +5605,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_TeaFactor_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -5293,6 +5652,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -5320,6 +5680,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -5339,6 +5700,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.08,
       "CoatRough": 0.5,
       "F0": 0.025,
@@ -5361,6 +5723,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -5402,6 +5765,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -5428,6 +5792,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -5454,6 +5819,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -5474,6 +5840,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 5.0,
       "F0": 0.014,
       "Fit": 501.0,
       "Fold": 0.4,
@@ -5714,6 +6081,7 @@
      "textures": {
       "CLS": "T_SJ2_FishSeller_CLS",
       "D": "T_SJ2_FishSeller_D",
+      "Garment": "T_SJ2_FishSeller_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -5755,6 +6123,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_FishSeller_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -5801,6 +6170,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -5820,6 +6190,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 604.0,
       "Fold": 1.6,
@@ -5847,6 +6218,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -5891,6 +6263,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -5916,6 +6289,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 606.0,
       "Fuzz": 0.2,
@@ -6162,6 +6536,7 @@
      "textures": {
       "CLS": "T_SJ2_Dyer_CLS",
       "D": "T_SJ2_Dyer_D",
+      "Garment": "T_SJ2_Dyer_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -6200,6 +6575,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Dyer_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -6246,6 +6622,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -6265,6 +6642,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -6292,6 +6670,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 703.0,
       "Fold": 2.8,
@@ -6320,6 +6699,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fit": 704.0,
       "Fold": 0.55,
@@ -6347,6 +6727,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -6382,6 +6763,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -6638,6 +7020,7 @@
      "textures": {
       "CLS": "T_SJ2_Cook_CLS",
       "D": "T_SJ2_Cook_D",
+      "Garment": "T_SJ2_Cook_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -6678,6 +7061,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Cook_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -6725,6 +7109,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.0,
       "CoatRough": 0.34,
       "F0": 0.01,
@@ -6746,6 +7131,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -6765,6 +7151,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.008,
@@ -6792,6 +7179,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 804.0,
       "Fold": 2.8,
@@ -6818,6 +7206,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -6853,6 +7242,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -7110,6 +7500,7 @@
      "textures": {
       "CLS": "T_SJ2_Inspector_CLS",
       "D": "T_SJ2_Inspector_D",
+      "Garment": "T_SJ2_Inspector_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -7147,6 +7538,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Inspector_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -7190,6 +7582,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.0,
       "CoatRough": 0.34,
       "F0": 0.01,
@@ -7211,6 +7604,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -7230,6 +7624,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -7265,6 +7660,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -7290,6 +7686,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 905.0,
       "Fold": 0.8,
@@ -7316,6 +7713,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -7345,6 +7743,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 5.0,
       "F0": 0.014,
       "Fold": 0.4,
       "FoldDeep": 0.08,
@@ -7606,6 +8005,7 @@
      "textures": {
       "CLS": "T_SJ2_Scribe_CLS",
       "D": "T_SJ2_Scribe_D",
+      "Garment": "T_SJ2_Scribe_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -7645,6 +8045,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Scribe_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -7685,6 +8086,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -7712,6 +8114,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -7731,6 +8134,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -7750,6 +8154,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -7770,6 +8175,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 1002.0,
       "Fold": 2.8,
@@ -7796,6 +8202,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.08,
       "CoatRough": 0.5,
       "F0": 0.02,
@@ -7817,6 +8224,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 1003.0,
       "Fold": 0.8,
@@ -7843,6 +8251,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 1004.0,
       "Fuzz": 0.2,
@@ -7864,6 +8273,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -8145,6 +8555,7 @@
      "textures": {
       "CLS": "T_SJ2_Constable_CLS",
       "D": "T_SJ2_Constable_D",
+      "Garment": "T_SJ2_Constable_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -8185,6 +8596,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Constable_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -8233,6 +8645,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -8255,6 +8668,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -8274,6 +8688,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "Fit": 1101.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -8294,6 +8709,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -8319,6 +8735,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -8338,6 +8755,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -8365,6 +8783,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -8400,6 +8819,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -8425,6 +8845,7 @@
       "ORM": "T_SJ2_Quilt_ORM"
      },
      "values": {
+      "ClothSlot": 3.0,
       "F0": 0.02,
       "Fit": 1105.0,
       "Fold": 1.1,
@@ -8697,6 +9118,7 @@
      "textures": {
       "CLS": "T_SJ2_Broker_CLS",
       "D": "T_SJ2_Broker_D",
+      "Garment": "T_SJ2_Broker_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -8738,6 +9160,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Broker_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -8778,6 +9201,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -8805,6 +9229,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -8824,6 +9249,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.0,
       "CoatRough": 0.34,
       "F0": 0.02,
@@ -8845,6 +9271,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -8865,6 +9292,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -8884,6 +9312,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -8909,6 +9338,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -8935,6 +9365,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -8971,6 +9402,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -8997,6 +9429,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -9017,6 +9450,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 5.0,
       "F0": 0.014,
       "Fold": 0.4,
       "FoldDeep": 0.08,
@@ -9044,6 +9478,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 6.0,
       "F0": 0.014,
       "Fit": 1202.0,
       "Fold": 0.4,
@@ -9298,6 +9733,7 @@
      "textures": {
       "CLS": "T_SJ2_TeaHost_CLS",
       "D": "T_SJ2_TeaHost_D",
+      "Garment": "T_SJ2_TeaHost_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -9337,6 +9773,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_TeaHost_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -9383,6 +9820,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -9410,6 +9848,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -9429,6 +9868,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -9448,6 +9888,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -9467,6 +9908,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -9493,6 +9935,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -9519,6 +9962,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -9538,6 +9982,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.08,
       "CoatRough": 0.6,
       "F0": 0.016,
@@ -9576,6 +10021,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -9829,6 +10275,7 @@
      "textures": {
       "CLS": "T_SJ2_LanternMaker_CLS",
       "D": "T_SJ2_LanternMaker_D",
+      "Garment": "T_SJ2_LanternMaker_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -9868,6 +10315,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_LanternMaker_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -9914,6 +10362,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 1404.0,
       "Fold": 0.8,
@@ -9940,6 +10389,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -9959,6 +10409,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -9979,6 +10430,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -9998,6 +10450,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -10026,6 +10479,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -10045,6 +10499,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -10071,6 +10526,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -10091,6 +10547,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -10117,6 +10574,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -10383,6 +10841,7 @@
      "textures": {
       "CLS": "T_SJ2_Instructor_CLS",
       "D": "T_SJ2_Instructor_D",
+      "Garment": "T_SJ2_Instructor_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -10433,6 +10892,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Instructor_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -10489,6 +10949,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -10508,6 +10969,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -10527,6 +10989,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 1504.0,
       "Fold": 0.8,
@@ -10554,6 +11017,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 1501.0,
       "Fold": 2.8,
@@ -10596,6 +11060,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -10623,6 +11088,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -10882,6 +11348,7 @@
      "textures": {
       "CLS": "T_SJ2_Escort_CLS",
       "D": "T_SJ2_Escort_D",
+      "Garment": "T_SJ2_Escort_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -10934,6 +11401,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Escort_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -10990,6 +11458,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -11010,6 +11479,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -11029,6 +11499,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -11048,6 +11519,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 1603.0,
       "Fold": 2.8,
@@ -11074,6 +11546,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -11093,6 +11566,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -11121,6 +11595,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -11163,6 +11638,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 1604.0,
       "Fold": 0.8,
@@ -11411,6 +11887,7 @@
      "textures": {
       "CLS": "T_SJ2_Orchard_CLS",
       "D": "T_SJ2_Orchard_D",
+      "Garment": "T_SJ2_Orchard_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -11449,6 +11926,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Orchard_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -11496,6 +11974,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -11515,6 +11994,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -11540,6 +12020,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -11586,6 +12067,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 1702.0,
       "Fold": 2.8,
@@ -11613,6 +12095,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -11868,6 +12351,7 @@
      "textures": {
       "CLS": "T_SJ2_Weaver_CLS",
       "D": "T_SJ2_Weaver_D",
+      "Garment": "T_SJ2_Weaver_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -11905,6 +12389,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Weaver_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -11947,6 +12432,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -11974,6 +12460,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -11993,6 +12480,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -12013,6 +12501,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -12033,6 +12522,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -12059,6 +12549,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 1801.0,
       "Fold": 2.8,
@@ -12086,6 +12577,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 1802.0,
       "Fuzz": 0.2,
@@ -12122,6 +12614,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -12148,6 +12641,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 5.0,
       "F0": 0.014,
       "Fold": 0.4,
       "FoldDeep": 0.08,
@@ -12402,6 +12896,7 @@
      "textures": {
       "CLS": "T_SJ2_Mender_CLS",
       "D": "T_SJ2_Mender_D",
+      "Garment": "T_SJ2_Mender_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -12438,6 +12933,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Mender_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -12479,6 +12975,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -12507,6 +13004,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -12526,6 +13024,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -12545,6 +13044,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -12571,6 +13071,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -12591,6 +13092,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -12610,6 +13112,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -12635,6 +13138,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -12899,6 +13403,7 @@
      "textures": {
       "CLS": "T_SJ2_WaterCarrier_CLS",
       "D": "T_SJ2_WaterCarrier_D",
+      "Garment": "T_SJ2_WaterCarrier_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -12943,6 +13448,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_WaterCarrier_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -12989,6 +13495,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -13017,6 +13524,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -13037,6 +13545,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -13056,6 +13565,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -13075,6 +13585,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 2001.0,
       "Fold": 2.8,
@@ -13119,6 +13630,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -13144,6 +13656,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 2003.0,
       "Fuzz": 0.2,
@@ -13385,6 +13898,7 @@
      "textures": {
       "CLS": "T_SJ2_Florist_CLS",
       "D": "T_SJ2_Florist_D",
+      "Garment": "T_SJ2_Florist_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -13426,6 +13940,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Florist_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -13467,6 +13982,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -13486,6 +14002,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fold": 0.8,
       "FoldDeep": 0.1,
@@ -13511,6 +14028,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -13554,6 +14072,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -13579,6 +14098,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -13844,6 +14364,7 @@
      "textures": {
       "CLS": "T_SJ2_Attendant_CLS",
       "D": "T_SJ2_Attendant_D",
+      "Garment": "T_SJ2_Attendant_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -13883,6 +14404,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Attendant_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -13931,6 +14453,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -13959,6 +14482,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "Fit": 2204.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -13979,6 +14503,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -14000,6 +14525,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "Fit": 2213.0,
@@ -14020,6 +14546,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 2210.0,
       "Fold": 0.8,
@@ -14046,6 +14573,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 2206.0,
       "Fold": 2.8,
@@ -14072,6 +14600,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fit": 2211.0,
       "Fuzz": 0.2,
@@ -14093,6 +14622,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "Fit": 2207.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -14130,6 +14660,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fit": 2212.0,
       "Fold": 0.55,
@@ -14158,6 +14689,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 5.0,
       "F0": 0.014,
       "Fit": 2203.0,
       "Fold": 0.4,
@@ -14404,6 +14936,7 @@
      "textures": {
       "CLS": "T_SJ2_SignalKeeper_CLS",
       "D": "T_SJ2_SignalKeeper_D",
+      "Garment": "T_SJ2_SignalKeeper_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -14456,6 +14989,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_SignalKeeper_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -14513,6 +15047,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -14532,6 +15067,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -14551,6 +15087,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fit": 2302.0,
       "Fold": 2.8,
@@ -14579,6 +15116,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -14598,6 +15136,7 @@
       "ORM": "T_SJ2_Linen_ORM"
      },
      "values": {
+      "ClothSlot": 2.0,
       "F0": 0.02,
       "Fit": 2304.0,
       "Fold": 0.8,
@@ -14624,6 +15163,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
@@ -14673,6 +15213,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
@@ -14944,6 +15485,7 @@
      "textures": {
       "CLS": "T_SJ2_Watchman_CLS",
       "D": "T_SJ2_Watchman_D",
+      "Garment": "T_SJ2_Watchman_Garment",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -14982,6 +15524,7 @@
      "textures": {
       "CLS": "T_SJ2Lab_Hemp_CLS",
       "D": "T_SJ2_Watchman_Face_D",
+      "Garment": "T_SJ2Lab_None_MSK",
       "Hemp_D": "T_SJ2_Hemp_D",
       "Hemp_N": "T_SJ2_Hemp_N",
       "Hemp_ORM": "T_SJ2_Hemp_ORM",
@@ -15024,6 +15567,7 @@
       "ORM": "T_SJ2_Leather_ORM"
      },
      "values": {
+      "ClothSlot": 7.0,
       "Coat": 0.0,
       "CoatRough": 0.3,
       "CuffInsetCm": 0.58,
@@ -15053,6 +15597,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "ClothSlot": 12.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -15072,6 +15617,7 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
+      "ClothSlot": 9.0,
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
@@ -15092,6 +15638,7 @@
       "ORM": "T_SJ2_Hemp_ORM"
      },
      "values": {
+      "ClothSlot": 1.0,
       "F0": 0.02,
       "Fold": 2.8,
       "FoldDeep": 0.24,
@@ -15117,6 +15664,7 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
+      "ClothSlot": 13.0,
       "Coat": 0.6,
       "CoatRough": 0.07,
       "UseDetail": 1.0,
@@ -15136,6 +15684,7 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
+      "ClothSlot": 10.0,
       "Coat": 0.12,
       "CoatRough": 0.34,
       "UseDetail": 1.0,
@@ -15156,6 +15705,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "ClothSlot": 11.0,
       "Gloss": 1.3,
       "PlateLace": 1.0,
       "PlateRelief": 1.0,
@@ -15180,6 +15730,7 @@
      },
      "values": {
       "Aniso": 0.35,
+      "ClothSlot": 4.0,
       "F0": 0.014,
       "Fold": 0.55,
       "FoldDeep": 0.1,
@@ -15222,6 +15773,7 @@
       "ORM": "T_SJ2_Rope_ORM"
      },
      "values": {
+      "ClothSlot": 8.0,
       "F0": 0.02,
       "Fuzz": 0.2,
       "UseDetail": 1.0,

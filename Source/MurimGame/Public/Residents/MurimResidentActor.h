@@ -12,6 +12,7 @@ class USkeletalMesh;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UMurimTimeWeatherSubsystem;
+struct FMurimResidentLook;
 
 /** One resident of Shuangjin. The actor's place is the ground between the feet, +X is ahead. */
 UCLASS(NotBlueprintable, Transient)
@@ -29,6 +30,12 @@ public:
 	const FMurimResidentSpec& GetResident() const
 	{
 		return Resident;
+	}
+	/** Changes the appearance only. A look for another model leaves this actor untouched. */
+	bool ApplyLook(const FMurimResidentLook& Look);
+	int32 GetLookId() const
+	{
+		return LookId;
 	}
 	USkeletalMeshComponent* GetMesh() const
 	{
@@ -77,5 +84,6 @@ private:
 	TObjectPtr<UStaticMeshComponent> SoleContact = nullptr;
 
 	FMurimResidentSpec Resident;
+	int32 LookId = 0;
 	float Exposure = -1.0f;
 };

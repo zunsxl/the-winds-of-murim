@@ -14,13 +14,14 @@
 #include "MurimResidentSoles.h"
 #include "Residents/MurimFooting.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentLook.h"
 #include "Residents/MurimResidentMaterial.h"
 
 namespace
 {
 constexpr float BodyRadiusCm = FMurimFooting::RadiusCm;
 constexpr float BodyHalfHeightCm = FMurimFooting::HalfHeightCm;
-constexpr double MeshYawDeg = -90.0;      // The mesh faces +Y
+constexpr double MeshYawDeg = -90.0; // The mesh faces +Y
 constexpr double HeadHeightCm = 175.0;
 constexpr double RoofReachCm = 3000.0;
 constexpr double ShoulderCm = 25.0;
@@ -82,6 +83,7 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 	Mesh->SetCastContactShadow(Resident.bContactShadow);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, 1.0f);
 	Mesh->SetSkeletalMeshAsset(Shape);
+	ApplyLook({Resident.Id, Resident.Id});
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
 		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance, Walk);
@@ -90,9 +92,45 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 		Mesh->TickAnimation(FirstTickSec, false);
 		Mesh->RefreshBoneTransforms();
 		// The body was sent to the renderer without a face a moment ago, and the engine sends no second update for
-		// somebody not yet drawn. This one goes out in the same frame, so the first that is drawn has the shapes in use.
+		// somebody not yet drawn. This one goes out in the same frame, so the first that is drawn has the shapes in
+		// use.
 		Mesh->ClearMotionVector();
 	}
+}
+
+bool AMurimResidentActor::ApplyLook(const FMurimResidentLook& Look)
+{
+	if (Look.Model != Resident.Id || !Look.IsValid() || !Mesh->GetSkeletalMeshAsset())
+	{
+		return false;
+	}
+	// Slots 0..2 still belong to shelter, lids and garment LOD. Zero in slot 16 selects the original maps.
+	const FLinearColor Main = FLinearColor::FromSRGBColor(Look.Main);
+	const FLinearColor Layer = FLinearColor::FromSRGBColor(Look.Layer);
+	const FLinearColor Trim = FLinearColor::FromSRGBColor(Look.Trim);
+	const float Values[] = {Main.R,
+	                        Main.G,
+	                        Main.B,
+	                        Layer.R,
+	                        Layer.G,
+	                        Layer.B,
+	                        Trim.R,
+	                        Trim.G,
+	                        Trim.B,
+	                        static_cast<float>(Look.Hair),
+	                        static_cast<float>(Look.Weather),
+	                        static_cast<float>(Look.Wear),
+	                        static_cast<float>(Look.Carry),
+	                        Look.Id == Look.Model ? 0.0f : static_cast<float>(Look.Model)};
+	constexpr int32 FirstSlot = MurimResidentMaterial::GarmentSlot + 1;
+	static_assert(FirstSlot == 3 && FirstSlot + UE_ARRAY_COUNT(Values) == 17);
+	Mesh->SetCustomPrimitiveDataFloatArray(FirstSlot, TConstArrayView<float>(Values));
+
+	// The mesh has its origin at the soles. Its sibling capsule keeps the surveyed clearances.
+	Mesh->SetRelativeScale3D(FVector(Look.Height / 100.0));
+	LookId = Look.Id;
+	RefreshSoleContact();
+	return true;
 }
 
 UMurimResidentAnimInstance* AMurimResidentActor::GetAnim() const
@@ -105,7 +143,7 @@ FVector AMurimResidentActor::GetEyesCm() const
 	const UMurimResidentAnimInstance* Anim = GetAnim();
 	if (!Anim || !Anim->GetFace().bPosed)
 	{
-		return GetActorLocation() + FVector(0.0, 0.0, 2.0 * BodyHalfHeightCm - 15.0);
+		return Mesh->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 2.0 * BodyHalfHeightCm - 15.0));
 	}
 	const FMurimResidentFace& Face = Anim->GetFace();
 	return Mesh->GetComponentTransform().TransformPosition(0.5 * (Face.LeftEyeCm + Face.RightEyeCm));
@@ -119,14 +157,15 @@ void AMurimResidentActor::SetSolid(bool bSolid)
 double AMurimResidentActor::GetWalkCycleCm() const
 {
 	const UMurimResidentAnimInstance* Anim = GetAnim();
-	return Anim ? Anim->GetWalkCycleCm() : 0.0;
+	return Anim ? Anim->GetWalkCycleCm() * Mesh->GetRelativeScale3D().Z : 0.0;
 }
 
 void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
 {
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
-		Anim->SetWalkingSpeed(SpeedCmPerSec);
+		// The clip measures travel in the unscaled mesh's centimetres.
+		Anim->SetWalkingSpeed(SpeedCmPerSec / Mesh->GetRelativeScale3D().Z);
 		RefreshSoleContact(); // Also after a turn or a move back to the starting place
 	}
 }
@@ -151,13 +190,15 @@ void AMurimResidentActor::RefreshSoleContact()
 		return;
 	}
 	// The volume moves with the actor, but the material reads world-space endpoints on the floor.
-	const FTransform& Pose = GetActorTransform();
-	const auto Shoe = [this, &Pose](const FShoe& Shape, int32 Slot)
+	FTransform Pose = GetActorTransform();
+	const double Scale = Mesh->GetRelativeScale3D().Z;
+	Pose.MultiplyScale3D(FVector(Scale));
+	const auto Shoe = [this, &Pose, Scale](const FShoe& Shape, int32 Slot)
 	{
 		const FVector Heel = Pose.TransformPosition(FVector(Shape.HeelX, Shape.HeelY, 0.0));
 		const FVector Toe = Pose.TransformPosition(FVector(Shape.ToeX, Shape.ToeY, 0.0));
 		SoleContact->SetCustomPrimitiveDataVector4(Slot, FVector4(Heel.X, Heel.Y, Toe.X, Toe.Y));
-		SoleContact->SetCustomPrimitiveDataFloat(Slot + 4, static_cast<float>(Shape.Radius));
+		SoleContact->SetCustomPrimitiveDataFloat(Slot + 4, static_cast<float>(Shape.Radius * Scale));
 	};
 	Shoe(ById[Resident.Id].Left, 0);
 	Shoe(ById[Resident.Id].Right, 5);

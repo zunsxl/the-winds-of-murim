@@ -30,6 +30,8 @@ MURIMGAME_API int32 GetForcedLod();
 /** Both bring their numbers into range and read them back. False means that the switch did not take. */
 MURIMGAME_API bool SetFace(const FFace& Face);
 MURIMGAME_API bool SetForcedLod(int32 Lod);
+/** Apply a catalogue entry and return the standing actor's id on readback, or INDEX_NONE on failure. */
+MURIMGAME_API int32 SetLook(UWorld* World, int32 LookId);
 MURIMGAME_API void Reset();
 /** Brings the cast in at once. False unless all 24 stand, and then OutAbsent names the others. */
 MURIMGAME_API bool HasWholeCast(UWorld* World, FString& OutAbsent);

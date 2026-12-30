@@ -173,6 +173,7 @@ def lab_recipe():
         core = sys.modules["core"]
         core.MAPS = res.STAGE / "Textures"
         plain, materials.TUNE = core.settings, res.TUNE  # the game's values, as lab() lays them over the recipe
+        materials.WARDROBE = res.wardrobe()
         values = res.person_values()
         core.settings = lambda i, domain, default=None: \
             res.with_own(plain(i, domain, default), values.get(i, {})) if domain == "engine" else plain(i, domain, default)
@@ -202,6 +203,28 @@ class Slots(unittest.TestCase):
         for i, row in self.rows.items():
             for slot in row["materials"]:
                 self.assertEqual(self.faults(i, slot), [], (i, slot))
+
+    def test_each_body_has_its_mask_and_the_face_keeps_an_empty_one(self):
+        wardrobe = res.wardrobe()
+        for i, row in self.rows.items():
+            key, slots = row["key"], row["materials"]
+            body = f"M_SJ2_{key}"
+            self.assertEqual(slots[body]["textures"]["Garment"], wardrobe.mask(key).stem)
+            self.assertEqual(slots[body + "_Face"]["textures"]["Garment"], "T_SJ2Lab_None_MSK")
+            self.assertTrue(self.faults(i, body, {"Garment": "T_SJ2Lab_None_MSK"}))
+            self.assertTrue(self.faults(i, body + "_Face", {"Garment": wardrobe.mask(key).stem}))
+            for name, slot in slots.items():
+                if slot["parent"] == "M_SJ2_Tile":
+                    self.assertEqual(slot["values"]["ClothSlot"], wardrobe.SLOTS.index(name.removeprefix("M_SJ2_")))
+
+    def test_reopened_wardrobe_matches_source_inputs(self):
+        record = json.loads(res.GAME.read_text(encoding="utf8"))["wardrobe"]
+        wardrobe = res.wardrobe()
+        self.assertEqual(record["slots"], {str(k): v for k, v in wardrobe.CHANNELS.items()})
+        self.assertEqual(record["charts"], res.digest(wardrobe.CHARTS))
+        self.assertEqual(record["parents"], {p: wardrobe.stamp(p) for p in wardrobe.PARENTS})
+        if all(fetched(wardrobe.mask(k)) for k in res.roster().values()):
+            self.assertEqual(record["masks"], {k: res.digest(wardrobe.mask(k)) for k in res.roster().values()})
 
     def test_every_recorded_value_is_the_one_of_today(self):
         for i, row in self.rows.items():

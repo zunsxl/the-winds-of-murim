@@ -136,7 +136,7 @@ bool UMurimResidentSubsystem::IsTimeToSummon(const AMurimGameMode* Mode) const
 	       World->GetRealTimeSeconds() > LatestSummonSec;
 }
 
-void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath)
+void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath, const FString& OverrideLooksPath)
 {
 	if (Stage != EStage::Waiting)
 	{
@@ -145,6 +145,7 @@ void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath)
 	Stage = EStage::Loading;
 	FMurimResidentsConfig Config;
 	FMurimResidentData::Load(Config, OverrideDataPath);
+	LookCatalogue.Load(OverrideLooksPath);
 	Attention.Configure(Config.Attention);
 	TArray<FSoftObjectPath> Paths;
 	for (const FMurimResidentSpec& Resident : Config.Residents)
@@ -293,6 +294,31 @@ AMurimResidentActor* UMurimResidentSubsystem::FindResident(int32 Id) const
 	return nullptr;
 }
 
+bool UMurimResidentSubsystem::ApplyLook(int32 LookId)
+{
+	const FMurimResidentLook* Look = LookCatalogue.Find(LookId);
+	if (!Look)
+	{
+		// Losing the catalogue must never prevent restoring the original cast.
+		AMurimResidentActor* Original = FindResident(LookId);
+		return Original && Original->ApplyLook({LookId, LookId});
+	}
+	AMurimResidentActor* Person = FindResident(Look->Model);
+	return Person && Person->ApplyLook(*Look);
+}
+
+void UMurimResidentSubsystem::ResetLooks()
+{
+	for (AMurimResidentActor* Person : Residents)
+	{
+		if (IsValid(Person) && Person->GetLookId() != Person->GetResident().Id)
+		{
+			const int32 Model = Person->GetResident().Id;
+			Person->ApplyLook({Model, Model});
+		}
+	}
+}
+
 // --- Every day -----------------------------------------------------------------------------------------------------
 
 void UMurimResidentSubsystem::Tick(float DeltaTime)
@@ -311,9 +337,9 @@ void UMurimResidentSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	const EMurimGameSessionState State = Mode->GetSessionState();
-	const bool bMenu = State == EMurimGameSessionState::PauseMenu || State == EMurimGameSessionState::PassTimeModal ||
-	                   (State == EMurimGameSessionState::SettingsModal &&
-	                    Mode->GetSettingsCaller() != EMurimModalCaller::TitleScreen);
+	const bool bMenu =
+	    State == EMurimGameSessionState::PauseMenu || State == EMurimGameSessionState::PassTimeModal ||
+	    (State == EMurimGameSessionState::SettingsModal && Mode->GetSettingsCaller() != EMurimModalCaller::TitleScreen);
 	HoldWhile(bMenu); // Also for those who came first, while others are still on their way
 	ReadShelters(*Mode);
 	if (Stage != EStage::Standing)
@@ -331,7 +357,8 @@ void UMurimResidentSubsystem::Tick(float DeltaTime)
 
 bool UMurimResidentSubsystem::IsClearOf(const AMurimResidentActor& Person, const AMurimHeroCharacter& Hero)
 {
-	const double Room = Person.GetBody()->GetScaledCapsuleRadius() + Hero.GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const double Room =
+	    Person.GetBody()->GetScaledCapsuleRadius() + Hero.GetCapsuleComponent()->GetScaledCapsuleRadius();
 	const FVector Way = Hero.GetFeetCm() - Person.GetActorLocation();
 	const double Tall = 2.0 * Person.GetBody()->GetScaledCapsuleHalfHeight();
 	return Way.Size2D() > Room + SolidGapCm || FMath::Abs(Way.Z) > Tall + SolidGapCm;
@@ -435,7 +462,8 @@ void UMurimResidentSubsystem::StepAttention(double DeltaSeconds, const AMurimGam
 			Sights.Add(Hero && IsValid(Person) ? SightOf(*Person, *Hero, Eyes) : FMurimResidentSight{});
 		}
 		Attention.Step(Looks * LooksEverySec, Sights);
-		SinceLookSec -= Looks * LooksEverySec; // What is left counts for the next look, or every frame rate has its own pace
+		SinceLookSec -=
+		    Looks * LooksEverySec; // What is left counts for the next look, or every frame rate has its own pace
 	}
 	for (int32 Index = 0; Index < Residents.Num(); ++Index)
 	{

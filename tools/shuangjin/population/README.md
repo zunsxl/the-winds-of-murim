@@ -1,20 +1,24 @@
 # The residents of Shuangjin
 
-Who lives in the city, where they sleep, where they work and how they spend the day: 250 records under the [NPC baseline](../../../docs/npc-baseline.md#the-people), which is still a proposal. `MurimCore` works out from `day`, the seed and the clock where each of them is ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). So far only its tests ask, because nobody walks yet. Movement, looks and visitors' behaviour are not part of this data.
+The 250 records describe who lives in Shuangjin, where they sleep and work and how they spend the day. `MurimCore` works out where they are from `day`, the seed and the clock ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). Walks still start on request. The separate [look catalogue](../../../docs/specs/v0.4.0-technical-spec.md#9-permanent-looks) gives every resident and visitor slot a fixed appearance.
 
 ```
 python -B -m tools.shuangjin.population.check                      every rule, then the beds
+python -B -m tools.shuangjin.population.looks --check --coverage    outfits, model counts and colour separation
 python -B -m tools.shuangjin.population.days --near 26             what lies near resident 26, and when they can go there
 python -B -m unittest discover -s tools/shuangjin/population -t .  each rule against a broken record
 ```
 
 ## Files
 
-All in [`Content/Data/Population`](../../../Content/Data/Population). **Edit them by hand and run the check.** Only `Beds.json` can be written again, with `--beds`, after the rooms have been furnished anew.
+All in [`Content/Data/Population`](../../../Content/Data/Population). Edit the district files, workplaces and haunts by hand and run the check. Rebuild `Beds.json` with `--beds` after furnishing the rooms anew.
+
+For a change of dress, edit [look_outfits.py](look_outfits.py), then run `python -B -m tools.shuangjin.population.looks --write`. Keep the person's model and ID. The first 24 use the original maps. The remaining rows select three dry thread colours, hair, skin exposure, cloth wear, an optional lighter load and height. The colour check works before lighting and wear. It cannot replace the [city readings](../../../docs/reviews/v0.4.0-looks/README.md).
 
 | File | One row is |
 |---|---|
 | `Residents_D1.json` to `Residents_D6.json` | A resident, filed by the district they live in |
+| `Looks.json` | One look per resident ID, then the 60 visitor slots numbered 251–310 |
 | `Workplaces.json` | A building (`lot`) or a spot outdoors (`atCm`) where somebody works |
 | `Haunts.json` | A room (`lot`) or a spot outdoors (`atCm`) where people spend time away from home and post |
 | `Beds.json` | One of the 373 beds in the furnished rooms, for a `Resident`, a `Visitor` or `Spare` |
