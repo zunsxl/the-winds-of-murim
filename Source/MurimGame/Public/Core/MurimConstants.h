@@ -85,6 +85,7 @@ inline constexpr const TCHAR* HeroAnimation = TEXT("HeroAnimation.json");
 inline constexpr const TCHAR* Residents = TEXT("Residents.json");
 inline constexpr const TCHAR* Cultivation = TEXT("Cultivation.json");
 inline constexpr const TCHAR* CrossingsFolder = TEXT("Crossings");
+inline constexpr const TCHAR* PopulationFolder = TEXT("Population");
 } // namespace MurimDataFiles
 
 namespace MurimMpcParams

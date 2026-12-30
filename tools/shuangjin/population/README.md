@@ -1,9 +1,10 @@
 # The residents of Shuangjin
 
-Who lives in the city, where they sleep and where they work: 250 records under the [NPC baseline](../../../docs/npc-baseline.md#the-people), which is still a proposal. The game does not read them yet. Movement, looks and visitors' behaviour are not part of this data.
+Who lives in the city, where they sleep, where they work and how they spend the day: 250 records under the [NPC baseline](../../../docs/npc-baseline.md#the-people), which is still a proposal. `MurimCore` works out from `day`, the seed and the clock where each of them is ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). So far only its tests ask, because nobody walks yet. Movement, looks and visitors' behaviour are not part of this data.
 
 ```
 python -B -m tools.shuangjin.population.check                      every rule, then the beds
+python -B -m tools.shuangjin.population.days --near 26             what lies near resident 26, and when they can go there
 python -B -m unittest discover -s tools/shuangjin/population -t .  each rule against a broken record
 ```
 
@@ -15,6 +16,7 @@ All in [`Content/Data/Population`](../../../Content/Data/Population). **Edit the
 |---|---|
 | `Residents_D1.json` to `Residents_D6.json` | A resident, filed by the district they live in |
 | `Workplaces.json` | A building (`lot`) or a spot outdoors (`atCm`) where somebody works |
+| `Haunts.json` | A room (`lot`) or a spot outdoors (`atCm`) where people spend time away from home and post |
 | `Beds.json` | One of the 373 beds in the furnished rooms, for a `Resident`, a `Visitor` or `Spare` |
 
 | Field of a resident | Meaning |
@@ -28,18 +30,47 @@ All in [`Content/Data/Population`](../../../Content/Data/Population). **Edit the
 | `frail` | Keeps their line when the hero comes. The habit shows it in a stick, a bent back or a slow step |
 | `habit` | One thing to recognise the person by |
 | `ties` | One to three `Friend`, `Quarrel`, `Owes` or `Owed`, always entered on both sides, beyond household and workplace |
+| `day` | Where they are in each of the seven parts of the day, see below |
+
+### A day
+
+`day` has the keys `dawn`, `morning`, `midday`, `afternoon`, `dusk`, `evening` and `night`, in this order. Each holds a list of one to four entries. The first is the habit, the others are what the person does instead on some days.
+
+| Entry | Where that is |
+|---|---|
+| `Bed`, `Home`, `Work` | Their own bed, household and post |
+| `@57` | The home of resident 57 |
+| Any other | A row of `Haunts.json` |
+
+| Field of a haunt | Meaning |
+|---|---|
+| `id` | Indoors the id of the room. Outdoors a name of its own, or that of a workplace outdoors at the same spot |
+| `open` | The parts of the day in which people go there |
+| `does` | The reason to be there, in one short phrase |
 
 ## What the check proves
 
-Every rule and number is in [`check.py`](check.py).
+Every rule and number is in [`check.py`](check.py), and in [`days.py`](days.py) for the days.
 
 - Every resident has a real bed of their own, a workplace that exists and a way on foot to work and to everyone they know.
 - Nine in ten live within 100 m of work. [`walk.py`](walk.py) measures from the bed to the spot of work, through rooms, stairs, streets and bridges, and errs on the long side.
-- No household has a model twice. No workplace has a model twice at the same hours, and copies at work are at least 20 m apart. This covers workplaces only. The check over a whole day needs the routines.
+- No household has a model twice. No workplace has a model twice at the same hours, and copies at work are at least 20 m apart.
 - The pilot, the temple attendant and the watchman serve four times each, every other model at most 14 times.
 - Only the watch, constables, signal keepers, inns and the den work at night.
 - Frail people, and only they, show a stick, a bent back or a slow step in their habit.
 - 60 beds in inns, hostels and lodges are kept for visitors.
+
+For the days:
+
+- The shift sets the frame. Whoever works by day starts at home, works in the morning and the afternoon and sleeps at night. Late and Night have their own frame, and nobody is in bed at any other time.
+- At least four parts of a day have an alternative, and no part names one place twice.
+- A haunt is a real room or a spot outdoors that can be reached. Somebody goes there, and only while it is open. A room at somebody's work is open only in parts that one of the people there usually spends at work.
+- People visit friends only, and only in a part that the friend always spends at home.
+- Every possible walk from one part into the next, the night into the dawn included, ends in time. The limit is the real time of the part less a minute, at 1.4 m/s: 168 m into dawn, midday and dusk, 420 m into morning and evening, 546 m into afternoon and night.
+- Nine in ten walks from habit to habit are at most 100 m. Staying where one is counts as a walk of 0 m.
+- Two people with one model are never in one building, nor within 20 m of each other, in the same or the next part, if one of them is on a haunt or a visit. Homes next door do not count for the 20 m. On the way from one place to the next copies can still pass each other.
+
+Whoever is at home, or visits somebody, is measured at the bed. That is the far end of the house.
 
 ## Beds
 

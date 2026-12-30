@@ -1,3 +1,3 @@
 {"schemaVersion": 1, "rows": [
-{"id": 25, "name": "Song Meilan", "household": "D1-01", "bed": "D1-01_Loft_B1", "workplace": "D1-01", "room": "D1-01_Den", "post": "back-room dealer", "shift": "Night", "kind": "Shopkeeper", "model": 5, "frail": false, "habit": "Cups one palm round a low tallow flame before sliding sealed packets across the table", "ties": [{"to": 1, "type": "Friend"}]}
+{"id": 25, "name": "Song Meilan", "household": "D1-01", "bed": "D1-01_Loft_B1", "workplace": "D1-01", "room": "D1-01_Den", "post": "back-room dealer", "shift": "Night", "kind": "Shopkeeper", "model": 5, "frail": false, "habit": "Cups one palm round a low tallow flame before sliding sealed packets across the table", "ties": [{"to": 1, "type": "Friend"}], "day": {"dawn": ["D1-QuaySteps", "Home"], "morning": ["Bed"], "midday": ["Bed"], "afternoon": ["Home", "D2-02_R1"], "dusk": ["D1-FreightCourt", "D1-YardPier"], "evening": ["Work", "D1-QuaySteps"], "night": ["Work"]}}
 ]}

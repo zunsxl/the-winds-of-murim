@@ -4,27 +4,13 @@
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "MurimResidentValidator.h"
+#include "Residents/MurimResidentJson.h"
 
 namespace
 {
-constexpr int32 MostRows = 256;
-
-bool ReadNumber(const FJsonObject& From, const TCHAR* Field, double& Out)
-{
-	const TSharedPtr<FJsonValue> Value = From.TryGetField(Field);
-	return Value.IsValid() && Value->Type == EJson::Number && Value->TryGetNumber(Out) && FMath::IsFinite(Out);
-}
-
-bool ReadWhole(const FJsonObject& From, const TCHAR* Field, int32& Out)
-{
-	double Value = 0.0;
-	if (!ReadNumber(From, Field, Value) || FMath::Abs(Value) > 1.0e6 || Value != FMath::RoundToDouble(Value))
-	{
-		return false;
-	}
-	Out = static_cast<int32>(Value);
-	return true;
-}
+using MurimResidentJson::MostRows;
+using MurimResidentJson::ReadNumber;
+using MurimResidentJson::ReadWhole;
 
 bool ReadNumbers(const FJsonObject& From, const TCHAR* Field, TArrayView<double> Out)
 {
