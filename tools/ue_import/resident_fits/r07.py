@@ -1,0 +1,43 @@
+# 07 Skein dyer
+# Hemp: the inner collar of the upper flap ended 4 mm short of the lower lapel, and the hollow behind it showed as a black
+# notch below the V. Its end is drawn on under the lapel's edge.
+# Dyer: the painted border between throat and inner collar was wavy and toothed. It is drawn again as two smooth edges,
+# and steep creases in the normal map beside it are held to a gentle slope.
+EDGE = """
+    float u = Rest.z - 133;
+    float s = max(Rest.x - 2.4 - .5 * u, -1.15 - .32 * u - .25 * max(0, u - .6) - Rest.x);
+    float zone = smoothstep(127, 128, Rest.z) * (1 - smoothstep(136, 137, Rest.z)) * step(2, Rest.y) * (1 - smoothstep(.8, 1.1, s));
+    float cloth = zone * smoothstep(-.03, .03, s) * (1 - smoothstep(.85, .97, W.x) * smoothstep(.1, .25, s));
+"""
+# Dyer: the edge of the dye across the back of the hand is a little uneven instead of a straight border. The dyed part stays as it is.
+# Silk: the torn tips of the loose yarn close.
+WASH = """
+    float arm = abs(Rest.x);
+    float blot = .5 + .5 * sin(Rest.x * 1.9 + 2 * sin(Rest.y * 1.3)) * sin(Rest.y * 2.3 + 1.7 * sin(Rest.x * .9 + Rest.z));
+    float edge = smoothstep(56.5, 59, arm) * (1 - smoothstep(61, 63.5, arm)) * smoothstep(90, 95, Rest.z);
+    float light = dot(c, float3(.2126, .7152, .0722)) / .09;
+    c = lerp(c, lerp(float3(.141, .089, .084), float3(.08, .084, .1), blot) * light, .4 * edge * Msk.r);
+"""
+TURN = "o = float3(dot(d, float3(-.093, .98, .177)), dot(d, float3(-.985, -.116, .126)), dot(d, float3(.144, -.162, .976)));"
+YARN = """
+    // The far end lies near y = 52 in the bind pose, the near one near y = -1.
+    float3 from = Rest.y > 25 ? float3(-67, 51.4, 127.7) : float3(-62.15, -1.13, 118.06);
+    float3 way = Rest.y > 25 ? float3(-.284, .355, -.891) : float3(-.192, -.071, -.979);
+    float3 d = Rest - from; float t = dot(d, way);
+    d = (t * way - d) * .65 * smoothstep(1.2, 3.4, t) * step(Rest.x, -56) * (Rest.y > 41 || Rest.y < 7);
+""" + TURN
+FIT = {
+    'Silk': dict(move=YARN),
+    'Hemp': dict(move="""
+    if (all(abs(Detail - Main - float2(2.7857, -1.3499)) < .01)) {
+        float end = (1 - smoothstep(-1.2, 1.5, Rest.x)) * smoothstep(-4, -2.5, Rest.x) * smoothstep(123, 124, Rest.z)
+                  * (1 - smoothstep(126.4, 127.6, Rest.z)) * smoothstep(10, 11.5, Rest.y);
+        o = float3(-.72, .25, -.3) * end;
+    }"""),
+    'Dyer': dict(mask=EDGE.replace(' * (1 - smoothstep(.85, .97, W.x) * smoothstep(.1, .25, s))', '') + 'm.r *= 1 - cloth;',
+        paint=EDGE + 'c = lerp(c, float3(.0168, .0212, .0296), cloth); r = lerp(r, .85, cloth);' + WASH,
+        bend="""
+    float near = (1 - smoothstep(6.5, 8, abs(Rest.x))) * smoothstep(1, 2, Rest.y + .3 * (Rest.z - 133)) * smoothstep(120, 122, Rest.z) * (1 - smoothstep(140, 142, Rest.z));
+    float2 slope = n.xy / max(n.z, .2);
+    n = normalize(float3(slope / lerp(1, max(1, length(slope) / .28), near), 1));"""),
+}
