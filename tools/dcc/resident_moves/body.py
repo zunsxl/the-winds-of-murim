@@ -82,7 +82,8 @@ class Pose:
     free: dict = field(default_factory=lambda: {'l': 0., 'r': 0.})                  # 1: the toes leave the ground with the foot
     knees: dict = field(default_factory=lambda: {'l': None, 'r': None})             # direction the knee points (out, ahead, up)
     swing: dict = field(default_factory=lambda: {'l': (0., 0.), 'r': (0., 0.)})     # upper arm and elbow forward, on top of the hand's goal
-    lay: tuple = None               # (lean, pitch, (out, ahead, up)): the finished figure turned about the hips and moved, for lying
+    lay: tuple = None               # (yaw, pitch, (out, ahead, up)): the finished figure turned about the hips and moved, for lying
+    square: float = 0.              # 1 undoes the stance's own turn and lean of hips, back and neck, for lying straight
     ground: dict = field(default_factory=lambda: {'l': 1., 'r': 1.})                # while lying down: 1 keeps a foot on the floor, 0 lets it go with the body
     lag: tuple = (0., 0.)           # phase and size in degrees for loose ends
 
@@ -163,6 +164,9 @@ class Body:
         i = rig.ids['pelvis']
         about = euler(*pose.tilt)
         dx, ahead, up = pose.hips
+        if pose.square > 0.:
+            for name in ('pelvis', *(n for n, _ in SPINE + NECK)):
+                rig.set(name, maths.share_of(rig.turns[rig.ids[name]], 1. - pose.square))
         rig.set('pelvis', about @ rig.turns[i], rig.moves[i] + (dx, -ahead, up))
         for name, share in SPINE:
             self.add(name, euler(*(share * a for a in pose.back)))
@@ -196,16 +200,15 @@ class Body:
                         rig.set(rig.names[j], slerp(r, rig.turns[j], stays))
         return rig
 
-    def lay(self, lean, pitch, shift):
-        """Turn the whole figure about the middle of its hip joints and move it."""
+    def lay(self, yaw, pitch, shift):
+        """Turn the whole figure about the middle of its hip joints, first back or forward, then on the spot, and move it."""
         rig = self.rig
         i = rig.ids['pelvis']
         m = rig.world()[i].copy()
         pivot = .5 * (rig.posed('thigh_l') + rig.posed('thigh_r'))
-        g = turn(Y, lean) @ turn(X, pitch)
-        r = g @ m[:3, :3]
+        g = turn(Z, yaw) @ turn(X, pitch)
         at = g @ (m[:3, :3] @ rig.head[i] + m[:3, 3] - pivot) + pivot + (shift[0], -shift[1], shift[2])
-        rig.set('pelvis', r, at - rig.head[i])
+        rig.set('pelvis', g @ m[:3, :3], at - rig.head[i])
 
     def add(self, name, r):
         """Turn a joint further, about armature axes as the parent stands."""

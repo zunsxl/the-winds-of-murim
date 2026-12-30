@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from body import HOLD, HOLD_FLOOR, HOLD_HIPS, Pose, Reach, X, Y, Z, turn, unit
+from body import HOLD, HOLD_FLOOR, HOLD_HIPS, SPINE, Pose, Reach, X, Y, Z, turn, unit
 from keys import Clip, Track, ease, frame_motion
 from pose_rig import DIGITS, SIDES
 from settle import Top
@@ -36,7 +36,6 @@ DEFAULT = dict(
     seat_ahead=0.,          # metres the seated feet stand ahead of the stance, so that calves stay clear of a skirt's back
     seat_tilt=-10., seat_back=7.,      # hips rolled back, spine bent forward again
     doze=False,             # sleeps sitting up, because a wide hat cannot lie down
-    bed_shift=-.08,         # how far the middle of the bed lies from the seated person, towards the head, so that the head meets the bolster
     lie=-1.,                # head to the person's right (-1), where the city's beds have the bolster for somebody on the open edge, or left (+1)
     rest='lying',           # own tools on the floor: 'lying', 'upright', or one for each hand {'l': ..., 'r': ...}
     rest_at=(.34, .36),     # where they lie: out to the side of their hand, ahead
@@ -182,9 +181,13 @@ def Frail(b, S):
                 twist=2.5, heel=5., toe=13., arm=5., width=.095)
 
 
+LONG = (5, 7, 9, 10, 11, 12, 13, 15, 16, 18, 21, 22, 24)      # skirts and coats to the calf
+
+
 def Snow(b, S):
-    return gait(b, S, 'Snow', 42, .88 * S['step'], duty=.62, lift=.15, crouch=.035, lean=8., stoop=(3., 0., 0.), head=(3., 0., 0.), sway=.024, bounce=.014, twist=3.,
-                toe=20., arm=9., width=.105, flat=1.)
+    """Knees high and feet set down level. Under a long skirt the steps are lower and wider, so that the knees stay inside it."""
+    how = dict(step=.84 * S['step'], lift=.10, crouch=0., width=.12) if b.person.i in LONG else dict(step=.88 * S['step'], lift=.15, crouch=.035, width=.105)
+    return gait(b, S, 'Snow', 42, duty=.62, lean=8., stoop=(3., 0., 0.), head=(3., 0., 0.), sway=.024, bounce=.014, twist=3., toe=20., arm=9., flat=1., **how)
 
 
 # ---------------------------------------------------------------- seated
@@ -247,7 +250,7 @@ def top_of(b, name):
         return Top(b.centre[0], b.centre[1] + middle, SEAT, .17 + RIM, .17 + RIM)
     if name in ABED:
         back, _, _ = seat(b, S)
-        return Top(b.centre[0] + S['lie'] * S['bed_shift'], b.centre[1] + back - .13 + .475, BED, 1. + RIM, .475 + RIM)
+        return Top(b.centre[0] + S['lie'] * bed_shift(b), b.centre[1] + back - .13 + .475, BED, 1. + RIM, .475 + RIM)
     return None
 
 
@@ -424,119 +427,155 @@ def Eat(b, S):
 
 # ---------------------------------------------------------------- lying
 
-def side(S):
-    """The hand on the bed when the person lies on that side, and the one on top."""
-    under = 'l' if S['lie'] > 0 else 'r'
-    return under, other(under)
-
-
 def lying(b, S):
-    """On the side, knees drawn up, head on the bolster. Pose before it is laid down, as if standing on air."""
-    under, over = side(S)
-    s = SIDES[under]
-    out = Pose(back=(14., 0., 0.), head=(8., s * getattr(b, 'bed_neck', 10.), 0.))
+    """On the back, hands on the belly, before the figure is laid down: standing straight on air. The coat hangs as it does
+    on somebody who stands, so nothing opens.
+    """
+    out = Pose(square=1., back=(getattr(b, 'bed_back', 0.), 0., 0.), head=(getattr(b, 'bed_neck', 12.), 0., 0.))
     for t in 'lr':
-        up = t == over
-        # The lower shin lies on the mattress, the upper one on the lower, a little behind it.
-        x, _, _ = stood(b, t, -.045 if up else .165, 0.)
-        out.feet[t] = (x, -.21 if up else -.15, .34 if up else .30)
-        out.roll[t] = (30., 0.)
-        out.free[t] = .7
-        out.knees[t] = (-.30, 1., -.1) if up else (.22, 1., -.1)
-    out.hands[under] = Reach(at=(.16, .40, .30), fingers=(-.35, .1, 1.), palm=(-1., .1, -.3), elbow=(.35, 1., -.3), grip='easy')
-    out.hands[over] = Reach(at=(.02, .55, -.28), fingers=(-1., .35, -.12), palm=(-.35, -.25, -1.), elbow=(.7, .6, -.7), grip='easy')
+        out.hands[t] = Reach(at=(.12 if t == 'l' else .02, getattr(b, 'bed_hands', {}).get(t, .34), -.62 if t == 'l' else -.80), fingers=(-1., .06, -.18), palm=(0., -1., 0.), elbow=(1., -.5, -.35), grip='rest')
+        out.knees[t] = (0., 0., 1.)
     return out
 
 
-def bed(b, S, top=BED):
-    """Fit the lying figure: shoulder and hip press 20 mm into the bed, the body lies in the middle of it."""
-    if not hasattr(b, 'bed_fit'):
-        pose, high = lying(b, S), 0.
-        under, _ = side(S)
-        # What carries: hip and shoulder of the lower side. An arm in front of the chest may lie lower and does not count.
-        # Loose cloth does not carry either: the skin and trousers do, and a coat only where nothing is left under it.
-        coat = b.person.parts['Garments']
-        firm = np.array([n.startswith('Trouser') for n in coat.pieces])[coat.piece]
-        parts = []
-        for names in (('pelvis', f'thigh_{under}', f'thigh_twist_01_{under}', 'spine_01'), ('spine_04', 'spine_05', f'clavicle_{under}', f'upperarm_{under}')):
-            of = lambda q: (np.isin(q.ids, [b.rig.ids[n] for n in names]) * q.w).sum(axis=1) > .7
-            body, cloth = of(b.person.parts['Body']), of(coat)
-            tight = [(b.person.parts['Body'], body), (coat, cloth & firm)]
-            parts += tight if body.sum() + (cloth & firm).sum() > 200 else [(coat, cloth)]
-        for _ in range(3):
-            pose.lay, pose.ground = (S['lie'] * 90., 0., (0., 0., high)), {'l': 0., 'r': 0.}
-            b.solve(pose)
-            w = b.world()
-            low = [np.percentile(q.posed(w)[mine][:, 2], 1.) for q, mine in parts if mine.sum() > 50]
-            high += top - .02 - min(low)
-        b.bed_fit = high
-        skull = b.person.parts['Body']
-        mine = (np.isin(skull.ids, b.rig.ids['head']) * skull.w).sum(axis=1) > .9
-        pose.lay = (S['lie'] * 90., 0., (0., 0., high))
-        for b.bed_neck in np.arange(-6., 34., 2.):              # the neck bends until the head presses into the bolster
-            pose.head = 8., SIDES[under] * b.bed_neck, 0.
-            b.solve(pose)
-            if np.percentile(skull.posed(b.world())[mine][:, 2], 1.) < BOLSTER - .015:
+def abed(b, S, t, out=.105, up=0.):
+    """A foot on the bed, toes up: its goals as (shift, roll) in the world. The feet point away from the pillow."""
+    f, away, yaw = b.feet[t], -S['lie'], -S['lie'] * 90.
+    pitch = -56.                    # toes up, as loose as in sleep
+    _, _, ankle, _ = f['points']
+    ahead = turn(Z, yaw) @ f['ahead']
+    heel = (ankle - f['heel'] * ahead) * (1., 1., 0.)
+    from_heel = turn(np.cross(ahead, (0., 0., -1.)), pitch) @ (ankle - heel)
+    hip = bed_hip(b, S)
+    high = BED - .008 + up + from_heel[2]
+    side = SIDES[t] * away * out
+    long = np.sqrt((.975 * b.leg) ** 2 - (high - hip[2]) ** 2 - (out - .09) ** 2)
+    goal = np.array((hip[0] + away * long, hip[1] + side, high)) - from_heel
+    return (float(goal[0] - heel[0]), float(heel[1] - goal[1]), float(goal[2])), (pitch, yaw)
+
+
+def bed_hip(b, S):
+    """Where the middle of the hip joints lies in bed: over the middle line of the mattress."""
+    back, _, _ = seat(b, S)
+    return np.array((b.centre[0], b.centre[1] + back + .30, getattr(b, 'bed_fit', BED + .10)))
+
+
+def bed(b, S):
+    """Fit the lying figure: hips and shoulders press 20 mm into the mattress, the head rests on the bolster."""
+    if hasattr(b, 'bed_fit'):
+        return
+    b.bed_fit, b.bed_back, b.bed_neck = BED + .10, 0., 10.
+    skin, coat = b.person.parts['Body'], b.person.parts['Garments']
+
+    def low(names, joint=None, over=None):
+        """The lowest point over these joints within a hand's width of one joint, or of a place along the bed. That strip
+        carries, not a hem or a cape that spreads farther out. A coat may hang 1 cm lower than the back in it.
+        """
+        w = b.world()
+        x = b.rig.posed(joint)[0] if over is None else over
+        found = []
+        for q, loose in ((skin, 0.), (coat, .01)):
+            points = q.posed(w)[(np.isin(q.ids, [b.rig.ids[n] for n in names]) * q.w).sum(axis=1) > .7]
+            points = points[(abs(points[:, 0] - x) < .07) & (abs(points[:, 1] - b.rig.posed('pelvis')[1]) < .11)]
+            if len(points) > 30:
+                found.append(float(np.percentile(points[:, 2], 4.)) + loose)
+        return min(found, default=BOLSTER if over is not None else BED + .05)
+    trunk = np.linalg.norm(b.at['spine_05'] - b.at['pelvis'])
+    for _ in range(6):
+        b.solve(asleep(b, S))
+        b.bed_fit += .8 * (BED - .02 - low(('pelvis', 'spine_01'), 'pelvis'))
+        b.bed_back += .8 * np.degrees((BED - .02 - low(('spine_03', 'spine_04', 'spine_05'), 'spine_04')) / trunk)
+        b.bed_back = float(np.clip(b.bed_back, -16., 16.))
+    pillow = b.centre[0] + S['lie'] * (bed_shift(b) + .82)
+    for b.bed_neck in np.arange(-20., 50., 2.):          # the neck bends forward until the head presses into the bolster
+        b.solve(asleep(b, S))
+        if low(('head', 'neck_02'), over=pillow) > BOLSTER - .02:
+            break
+    from scipy.spatial import cKDTree
+    b.bed_hands = {}
+    for t in 'lr':                          # each hand comes down until it touches the belly
+        fingers = [b.rig.ids[n] for n in b.names if n.endswith('_' + t) and n.split('_')[0] in ('hand', *DIGITS)]
+        mine = np.flatnonzero((np.isin(skin.ids, fingers) * skin.w).sum(axis=1) > .8)[::3]
+        trunk_of = [(q, np.flatnonzero((np.isin(q.ids, [b.rig.ids[n] for n in ('pelvis', *(n for n, _ in SPINE))]) * q.w).sum(axis=1) > .5)[::3]) for q in (skin, coat)]
+        for ahead in np.arange(.62, .14, -.02):
+            b.bed_hands[t] = float(ahead)
+            b.solve(asleep(b, S))
+            tree = cKDTree(np.concatenate([b.rig.skin(q.v[k], q.ids[k], q.w[k]) for q, k in trunk_of]))
+            if tree.query(b.rig.skin(skin.v[mine], skin.ids[mine], skin.w[mine]))[0].min() < .012:
                 break
-    return b.bed_fit
+
+
+def bed_shift(b):
+    """How far the middle of the bed lies from the person, towards the pillow. The skull meets the bolster .82 from the
+    middle. For a tall cap or knot the person lies up to 6 cm lower, so that it stays clear of the board at .97.
+    """
+    q = b.person.parts['Body']
+    skull = q.posed(b.stance)[(np.isin(q.ids, b.rig.ids['head']) * q.w).sum(axis=1) > .9]
+    hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])[2]
+    good = b.lips[2] + .04 - hip - .82
+    return float(np.clip(skull[:, 2].max() - hip - .955, good, good + .06))
+
+
+def asleep(b, S):
+    out, hip = lying(b, S), .5 * (b.at['thigh_l'] + b.at['thigh_r'])
+    to = bed_hip(b, S)
+    out.lay = -S['lie'] * 90., -90., (float(to[0] - hip[0]), float(hip[1] - to[1]), float(to[2] - hip[2]))
+    for t in 'lr':
+        out.feet[t], out.roll[t] = abed(b, S, t)
+    return out
 
 
 def Sleep(b, S):
     if S['doze']:
         return doze(b, S)
-    high = bed(b, S)
-    _, _, middle = seat(b, S)
+    bed(b, S)
 
     def pose(t):
-        out = lying(b, S)
-        air = breath(t, 2)
-        out.back = (14. - 1.5 * air, 0., 0.)
-        out.shrug = {'l': (1.4 * air, 0.), 'r': (1.4 * air, 0.)}
-        out.lay, out.ground = (S['lie'] * 90., 0., on_bed(b, S, high)), {'l': 0., 'r': 0.}
+        out, air = asleep(b, S), breath(t, 2)
+        out.back = (out.back[0] - 1.2 * air, 0., 0.)
+        out.shrug = {'l': (1.2 * air, 0.), 'r': (1.2 * air, 0.)}
         return out
     return Clip('Sleep', 150, pose, loop=True, aside=True, plant={'l': [], 'r': []})
 
 
-def on_bed(b, S, high):
-    """From the standing hips to the middle of the bed: the person sat down on its long edge first. The bed is .95 wide."""
-    back, _, _ = seat(b, S)
-    hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])
-    return over_feet(b), -(back + .30) - (b.centre[1] - hip[1]), high
-
-
 def LieDown(b, S):
+    """From the edge of the bed: legs up and round in one swing, then back on the pillow."""
     if S['doze']:
         return replace(SitDown(b, bare(S)), aside=True)
-    high = bed(b, S)
-    back, seat_high, _ = seat(b, S)
-    down, up, flat = SitDown(b, S), standing(b, S), lying(b, S)
-    end = sitting(b, bare(S), back, seat_high)
-    under, over = side(S)
+    bed(b, S)
+    back, high, _ = seat(b, S)
+    end, flat = sitting(b, bare(S), back, high), asleep(b, S)
     hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])
-    bx, by, bz = on_bed(b, S, high)
-    sat = np.array(end.hips)
+    sat = np.array((hip[0] + end.hips[0], hip[1] - end.hips[1], hip[2] + end.hips[2]))
+    to, away = bed_hip(b, S), -S['lie']
+    go = lambda x, y, z: (float(x), float(-y), float(z))
     k = Track()
-    # Seated on the edge. The near hand goes down to the mattress, the trunk follows it, and the legs come up behind.
-    k.at(0., **goals(end, lay=(0., 0., (0., 0., 0.))))
-    prop = Reach(at=(.62, .22, -.62), fingers=(.55, .8, -.1), palm=(.1, 0., -1.), elbow=(.6, -.7, -.2), grip='open')
-    k.at(.28, through=True, lay=(S['lie'] * 26., 0., (0., -.03, .0)), **{f'hands_{under}': prop})
-    k.at(.55, through=True, lay=(S['lie'] * 62., 0., (0., -.14, .02)), **{f'hands_{under}': replace(prop, at=(.50, .45, -.35))})
-    final = goals(flat)
-    k.at(1., lay=(S['lie'] * 90., 0., (0., by - sat[1], bz - sat[2])), hips=end.hips)
-    for name in ('tilt', 'back', 'head'):
-        k.at(.35, **{name: goals(end)[name]}).at(.95, **{name: final[name]})
-    for t, late in ((over, .06), (under, 0.)):
-        # Feet leave the floor once the trunk is halfway down. Their goals are written for standing hips, so take the seat off again.
-        raised = np.array(flat.feet[t]) + (sat[0], sat[1], sat[2])
-        k.at(.26 + late, **{f'feet_{t}': end.feet[t], f'roll_{t}': (0., 0.), f'free_{t}': 0.})
-        # Once the trunk leans, away from the pillow is what lifts a foot. So the feet pass over the edge of the bed.
-        k.at(.42 + late, through=True, **{f'feet_{t}': tuple(np.array(end.feet[t]) + (S['lie'] * -.06, .12, .18))})
-        k.at(.56 + late, through=True, **{f'feet_{t}': tuple(.45 * np.array(end.feet[t]) + .55 * raised + (S['lie'] * -.16, .16, .08))})
-        k.at(.93 + late, **{f'feet_{t}': tuple(raised), f'roll_{t}': flat.roll[t], f'free_{t}': .7})
-        k.at(.45, **{f'knees_{t}': end.knees[t]}).at(.95, **{f'knees_{t}': flat.knees[t]})
-        k.at(.34 + late, **{f'ground_{t}': 1.}).at(.60 + late, **{f'ground_{t}': 0.})
-    k.at(.40, **{f'hands_{over}': end.hands[over]}).at(.95, **{f'hands_{over}': flat.hands[over], f'hands_{under}': flat.hands[under]})
-    return Clip('LieDown', 78, k.pose, aside=True, plant={under: [(0., .26)], over: [(0., .32)]})
+    start = goals(end, lay=(0., 0., (0., 0., 0.)), square=0.)
+    k.at(0., **{n: v for n, v in start.items() if not n.startswith(('feet', 'roll', 'knees'))})
+    across = to - sat
+    k.at(.10, lay=(0., 0., (0., 0., 0.)))
+    k.at(.30, through=True, lay=(away * 32., -20., go(.1 * across[0], .30 * across[1], .01)))
+    k.at(.52, lay=(away * 90., -24., go(across[0], across[1], .01)))
+    k.at(.94, lay=(away * 90., -90., go(*across)))
+    k.at(.52, tilt=end.tilt, hips=end.hips, back=(end.back[0] + 14., 0., 0.), head=(6., 0., 0.), square=.5)
+    k.at(.94, tilt=(0., 0., 0.), back=flat.back, square=1.).at(.97, head=flat.head)
+    lead = 'l' if away > 0. else 'r'                    # the leg nearer to the foot of the bed goes first
+    for t in 'lr':
+        late = 0. if t == lead else .05
+        lies_, roll = abed(b, S, t)
+        over, _ = abed(b, S, t, out=.15, up=.11)
+        k.at(0., **{f'feet_{t}': end.feet[t], f'roll_{t}': (0., 0.), f'knees_{t}': end.knees[t]})
+        k.at(.08 + late, **{f'feet_{t}': end.feet[t], f'roll_{t}': (0., 0.), f'knees_{t}': end.knees[t]})
+        swing = .55 * np.array(end.feet[t]) + .45 * np.array(over) + (0., .16, .26)
+        k.at(.27 + late, through=True, **{f'feet_{t}': tuple(swing), f'roll_{t}': (-30., away * 34.), f'knees_{t}': (0., .5, 1.)})
+        k.at(.44 + late, through=True, **{f'feet_{t}': over, f'roll_{t}': (-60., away * 80.), f'knees_{t}': (0., 0., 1.)})
+        k.at(.55 + late, **{f'feet_{t}': lies_, f'roll_{t}': roll})
+        # The hands hold the edge beside the hips while the legs swing, then come round to the belly.
+        edge = Reach(at=(.31, -.10, -.035), fingers=(.35, .9, -.1), palm=(0., -.1, -1.), elbow=(.5, -1., .1), space='hips', grip='rest')
+        k.at(0., **{f'hands_{t}': end.hands[t]}).at(.15, **{f'hands_{t}': edge}).at(.54, **{f'hands_{t}': edge})
+        k.at(.74, through=True, **{f'hands_{t}': Reach(at=(.44, .32, -.72), fingers=(-.5, .6, -.6), palm=(-.6, -.6, -.4), elbow=(.8, -.6, -.4), grip='rest')})
+        k.at(.93, **{f'hands_{t}': flat.hands[t]})
+    return Clip('LieDown', 132, k.pose, aside=True, plant={lead: [(0., .08)], other(lead): [(0., .13)]})
 
 
 def GetUp(b, S):
@@ -545,7 +584,31 @@ def GetUp(b, S):
     there = own(b, S, 'LieDown')
     back = lambda t: 1. - ease(t) * .35 - .65 * t
     lands = {t: next(u for u in np.linspace(0., 1., 500) if back(u) <= rows[0][1]) for t, rows in there.plant.items()}
-    return Clip('GetUp', 72, lambda t: there.pose(back(t)), aside=True, plant={t: [(float(u), 1.)] for t, u in lands.items()})
+    return Clip('GetUp', 120, lambda t: there.pose(back(t)), aside=True, plant={t: [(float(u), 1.)] for t, u in lands.items()})
+
+
+def on_mattress(b, S, clip, press=.015):
+    """Turns an arm up at the shoulder until it lies on the bed instead of in it."""
+    q, top, first = b.person.parts['Body'], top_of(b, 'LieDown'), clip.after
+    arms = {}
+    for t in 'lr':
+        joints = [b.rig.ids[n] for n in b.names if n.endswith('_' + t) and n.split('_')[0] in ('hand', 'lowerarm', *DIGITS)]
+        arms[t] = np.flatnonzero((np.isin(q.ids, joints) * q.w).sum(axis=1) > .6)[::4]
+
+    def after(b, t):
+        if first:
+            first(b, t)
+        for t_, mine in arms.items():
+            for _ in range(3):
+                points = b.rig.skin(q.v[mine], q.ids[mine], q.w[mine])
+                deep = np.where(top.over(points), top.z - press - points[:, 2], 0.)
+                k = int(deep.argmax())
+                if deep[k] < .001:
+                    break
+                way = points[k] - b.rig.posed('upperarm_' + t_)
+                flat = np.array((way[0], way[1], 0.))
+                b.add('upperarm_' + t_, turn(np.cross(flat, Z), np.degrees(deep[k] / max(np.linalg.norm(flat), .15))))
+    return replace(clip, after=after)
 
 
 def doze(b, S):
@@ -1055,5 +1118,7 @@ def moves_of(b, names=None):
         if names and name not in names:
             continue
         out[name] = getattr(theirs, name, make)(b, S)
+        if name in ABED and not S['doze']:
+            out[name] = on_mattress(b, S, out[name])
         out[name].name = name
     return out
