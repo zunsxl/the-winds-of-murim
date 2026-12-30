@@ -27,6 +27,19 @@ def slerp(a, b, s):
     return maths.share_of(b @ a.T, s) @ a
 
 
+def mixed(rows, seen_from):
+    """The weighted mean of turns [(weight, rotation), ...], measured from one that is less than half a turn from all of them."""
+    if len(rows) == 1:
+        return rows[0][1]
+    spun = np.zeros(3)
+    for k, r in rows:
+        q = maths.quaternion(r @ seen_from.T)
+        size = np.linalg.norm(q[1:])
+        spun += k * (2. * np.arctan2(size, q[0]) / max(size, 1e-12)) * q[1:]
+    angle = np.linalg.norm(spun)
+    return (turn(spun, np.degrees(angle)) if angle > 1e-9 else np.eye(3)) @ seen_from
+
+
 @dataclass(frozen=True)
 class Reach:
     """Where a hand goes. None everywhere means: as in the stance, carried by `space`.
@@ -96,7 +109,14 @@ class Body:
         self.lips = np.array([mouth[:, 0].mean(), mouth[:, 1].min(), np.median(mouth[mouth[:, 1] < mouth[:, 1].min() + .012][:, 2])])
         self.feet = self._feet()
         self.centre = .5 * (self.at['foot_l'] + self.at['foot_r']) * (1., 1., 0.)
+        self.rolls = {}                 # twist of each forearm in the frame before. Empty: take the smaller turn
         self._first_arms()
+        self.rolls = {}
+        self.knee = {}                  # where the stance's knees point, as (out, ahead, up)
+        for t, f in self.feet.items():
+            hip, k, ankle, _ = f['points']
+            h = unit(k - .5 * (hip + ankle) + .06 * f['ahead'])
+            self.knee[t] = float(SIDES[t] * h[0]), float(-h[1]), float(h[2])
 
     # ---------------------------------------------------------------- what stays from the stance
 
@@ -118,14 +138,21 @@ class Body:
 
     def _first_arms(self):
         """How the stance's arms differ from what the solver gives for the same hand, so that it can return to them exactly."""
-        rig, self.mend, self.elbow = self.rig, {}, {}
+        rig, self.mend, self.elbow, self.roll_home = self.rig, {}, {}, {}
         for t in 'lr':
             sh, el, wr = (self.at[f'{k}_{t}'] for k in ('upperarm', 'lowerarm', 'hand'))
             self.elbow[t] = unit((el - sh) - unit(wr - sh) * ((el - sh) @ unit(wr - sh)))
             joints = [f'{k}_{t}' for k in ('upperarm', 'lowerarm', 'hand', 'lowerarm_twist_01', 'lowerarm_twist_02')]
             want = {j: rig.turns[rig.ids[j]].copy() for j in joints}
-            maths.arm(rig, t, self.stance[rig.ids['hand_' + t]][:3, :3], wr, self.elbow[t])
-            self.mend[t] = {j: rig.turns[rig.ids[j]].T @ want[j] for j in joints if not j.startswith('hand')}
+            goal = self.stance[rig.ids['hand_' + t]][:3, :3]
+            found = []
+            for full in (0., 360., -360.):          # the stance may have twisted the forearm the longer way round
+                self.rolls = {t: full}
+                self.arm_to(t, goal, wr, self.elbow[t])
+                mend = {j: rig.turns[rig.ids[j]].T @ want[j] for j in joints if not j.startswith('hand')}
+                found.append((sum(3. - np.trace(m) for m in mend.values()), self.rolls[t], mend))
+                self.person.start()
+            _, self.roll_home[t], self.mend[t] = min(found, key=lambda f: f[0])
             self.person.start()
 
     # ---------------------------------------------------------------- one frame
@@ -255,57 +282,69 @@ class Body:
                 self.elbow[t] if reach.elbow is None else unit(np.array((SIDES[t] * reach.elbow[0], -reach.elbow[1], reach.elbow[2])))), 0.
         origin, axes, size = self.home(reach.space, t)
         fingers, palm = axes @ np.array(reach.fingers, 'd'), axes @ np.array(reach.palm, 'd')
-        hand, s = self.hand[t], SIDES[t]
-        along = unit(fingers)
-        palm = unit(palm - along * (palm @ along))
-        goal = np.stack((along, s * np.cross(palm, along), palm), axis=1) @ hand.axes.T
+        goal = self.facing(t, fingers, palm)
         point = origin + axes @ (size * np.array(reach.at, 'd'))
         inside = self.palm[t]
         if reach.tool:
+            hand = self.hand[t]
             inside = hand.point(*reach.tool[0]) + reach.tool[2] * hand.direction(*reach.tool[1]) - hand.wrist
         elbow = axes @ np.array(reach.elbow if reach.elbow is not None else (.5, -.3, -1.), 'd')
         return point - goal @ inside, goal, unit(elbow), 1.
+
+    def facing(self, t, fingers, palm):
+        """The rotation of a hand whose fingers and palm point these ways."""
+        along = unit(fingers)
+        palm = unit(palm - along * (palm @ along))
+        return np.stack((along, SIDES[t] * np.cross(palm, along), palm), axis=1) @ self.hand[t].axes.T
 
     def take(self, t, reach):
         """reach: one Reach, or [(weight, Reach), ...] between keys."""
         rows = [(1., reach)] if isinstance(reach, Reach) else [r for r in reach if abs(r[0]) > 1e-9]
         found = [(k, *self.place(t, r)) for k, r in rows]
         wrist = sum(k * f for k, f, *_ in found)
-        lead = max(range(len(found)), key=lambda n: found[n][0])
-        base = found[lead][2]
-        spun = np.zeros(3)
-        for k, _, r, *_ in found:               # average turn about the leading one
-            q = maths.quaternion(r @ base.T)
-            size = np.linalg.norm(q[1:])
-            spun += k * (2. * np.arctan2(size, q[0]) / max(size, 1e-12)) * q[1:]
-        angle = np.linalg.norm(spun)
-        goal = (turn(spun, np.degrees(angle)) if angle > 1e-9 else np.eye(3)) @ base
+        # Average the turns as seen from a hand at ease before the chest. From there every pose of a hand is less than half
+        # a turn away, so the way between two keys never flips to the other side.
+        _, axes, _ = self.home('chest', t)
+        ease = self.facing(t, axes @ (-.35, .8, -.1), axes @ (-.8, -.1, -.5))
+        goal = mixed([(k, r) for k, _, r, *_ in found], ease)
         elbow = sum(k * e for k, _, _, e, _ in found)
         own = 1. - np.clip(sum(k * far for k, _, _, _, far in found), 0., 1.)
         rig = self.rig
-        told = maths.arm(rig, t, goal, wrist, elbow)
-        self.short['hand_' + t] = told['reach_mm'] / 1000.
-        self.told = {**getattr(self, 'told', {}), t: told}
+        self.short['hand_' + t] = self.arm_to(t, goal, wrist, elbow, .5, own)
         for j, r in self.mend[t].items():
             rig.set(j, rig.turns[rig.ids[j]] @ maths.share_of(r, own))
         rig.aim('hand_' + t, goal)
         self.fingers(t, rows)
 
+    def arm_to(self, t, goal, wrist, elbow, share=.5, own=0.):
+        """As pose_rig.arm, but the twist of the forearm goes on from the frame before instead of jumping by a full turn."""
+        rig = self.rig
+        sh, el, wr = (rig.at(f'{k}_{t}') for k in ('upperarm', 'lowerarm', 'hand'))
+        start = rig.posed('upperarm_' + t)
+        middle, end = maths.limb(start, np.asarray(wrist, 'd'), np.linalg.norm(el - sh), np.linalg.norm(wr - el), elbow)
+        above = rig.rotation('clavicle_' + t)
+        upper = maths.between(above @ (el - sh), middle - start) @ above
+        rig.aim('upperarm_' + t, upper)
+        lower = maths.between(upper @ (wr - el), end - middle) @ upper
+        way = unit(end - middle)
+        roll, _ = maths.split_twist(goal @ lower.T, way)
+        near = self.rolls.get(t, self.roll_home[t] if own > .5 else 0.)
+        roll += 360. * round((near - roll) / 360.)
+        self.rolls[t] = roll
+        rig.aim('lowerarm_' + t, turn(way, share * roll) @ lower)
+        axis = unit(wr - el)
+        for name, part in (('lowerarm_twist_01_', .33), ('lowerarm_twist_02_', .72)):
+            rig.set(name + t, turn(axis, (part - share) * roll))
+        rig.aim('hand_' + t, goal)
+        return float(np.linalg.norm(end - wrist))
+
     def fingers(self, t, rows):
-        rig, hand = self.rig, self.hand[t]
-        mixed = {}
+        rig, joints = self.rig, {}
         for k, r in rows:
             for name, rot in self.grip(t, r).items():
-                mixed.setdefault(name, []).append((k, rot))
-        for name, parts in mixed.items():
-            base = max(parts, key=lambda q: q[0])[1]
-            spun = np.zeros(3)
-            for k, r in parts:
-                q = maths.quaternion(r @ base.T)
-                size = np.linalg.norm(q[1:])
-                spun += k * (2. * np.arctan2(size, q[0]) / max(size, 1e-12)) * q[1:]
-            angle = np.linalg.norm(spun)
-            rig.set(name, (turn(spun, np.degrees(angle)) if angle > 1e-9 else np.eye(3)) @ base)
+                joints.setdefault(name, []).append((k, rot))
+        for name, parts in joints.items():
+            rig.set(name, mixed(parts, np.eye(3)))
 
     def grip(self, t, reach):
         """Turns of all finger joints for a shape."""

@@ -109,6 +109,9 @@ class Clip:
 
     def solve(self, body, k):
         t = k / self.frames
+        if getattr(body, 'playing', None) != (id(self), k - 1):
+            body.rolls = {}
+        body.playing = id(self), k
         rig = body.solve(self.pose(t % 1. if self.loop else t))
         if self.after:
             self.after(body, t)
