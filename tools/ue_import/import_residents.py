@@ -71,7 +71,7 @@ OWN[8]['Cook'] = dict(HandGloss=1.16, HandLeast=.60, HandShine=.50)  # the wrist
 OWN[9]['Inspector'] = dict(SkinLeast=.58, SkinShine=.58)
 OWN[9]['Inspector_Face'] = dict(HempTrim=1., SkinLeast=.58, SkinShine=.58)
 # Narrow the dither interval at the hairline without moving the cutout used by the shadow.
-OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2, FineLocks=1.)}
+OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2)}
 OWN[10]['Scribe'] = dict(HandGloss=1.18, HandLeast=.62, HandShine=.47)
 OWN[11] = {'Constable_Face': dict(LacquerTrim=.22), 'Quilt': dict(MatchRows=1.),
            'Constable': dict(HandGloss=1.18, HandLeast=.62, HandShine=.47)}

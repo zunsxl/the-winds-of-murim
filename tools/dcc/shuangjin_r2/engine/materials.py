@@ -298,7 +298,7 @@ def skin_finish(g, rest):
     skin = (g.scalar('SkinGloss', 1.), g.scalar('SkinLeast', 0.), g.scalar('SkinShine', 1.))
     if rest is None:
         return skin
-    # The six bind poses put upper-arm skin inside 42 cm and hand vertices beyond 47 cm.
+    # In all bind poses that use this, hands lie beyond 47 cm and above 93 cm, heads within 25 cm.
     hand = g.code('Hands and forearms in the bind pose', 1, '''
         return smoothstep(42, 46, abs(Rest.x)) * smoothstep(80, 90, Rest.z);''', Rest=rest)
     overrides = (g.scalar('HandGloss', -1.), g.scalar('HandLeast', -1.), g.scalar('HandShine', -1.))
@@ -815,16 +815,14 @@ class Dye:
         self.wear = g.code('Wear', 1, 'return saturate(A) * Use;', A=Wire(colour, 'A'), Use=g.scalar('UseWear', 0.))
 
 
-def dither(g, alpha, sharp, fine=None):
+def dither(g, alpha, sharp):
     """Temporal dither: TSR averages it into a soft strand edge that never pops."""
     fn = ue.load_asset('/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA')
     call = g.node('MaterialFunctionCall')
     call.set_material_function(fn)
     cover = g.code('Strand coverage', 1, 'return saturate((A - .5) * Sharp + .5 + Bias);', A=alpha,
                    Sharp=g.scalar('AlphaSharp', sharp), Bias=g.scalar('AlphaBias', .12))
-    shown = cover if fine is None else g.code('Filter thin strands', 1, 'return lerp(C, Fine.y, Fine.x);',
-                                              C=cover, Fine=fine)
-    g.feed(shown, call, EDIT.get_material_expression_input_names(call)[0])
+    g.feed(cover, call, EDIT.get_material_expression_input_names(call)[0])
     if not PLAIN_SHADOW:
         return Wire(call)
     switch = g.node('ShadowReplace')
@@ -898,46 +896,23 @@ def lock():
                          Side=g.side())})
     g.out(slab, 'FRONT_MATERIAL')
     g.out(g.code('Light lost between the locks', 1, 'return lerp(.35, 1, smoothstep(0, .8, Hrt.b));', Hrt=hrt), 'AMBIENT_OCCLUSION')
-    alpha, fine = da.a, None
+    alpha = da.a
     if PLAIN_SHADOW:
-        # Select the two lip cards running across 14's nostril and the tips over 10's cheek
-        # in bind space, before either head moves. Both controls are off by default.
-        local = g.code('Lip crossing and fine strands at the cheek', 2, '''
+        # Select the two lip cards running across 14's nostril in bind space, before the head moves. Off by default.
+        local = g.code('Lip crossing', 1, '''
             bool lip = Atlas.x >= 3104. / 4096. && Atlas.y >= .5 && Atlas.y < .75;
             bool underNose = all(abs(Rest - float3(-1.28, 13.65, 149.2)) < float3(.82, .55, .45));
-            bool loose = Atlas.x >= 1520. / 4096. && Atlas.x < 2560. / 4096.;
-            float3 cheek = 1 - smoothstep(float3(.65, 1.45, 2.), float3(1.35, 2.5, 4.5),
-                                          abs(Rest - float3(6.7, 6.65, 148.)));
-            return float2(lip && Atlas.y >= .6 && underNose ? 1. : 0.,
-                          loose || lip ? cheek.x * cheek.y * cheek.z : 0.);''',
+            return lip && Atlas.y >= .6 && underNose ? 1. : 0.;''',
                        Rest=g.node_wire('PreSkinnedPosition'), Atlas=uv)
         mask = g.node('VertexInterpolator')
         g.feed(local, mask, '')
-        alpha = g.code('Keep the nostril clear in both passes', 1, 'return A * (1 - Trim * Mask.x);',
+        alpha = g.code('Keep the nostril clear in both passes', 1, 'return A * (1 - Trim * Mask);',
                        A=alpha, Trim=g.scalar('TrimLip', 0.), Mask=Wire(mask))
         if fitted('Lock', 'cut'):
             rest = g.node('VertexInterpolator')
             g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
             alpha = fit(g, 'Lock', 'cut', dict(A=alpha, Rest=Wire(rest), Main=uv, Depth=g.node_wire('PixelDepth')))
-        # At three pixels across, a lock samples about 70 texels per pixel. Keep fractional
-        # coverage instead of dropping the whole lock as the alpha mip thins out.
-        fine = g.code('Thin locks in the player view', 2, '''
-            float across = 4096 * length(float2(ddx(Atlas.x), ddy(Atlas.x)));
-            float weight = Mask.y * Amount * smoothstep(36., 70., across);
-            // The scribe's outer wisp uses the fourth lip lane. When just a few pixels wide,
-            // combine its sparse tip into one strand. The DA alpha centroid and row sums
-            // from V=.625 give the centre and taper below, in texels of the 4096 atlas.
-            if (weight <= 0 || Atlas.x < 3848. / 4096. || Atlas.y <= .62 || Atlas.y >= .75 ||
-                across <= 55 || across >= 150) return float2(weight, A);
-            float t = .7565 - Atlas.y;
-            float span = 9200 * t * t;
-            float offset = abs(4096 * Atlas.x - 3969);
-            // Fraction of this pixel's footprint covered by the strand.
-            float cover = min(span / across, saturate(.5 + (.5 * span - offset) / across));
-            float fade = smoothstep(.62, .646, Atlas.y) * smoothstep(55, 80, across) * (1 - smoothstep(110, 150, across));
-            return float2(weight, lerp(A, cover, fade));''',
-                      Atlas=uv, Mask=Wire(mask), Amount=g.scalar('FineLocks', 0.), A=alpha)
-    g.out(dither(g, alpha, 1.6, fine), 'OPACITY_MASK')
+    g.out(dither(g, alpha, 1.6), 'OPACITY_MASK')
     return g.finish()
 
 
