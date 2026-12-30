@@ -15,6 +15,8 @@ LOCK_SPAN = '''
 # in the dark ranges. Cards, underpaint and the repaired beard agree.
 PIGMENT = '''
         float3 pigment = Mode == 2 ? float3(.097,.045,.026) : float3(.016,.013,.012);
+        // The warm ground on 16 turns pale tips to straw in direct light.
+        float3 silverTone = Model == 16 ? float3(.29,.318,.353) : float3(.46,.455,.425);
         float salt = Model == 3 ? .035 : (Model == 14 || Model == 19 ? .085 : 0);
         if (Mode == 1 || Mode == 2) pigment = lerp(pigment, float3(.46,.455,.425), salt);'''
 
@@ -43,7 +45,7 @@ LOCK = PIGMENT + '''
                 float strand = smoothstep(-.06, .06, silver - id);
                 float detail = .64 * (1 - smoothstep(1.5, 8., lockSpan));
                 detail *= (1 - GreyBlend * whisker) * (1 - LockGrey * (1 - shortLane));
-                c = lerp(c, float3(.46, .455, .425), lerp(silver, strand, detail));
+                c = lerp(c, silverTone, lerp(silver, strand, detail));
             }
             // Retain the original root-to-tip ratio, even on 09's dark beard.
             shade /= max(.45, Tip);
@@ -97,6 +99,14 @@ BRIM = '''
             float2 tint17 = DetailD.gb / max(.001,DetailD.r);
             float cool17 = smoothstep(.675,.74,tint17.x) * smoothstep(.50,.575,tint17.y)
                          * (1-smoothstep(1.04,1.12,tint17.x));
+            // The left temple (+X) has smoother roots on Body. Keep the dark
+            // gaps, the warmer border and the same coarse and material guards.
+            float3 left17 = 1 - smoothstep(float3(.55,.90,1.05),float3(.85,1.10,1.30),
+                                            abs(Rest-float3(7.65,4.60,147.70)));
+            float strand17 = left17.x * left17.y * left17.z * smoothstep(.68,.73,min(DetailMSK.b,1-DetailMSK.r))
+                           * smoothstep(.54,.58,DetailORM.g) * (1-smoothstep(.76,.81,DetailORM.r))
+                           * smoothstep(.70,.73,tint17.x) * smoothstep(.014,.025,dot(DetailD,float3(.21,.72,.07)));
+            hair17 = max(hair17,strand17);
             float2 coarse17 = Source.gb / max(.001,Source.r);
             float support17 = smoothstep(.30,.57,min(Raw.b,1-Raw.r))
                             * smoothstep(.57,.68,coarse17.x) * smoothstep(.365,.48,coarse17.y);
@@ -166,6 +176,23 @@ LANTERN_MAKER = '''
                     float3 glaze = Mode == 2 ? float3(.34,.19,.126) : float3(.165,.16,.15);
                     if (Mode == 3) glaze = float3(.425,.41,.395);
                     if (amount > 0) return float4(C * lerp(1, glaze, .97 * amount), 0);
+                }
+                // The silver forehead fringe is on Body. Mixed roots have little or no
+                // skin red even on the warm side, so bound the dye above the hairline
+                // in bind cm as well as testing the finest resident colour and masks.
+                if ((Mode == 1 || Mode == 2) && ax < 4.2 && Rest.y > 8.5 && z > 161 && z < 163.5) {
+                    float x = Rest.x;
+                    float left14 = 161.54 + .15 * clamp(-x - .92, 0, 1.45) + .07 * smoothstep(-.86, -.26, x);
+                    float right14 = min(162.00, 161.25 + .76*x) + .55 * saturate((x - 1.70) / .85)
+                                  - .36 * saturate(x - 2.98);
+                    float line14 = lerp(left14, right14, smoothstep(0, .075, x));
+                    float place = smoothstep(line14, line14 + .04, z) * (1 - smoothstep(3.65, 4.2, ax))
+                                * smoothstep(8.5, 9.3, Rest.y) * (1 - smoothstep(163.05, 163.5, z));
+                    float root = smoothstep(.08, .33, min(DetailMSK.b, 1 - DetailMSK.r))
+                               * smoothstep(.66, .75, DetailORM.g) * (1 - smoothstep(.87, .96, DetailORM.r));
+                    float cool = smoothstep(.60, .70, gr0) * smoothstep(.42, .54, br0)
+                               * smoothstep(.48, .61, gr) * smoothstep(.30, .415, br);
+                    w = max(w, clean * place * root * cool);
                 }
                 // r14.HAIR mixes skin * (.30,.135,.078) and fibre * (.33,.325,.305).
                 // Replace only the fibre summand. Guard its third component in case the fit changes.
@@ -322,7 +349,7 @@ def beds():
         float grain = clamp(1 + .32 * log2(Y / max(.001, p.x)), .65, 1.35);
         float fit = clamp(dot(C, L) / Y, 0, 1.12);
         float3 target = p.y * pigment;
-        if (Mode == 3) target = lerp(target, .40 * float3(.46,.455,.425), p.z + (Model == 19 ? .055 : 0));
+        if (Mode == 3) target = lerp(target, .40 * silverTone, p.z + (Model == 19 ? .055 : 0));
         float3 bedColour = target * grain * fit;
         float3 combined = lerp(C,bedColour,w);
         if (beardMix19 > 0) {

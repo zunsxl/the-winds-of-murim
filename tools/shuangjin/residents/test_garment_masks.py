@@ -29,6 +29,10 @@ class GarmentMasks(unittest.TestCase):
                         self.assertEqual(groups[name], channel)
                 if number in (9, 11):
                     self.assertFalse(groups.keys() & {"collar", "cuffs"})
+                if number == 9:
+                    self.assertEqual(groups["facing"], groups["coat"])
+                    self.assertEqual(groups["border"], 3)
+                    self.assertNotIn("belt", groups)
                 if number == 11:
                     self.assertNotIn("facing", groups)
                     self.assertEqual(groups["lining"], 3)

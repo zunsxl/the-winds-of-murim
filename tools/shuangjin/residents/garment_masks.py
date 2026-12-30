@@ -54,7 +54,7 @@ GARMENTS = {
     "FishSeller": ("smock", "apron trousers", "band sash ties"),
     "Dyer": ("dress", "apron trousers", "band trim sash"),
     "Cook": ("jacket", "under apron trousers", "band cuffedge sash"),
-    "Inspector": ("coat", "trousers", "border facing vent wrist"),
+    "Inspector": ("coat facing", "trousers", "border vent wrist"),
     "Scribe": ("vest", "shirt sleeves skirt", "facing bow sash cord"),
     "Constable": ("coat", "trousers", "sash lining"),
     "Broker": ("robe", "lining over", "facing sash cord ribbon"),

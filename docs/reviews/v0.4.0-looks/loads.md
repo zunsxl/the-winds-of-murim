@@ -2,7 +2,7 @@
 
 [Look review](README.md) · [Cuts](../../../tools/ue_import/resident_loads.py) · [Shader tests](../../../tools/ue_import/test_resident_loads.py)
 
-90 people go without a piece of equipment or the contents of a carrier. The hand keeps its support. Each pair below appears from behind on sheet **b**, full load on the left. A closer view on **d** (bottom of **08** for 05 and 12) shows the same pair from the side that exposes the item. The lighter look also appears at the three fixed detail levels on **b** and in rain on **c**. The numbers on the right count omitted triangles in the delivered meshes.
+80 people go without a piece of equipment or the contents of a carrier. The hand keeps its support. Each pair below appears from behind on sheet **b**, full load on the left. A closer view on **d** (bottom of **08** for 05 and 12) shows the same pair from the side that exposes the item. The lighter look also appears at the three fixed detail levels on **b** and in rain on **c**. The numbers on the right count omitted triangles in the delivered meshes.
 
 | Model | Full → light ID | What comes off | What to protect | LOD 0 | LOD 1 | LOD 2 |
 |---|---|---|---|---:|---:|---:|
@@ -18,16 +18,15 @@
 | 14 | 225 → 89 | Pouch and tools | Cross-belt, lantern and brush | 1432 | 1432 | 138 |
 | 18 | 160 → 197 | Mending kit and loop | Shuttle and thread | 3176 | 2796 | 512 |
 | 19 | 109 → 69 | Belt roll and tools | Jar and drill | 1344 | 1344 | 82 |
-| 21 | 178 → 141 | Bouquet in the basket | Liner, ties and peony in hand | 4730 | 4730 | 592 |
 | 22 | 248 → 243 | Incense case, sticks and hanging cap | Crown, bell and cord | 2764 | 2384 | 306 |
 
-The other ten models keep everything. On 06 the creel lining falls to two faces at the middle level. Removing the fish would show the loss. On 17 the harvest stays in place because the empty hamper exposed a flat cap in the second review.
+The other eleven models keep everything. On 06 the creel lining falls to two faces at the middle level. Removing the fish would show the loss. The crop on 17 and bouquet on 21 cover solid surfaces just below the basket rim. The [second](second/README.md) and [third](third/README.md) reviews caught these when the baskets were empty.
 
 ## Geometry check
 
 During authoring a one-off check ran the scalar selection code as C++ over the equipment and garment corners of all 24 staged FBX files at three levels, 2,908,317 triangles in all. With either the model or the load switch at zero, nothing came off. With the switch on, all three corners of every triangle agreed. The complete GLB exports gave the same counts as level 0.
 
-The comparison used named source pieces. At reduced levels, the closest original vertex can belong to a different piece. On 21 at level 2, the nearest labels disagreed on one leaf. The exported order of connected pieces and the material agree with the original bouquet greens in the removable load.
+The comparison used named source pieces. At reduced levels, the closest original vertex can belong to a different piece. The audit compared connected pieces and their materials as well as individual corners. All three levels keep every triangle on 06, 17 and 21.
 
 The [recurring test](../../../tools/ue_import/test_resident_loads.py) compiles the shader itself with DXC on a smaller set of known corners, including neighbours that must stay. Run `python -B -m unittest tools.ue_import.test_resident_loads`. The game review checks how those cuts actually read.
 

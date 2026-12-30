@@ -142,11 +142,20 @@ class Broken(unittest.TestCase):
         self.assertFalse(looks.contrasts_at_night(first, dict(main="53748b", trim="323b4e")))
 
     def test_work_aprons_and_long_tunics_need_lantern_contrast(self):
-        for first, other, coat, edge in ((126, 255, "505a34", "a38480"), (43, 164, "235f63", "25282d"),
-                                         (51, 63, "83687b", "36385b"), (82, 139, "6f4b68", "733b36"),
-                                         (61, 73, "794847", "595050")):
-            with self.subTest(look=first):
-                self.reject(f"{first} and {other} .*lantern", first, main=coat, trim=edge)
+        # Keep both sides of the rejected comparisons fixed when outfits move.
+        for model, left, right in (
+            (3, ("505a34", "5d756e", "a38480"), ("617559", "182a22", "947751")),
+            (7, ("235f63", "20273c", "25282d"), ("104148", "8f634b", "36385b")),
+            (8, ("83687b", "605743", "36385b"), ("776e69", "182a22", "173d5e")),
+            (15, ("6f4b68", "25282d", "733b36"), ("794847", "20273c", "a38480")),
+            (20, ("794847", "104148", "595050"), ("6a4a31", "a38480", "5d756e")),
+        ):
+            with self.subTest(model=model):
+                rows = self.rows[:check.FIRST]
+                for main, layer, trim in (left, right):
+                    rows.append(dict(id=len(rows) + 1, model=model, main=main, layer=layer, trim=trim))
+                with self.assertRaisesRegex(ValueError, "25 and 26 .*lantern"):
+                    looks.check_colours(rows)
 
     def test_other_coats_rejected_in_the_city(self):
         for main, trim, other, edge in (("926367", "ad9e8b", "83687b", "9a9991"),   # rose and mauve
@@ -169,7 +178,7 @@ class Broken(unittest.TestCase):
 
     def test_no_shared_main_and_layer_even_across_cuts(self):
         one = self.rows[24]
-        self.reject("reuse the same main and layer", 26, main=one["main"], layer=one["layer"])
+        self.reject("reuse the same main and layer", 26, main=one["main"], layer=one["layer"], trim=one["trim"])
 
     def test_oversize_page(self):
         with self.assertRaisesRegex(ValueError, "64 KiB"):

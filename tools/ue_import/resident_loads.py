@@ -4,8 +4,8 @@ resident_wardrobe.tile evaluates this on Tile vertices. All three corners of a
 triangle must agree at every LOD. VertexInterpolator then passes that constant
 to the opacity mask (1 - Removed) in both the camera and shadow passes.
 The stock actor and unsupported models always keep the delivered equipment.
-Keep the creel on 06 and the harvest on 17. The former loses its lining
-at LOD1 and the latter has a solid surface just under the fruit.
+Keep the creel on 06, which loses its lining at LOD1. The baskets on 17
+and 21 have a solid surface just under the fruit and flowers.
 """
 
 DESCRIPTIONS = {
@@ -21,7 +21,6 @@ DESCRIPTIONS = {
     14: "Lantern maker without the tool pouch and its contents. Keep the cross-belt, lantern and brush.",
     18: "Weaver without the hanging mending kit. Keep the shuttle and thread in hand.",
     19: "Mender without the belt roll and its tools. Keep the jar and drill.",
-    21: "Florist with an empty basket. Keep the peony in hand.",
     22: "Attendant without the incense case, sticks and tethered cap. Keep the bell and cord.",
 }
 MODELS = tuple(DESCRIPTIONS)
@@ -51,8 +50,6 @@ def code() -> str:
     // instead have per-piece offsets. Check both components, even at a seam.
     float2 uv = Main - float2(0, 1), detailUV = Detail - float2(0, 1);
     bool hideChart = all(abs(detailUV - 1.11 * uv) < .02);
-    if (Model == 21) return x > 9 && z > 100 &&
-        (leather || (Slot == 2 && z > 112.3 && hideChart)); // petals, clear of the linen liner and lip ties
 
     if (Model == 5) {
         // The net in cast/05/costume.py includes four ribs, ties, hanger, knot

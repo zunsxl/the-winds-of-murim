@@ -62,8 +62,8 @@ CORNERS = (
     (19, 1, 7, -15.4523, 20.7991, 94.7851, 8.3107, 1.8709, 9.2249, 1.9667),  # Leather tool roll
     (19, 0, 7, -13.6837, 13.6766, 97.7244, 0.0, 1.0, 0.4847, -4.1815),  # Hide apron
     (19, 0, 13, 67.3004, 9.5035, 124.6985, -1.7448, -0.1126, -1.9367, -0.235),  # Cracked celadon
-    (21, 1, 2, 25.2526, 15.2636, 113.0763, 2.071, -9.6101, 2.2988, -10.7772),  # Low petal, LOD2
-    (21, 1, 7, 23.6404, 3.5807, 105.8594, 1.9177, -8.8758, 2.1286, -9.9621),  # Leaf, LOD2
+    (21, 0, 2, 25.2526, 15.2636, 113.0763, 2.071, -9.6101, 2.2988, -10.7772),  # Low petal, LOD2
+    (21, 0, 7, 23.6404, 3.5807, 105.8594, 1.9177, -8.8758, 2.1286, -9.9621),  # Leaf, LOD2
     (21, 0, 2, -80.0792, 13.5853, 114.5174, -0.9625, -10.2547, -1.0684, -11.4928),  # Held flower
     (21, 0, 2, 20.4759, 20.9514, 111.0506, 0.0, 1.0, 0.0, 1.0),  # Lip binding
     (22, 1, 9, 25.0411, 7.8036, 90.0912, -1.2972, -1.0578, -1.4399, -1.2841),  # Hanging cap
@@ -76,7 +76,7 @@ class ResidentLoads(unittest.TestCase):
     def test_each_load_has_examples_on_both_sides(self):
         self.assertEqual(loads.MODELS, tuple(sorted(loads.DESCRIPTIONS)))
         self.assertEqual({m for m, hit, *_ in CORNERS if hit}, set(loads.MODELS))
-        self.assertEqual({m for m, hit, *_ in CORNERS if not hit}, set(loads.MODELS) | {17})
+        self.assertEqual({m for m, hit, *_ in CORNERS if not hit}, set(loads.MODELS) | {17, 21})
         self.assertTrue(all(loads.DESCRIPTIONS.values()))
 
     @unittest.skipUnless(check_fits.compiler(), "Windows SDK shader compiler unavailable")

@@ -111,10 +111,17 @@ def panel_code(charts):
         const float3 keep = float3(0,0,0), coat = float3(1,0,0), layer = float3(0,1,0), trim = float3(0,0,1);
         if (Model < .5 || Slot < .5 || Slot > 6.5) return keep;
         float2 uv = Main - float2(0,1), detailUV = Detail - float2(0,1);
-        if (all(abs(detailUV - uv * 1.7) < .00008) || all(abs(detailUV - uv * 1.52) < .00008) ||
+        // The seven hemp cuff hems share the UV origin with gear. The porter's
+        // reduced cuff also drifts by .0564 across a fold in the second unwrap.
+        float2 shift = Detail - Main;
+        if (Slot == 1 && (Model == 1 || Model == 14 || Model == 16 || Model == 19) &&
+            abs(Rest.x) > 40 && abs(Rest.y) < 13 && Rest.z > 107 && all(abs(shift) < .06)) return trim;
+        // Reduced book covers and hanging folds move up to .01535 off the
+        // ramie scale. Keep the wider tolerance away from 22's linen.
+        float ramie = Slot == 2 && (Model == 12 || Model == 15) ? .016 : .0002;
+        if (all(abs(detailUV - uv * 1.7) < ramie) || all(abs(detailUV - uv * 1.52) < .003) ||
             all(abs(detailUV - uv * 1.92) < .00008) || all(abs(detailUV - uv * 1.11) < .00008) ||
             all(abs(detailUV - uv * 1.44) < .00008)) return keep;
-        float2 shift = Detail - Main;
         if ((Model == 7 || Model == 17) && Slot == 1 && all(abs(shift - float2(1.57, -5.99)) < .4)
             && Rest.z < 112) return layer;''']
     for model, slots in charts.items():
@@ -122,7 +129,9 @@ def panel_code(charts):
         for slot, groups in slots.items():
             lines.append(f'        if (Slot == {SLOTS.index(slot)}) {{')
             for role, coords in groups.items():
-                match = ' ||\n                '.join(f'all(abs(shift - float2({u}, {v})) < .001)' for u, v in coords)
+                # LOD1 moves six of 17's work-apron triangles across a fold in UV1.
+                tol = 'float2(.14, .27)' if (model, slot, role) == ('17', 'Hemp', 'layer') else '.001'
+                match = ' ||\n                '.join(f'all(abs(shift - float2({u}, {v})) < {tol})' for u, v in coords)
                 lines.append(f'            if ({match}) return {"coat" if role == "main" else role};')
             if model == '2' and slot == 'Hemp':
                 lines.append('            return keep;')  # backing to the reed cape

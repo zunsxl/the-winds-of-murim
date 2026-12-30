@@ -27,13 +27,12 @@ RESERVED = {
     2: ("cuff hem",),
     4: ("under collar",),
     8: ("turned cuff",),
-    9: ("cuff",),
+    9: ("cuff", "oxblood sash"),  # Match the original leather showing above the linen at the back.
     10: ("neckband", "cuff hem"),
     11: ("linen cuff", "neckband", "coat collar", "waist cloth"),
     12: ("wrist cuff",),
     13: ("flax collar", "cuff"),
     14: ("neckband", "linen cuff"),
-    15: ("sleeve end",),
     16: ("neckband", "throat cloth"),
     17: ("cuff hem",),
     18: ("ash collar",),
@@ -51,7 +50,10 @@ def role(model, piece):
     if model == 14 and name in ("trouser leg_l", "trouser leg_r"):
         # Keep the long apron distinct from the coat and both woven legs.
         return "main"
-    if model == 14 and name in ("coat skirt back left", "coat skirt back right"):
+    if model == 15 and name == "left sleeve end":
+        return "main"
+    if model == 15 and name in ("coat front left", "coat front right", "coat back left", "coat back right"):
+        # The instructor's split skirt meets the jacket beneath the sash.
         return "layer"
     if model == 11:
         # Each of these six skirt panels joins the padded chest under

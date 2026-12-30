@@ -16,7 +16,7 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 9889,
+   "instructions": 9970,
    "samplers": 3,
    "wet": true
   },
@@ -28,7 +28,7 @@
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1502,
+   "instructions": 1503,
    "samplers": 3,
    "wet": true
   },
@@ -102,12 +102,12 @@
    "16": "LookModel"
   },
   "parents": {
-   "Body": "3d3b4cd7382bdd08aa21440f8fd5b91384aa40edd1dc32d3a79d23f24e943b1f",
-   "Tile": "bc8c621971911a026b4068e1abf97b9523d263b67887dc24b950e6b719536f47",
-   "Lock": "3d3b4cd7382bdd08aa21440f8fd5b91384aa40edd1dc32d3a79d23f24e943b1f",
-   "Card": "0a79e4c086e19b15c218239c99c91f4eab208892c672726ba1aab153ea3fa0cc"
+   "Body": "0e6610db87c1c93f9582bcd4035306c83602c378f985eeeba428377a3d9a495c",
+   "Tile": "ab3142ddfec2be456ac08a1608643f2df8bc683c7334451e39e9297e8684327f",
+   "Lock": "0e6610db87c1c93f9582bcd4035306c83602c378f985eeeba428377a3d9a495c",
+   "Card": "d1872f0f6bcca3737ff6be4f889e7b1dc2edf0fc61762f9ac7460744ecae4331"
   },
-  "charts": "4638f60608364eee3bcbcb10eaa888fddcb5cf374845dfa0e0d76890ecfeb80d",
+  "charts": "df295ca4e24681e0db017bf31255cda79caa84709597087b502a3ac8d07bb65b",
   "masks": {
    "Porter": "30ff3d90421be1d9ad109b3885ed081a13d21d716acb94414577b090b2500483",
    "Pilot": "e0c91736dcbf2514b7c063cb0b081eaabd962e29360b64cddfc9c63537bf2922",
@@ -117,7 +117,7 @@
    "FishSeller": "8dbb99194d1a171d0a21ea7275f18998748b6d53a5560e0fcbabf10ed9b7bc14",
    "Dyer": "91cf53d8a39569feb71bae253c19aba481350b1c5d85b29e24310a1f5d78b9e8",
    "Cook": "95d854cd97b1fddaba77fd84106548d652b489b32bc8aa6974fd92da7d95b7c1",
-   "Inspector": "32c43d08ee8811ec2e7f373396f7a00e284559f9df8a44a78c3667fdc5fbd728",
+   "Inspector": "035b79fbd4206b30f8dc482a5f05d02bebb139a0cb1abe9e51d604518804c0d0",
    "Scribe": "99845bda2d8076f10f1bf5b008cde9a9cc3aa521e9d7047b9a5178dfdf4c4708",
    "Constable": "64cc5ffb8dead3c63cde0044e81a9c653d4fd6746ecc5fe2240af83813a3a3c4",
    "Broker": "3a5af0eaae819dedacbaebc78372ef01a3ff5f107809b67ed439070551f436a2",
