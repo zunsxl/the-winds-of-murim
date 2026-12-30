@@ -415,7 +415,7 @@ def body():
                    SkinLeast=least, MetalRoughness=g.scalar('MetalRoughness', 1.))
     if rest is not None and FITS:
         level = g.scalar('GarmentLod', 0., 'Look', use_custom_primitive_data=True, primitive_data_index=GARMENT_LOD)
-        about = dict(Rest=rest, Main=uv, Detail=g.uv(1), Msk=maps['MSK'], W=cls, Level=level, Depth=g.node_wire('PixelDepth'))
+        about = dict(Rest=rest, Main=uv, Detail=g.uv(1), Msk=maps['MSK'], W=cls, Level=level, Depth=g.node_wire('PixelDepth'), Shut=lids(g))
         normal = fit(g, 'Body', 'bend', dict(about, N=normal, **body_axes(g))) or normal
         if done := fit(g, 'Body', 'paint', dict(about, C=colour, R=rough)):
             colour, rough = g.code('Repaired colour', 3, 'return P.rgb;', P=done), g.code('Repaired roughness', 1, 'return P.a;', P=done)
@@ -543,7 +543,8 @@ def plate_relief(g, level):
 # Repairs for one person's one slot, tools/ue_import/resident_fits. {(person, slot): {stage: HLSL}}, for the game alone.
 FITS = {}
 FIT_INPUTS = {'move': ('Rest', 'Main', 'Detail'), 'mask': ('Rest', 'Main', 'D', 'W'),
-              'paint': ('Rest', 'Main', 'Detail', 'Msk', 'W', 'Level', 'Depth'), 'bend': ('Rest', 'Main', 'Detail', 'Msk', 'W', 'Level', 'Depth', 'Side', 'Ahead', 'Up'),
+              'paint': ('Rest', 'Main', 'Detail', 'Msk', 'W', 'Level', 'Depth', 'Shut'),
+              'bend': ('Rest', 'Main', 'Detail', 'Msk', 'W', 'Level', 'Depth', 'Shut', 'Side', 'Ahead', 'Up'),
               'cut': ('Rest', 'Main', 'Depth')}
 
 
@@ -779,7 +780,8 @@ def tile():
         rest = g.node('VertexInterpolator')
         g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
         none = g.node_wire('Constant4Vector', constant=ue.LinearColor(0., 0., 0., 0.))
-        about = dict(Rest=Wire(rest), Main=g.uv(0), Detail=g.uv(1), Msk=none, W=none, Level=level, Depth=g.node_wire('PixelDepth'))
+        about = dict(Rest=Wire(rest), Main=g.uv(0), Detail=g.uv(1), Msk=none, W=none, Level=level, Depth=g.node_wire('PixelDepth'),
+                     Shut=g.node_wire('Constant'))
         relief = fit(g, 'Tile', 'bend', dict(about, N=relief, **body_axes(g))) or relief
         if done := fit(g, 'Tile', 'paint', dict(about, C=colour, R=rough)):
             colour, rough = g.code('Repaired colour', 3, 'return P.rgb;', P=done), g.code('Repaired roughness', 1, 'return P.a;', P=done)

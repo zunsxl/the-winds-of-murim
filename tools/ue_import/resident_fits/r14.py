@@ -91,3 +91,36 @@ if (r0 < 9.5 && abs(s) < 5.8) c *= .93 - .10 * cos(6.2831853 * s / 1.2) * (1 - s
 }
 # Matt hands, as on the cook and the escort, and calmer strands in the grey hair.
 OWN = {'LanternMaker': dict(HandGloss=1.16, HandLeast=.62, HandShine=.45), 'Hair': dict(StrandVary=.06, Soft=.3)}
+# ---- closed lids
+# On a closed eye the dark rim and crease of the open one stay behind as an almond in the middle of the lid. As the lid shuts, give
+# it one skin colour and an even curve, and one dark line where the lashes of both lids meet. Nothing changes on an open eye.
+LIDS = '''
+// Closed lids. x across, h above the edge of the upper lid, l below that of the lower one, on the open eye in bind cm.
+float lid = 0, lash = 0; float3 round = float3(0, 1, 0);
+[branch] if (Shut > .01) {
+    static const float3 eye[2] = {float3(3.166, 10.689, 154.547), float3(-3.680, 10.630, 154.560)};
+    static const float4 upper[2] = {float4(0.032, -0.240, 0.113, 0.323), float4(-0.062, -0.253, -0.057, 0.344)}, lower[2] = {float4(0.084, 0.139, -0.004, -0.431), float4(-0.065, 0.124, 0.035, -0.449)};
+    static const float2 ends[2] = {float2(-1.250, 1.290), float2(-1.370, 1.170)};
+    static const float drop[2] = {0.64, 0.71};      // cm that the edge comes down
+    int k = Rest.x > .5 * (eye[0].x + eye[1].x) ? 0 : 1;
+    float3 p = Rest - eye[k];
+    float x = clamp(p.x, ends[k].x, ends[k].y), past = abs(p.x - x);
+    float h = p.z - dot(upper[k], float4(x * x * x, x * x, x, 1)), l = dot(lower[k], float4(x * x * x, x * x, x, 1)) - p.z;
+    float closed = smoothstep(.35, .95, Shut) * smoothstep(-.4, .1, p.y);
+    float taper = 1 - smoothstep(0, .28, past);
+    lid = closed * (1 - smoothstep(.1, .5, past)) * (1 - smoothstep(.6, 1, h / (1 - .16 * min(p.x * p.x, 2.6)))) * (1 - smoothstep(0, .12, l));
+    float corner = abs(2 * x - ends[k].x - ends[k].y) / (ends[k].y - ends[k].x), wide = 1 - .7 * corner * corner * corner;
+    lash = closed * taper * (1 - smoothstep(.09 * wide, .25 * wide, h)) * (1 - smoothstep(.02, .1, l));
+    round = normalize(float3(p.x, 1.9, .5 * (p.z - drop[k] * (1 - smoothstep(.15, 1, h)))));
+}
+'''
+SHUT_PAINT = '{' + LIDS + '''
+c = lerp(c, float3(0.267, 0.090, 0.044), .8 * lid);
+c = lerp(c, float3(.016, .011, .009), .93 * lash);
+r = lerp(r, .62, max(lid, lash));
+}'''
+SHUT_BEND = '{' + LIDS + '''
+n = normalize(lerp(n, Side * dot(float3(0.889, 0.452, 0.078), round) + Ahead * dot(float3(-0.453, 0.892, -0.001), round) + Up * dot(float3(-0.070, -0.035, 0.997), round), .85 * lid));
+}'''
+_face = dict(FIT.get('LanternMaker_Face', {}))
+FIT['LanternMaker_Face'] = dict(_face, paint=_face.get('paint', '') + SHUT_PAINT, bend=_face.get('bend', '') + SHUT_BEND)

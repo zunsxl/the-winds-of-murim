@@ -85,3 +85,36 @@ float turn = degrees(atan2(Rest.x * .8, Rest.y));
     o.z += e.y * step(-1, up) * (1 - saturate((up - .2) / 3.5)) * saturate((length(float2(Rest.x * .8, Rest.y)) - e.z + .9) * 2) * saturate((60 - abs(turn)) * .25);
 }
 '''
+# ---- closed lids
+# On a closed eye the dark rim and crease of the open one stay behind as an almond in the middle of the lid. As the lid shuts, give
+# it one skin colour and an even curve, and one dark line where the lashes of both lids meet. Nothing changes on an open eye.
+LIDS = '''
+// Closed lids. x across, h above the edge of the upper lid, l below that of the lower one, on the open eye in bind cm.
+float lid = 0, lash = 0; float3 round = float3(0, 1, 0);
+[branch] if (Shut > .01) {
+    static const float3 eye[2] = {float3(3.274, 7.786, 163.153), float3(-3.313, 7.782, 163.069)};
+    static const float4 upper[2] = {float4(0.013, -0.161, 0.013, 0.298), float4(-0.019, -0.136, -0.021, 0.286)}, lower[2] = {float4(0.041, 0.109, -0.044, -0.404), float4(-0.040, 0.071, 0.056, -0.383)};
+    static const float2 ends[2] = {float2(-1.370, 1.410), float2(-1.610, 1.410)};
+    static const float drop[2] = {0.59, 0.55};      // cm that the edge comes down
+    int k = Rest.x > .5 * (eye[0].x + eye[1].x) ? 0 : 1;
+    float3 p = Rest - eye[k];
+    float x = clamp(p.x, ends[k].x, ends[k].y), past = abs(p.x - x);
+    float h = p.z - dot(upper[k], float4(x * x * x, x * x, x, 1)), l = dot(lower[k], float4(x * x * x, x * x, x, 1)) - p.z;
+    float closed = smoothstep(.35, .95, Shut) * smoothstep(-.4, .1, p.y);
+    float taper = 1 - smoothstep(0, .28, past);
+    lid = closed * (1 - smoothstep(.1, .5, past)) * (1 - smoothstep(.6, 1, h / (1 - .16 * min(p.x * p.x, 2.6)))) * (1 - smoothstep(0, .12, l));
+    float corner = abs(2 * x - ends[k].x - ends[k].y) / (ends[k].y - ends[k].x), wide = 1 - .7 * corner * corner * corner;
+    lash = closed * taper * (1 - smoothstep(.09 * wide, .25 * wide, h)) * (1 - smoothstep(.02, .1, l));
+    round = normalize(float3(p.x, 1.9, .5 * (p.z - drop[k] * (1 - smoothstep(.15, 1, h)))));
+}
+'''
+SHUT_PAINT = '{' + LIDS + '''
+c = lerp(c, float3(0.193, 0.072, 0.038), .8 * lid);
+c = lerp(c, float3(.016, .011, .009), .93 * lash);
+r = lerp(r, .62, max(lid, lash));
+}'''
+SHUT_BEND = '{' + LIDS + '''
+n = normalize(lerp(n, Side * dot(float3(1.000, -0.017, 0.000), round) + Ahead * dot(float3(0.017, 1.000, -0.017), round) + Up * dot(float3(0.000, 0.017, 1.000), round), .85 * lid));
+}'''
+_face = dict(FIT.get('Instructor_Face', {}))
+FIT['Instructor_Face'] = dict(_face, paint=_face.get('paint', '') + SHUT_PAINT, bend=_face.get('bend', '') + SHUT_BEND)

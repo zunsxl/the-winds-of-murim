@@ -39,4 +39,9 @@ FIT = {
         o = float3(0, 0, -.62) * (1 - smoothstep(2, 4.2, Rest.x)) * step(1, Rest.x) * smoothstep(151.6, 153.2, Rest.z)
           * step(4.5, Rest.y) * step(-.35, Detail.x) * step(Detail.x, -.03);'''),
     # A corner of the collar beside the neck was painted dark. The dye of the collar round it.
-    'Escort': dict(paint='c = lerp(c, float3(.12, .1, .07), .85 * (1 - smoothstep(1.2, 2.2, distance(Rest, float3(-6.8, .8, 156.2)))) * smoothstep(.2, .6, max(W.x, W.y)));')}
+    'Escort': dict(paint='c = lerp(c, float3(.12, .1, .07), .85 * (1 - smoothstep(1.2, 2.2, distance(Rest, float3(-6.8, .8, 156.2)))) * smoothstep(.2, .6, max(W.x, W.y)));'),
+    # At night the ground-facing underside of the brows joined them in one dark band over the nose. It faces ahead a little more.
+    'Escort_Face': dict(bend="""
+    float under = smoothstep(.05, .6, -Up.z) * (1 - smoothstep(2, 3.4, abs(Rest.x - .1))) * smoothstep(164.8, 165.4, Rest.z) * (1 - smoothstep(167.2, 168.0, Rest.z)) * step(5, Rest.y);
+    n = normalize(lerp(n, normalize(Ahead + .2 * Up), 0.5 * under));"""),
+}

@@ -1112,7 +1112,7 @@ def check_weather(materials, need):
     for family in materials.BUILDERS:
         found, at, gated, levels, shut = surface_inputs(materials.master(family))
         need(sorted(set(levels)) == ([GARMENT_LOD] if family in ('Body', 'Tile') else []), f'{family} reads the garment level at {levels}')
-        need(shut == ([SHUT] if family in ('Wet', 'Body') else []), f'{family} reads the lid closure at {shut}')
+        need(sorted(set(shut)) == ([SHUT] if family in ('Wet', 'Body') else []), f'{family} reads the lid closure at {shut}')
         need(found == ({(POOL, WET)} if family in RAINED else set()), f'{family} reads {sorted(found)}')
         need(at == (set() if family in ('Eye', 'Mouth') else {EXPOSED}), f'{family} has Exposed in {at}')
         need(gated, f'{family} rains on people under a roof')

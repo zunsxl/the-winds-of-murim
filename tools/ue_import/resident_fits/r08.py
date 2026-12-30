@@ -60,7 +60,9 @@ BOUNCE = '''
     float under = saturate(-Up.z) * %s;
     n = normalize(n + Up * .55 * under);
 '''
-OWN = {'Hair': dict(WhiskerRoot=.68, WhiskerEven=1., GreyBlend=1., LockGrey=.75)}      # the strips start as dark as the painted beard under them, and no single strand of the nape flashes white
+MATTE = dict(SkinLeast=.60, SkinShine=.45)      # the bright street drew a pale rim along the jaw and the nostrils
+WOOD = dict(Coat=0., F0=.010, Gloss=1.5)      # the steamers mirrored the street as a grey veil thicker than their own colour
+OWN = {'Cook': MATTE, 'Cook_Face': MATTE, 'Timber': WOOD, 'Leather': dict(F0=.008, Gloss=1.6), 'Hair': dict(WhiskerRoot=.68, WhiskerEven=1., GreyBlend=1., LockGrey=.75)}      # the strips start as dark as the painted beard under them, and no single strand of the nape flashes white
 FIT = {
     'Cook': dict(
         # The delivered skin mask ends under the chin, so the throat was shaded like bare wood and showed the noise of the shade.

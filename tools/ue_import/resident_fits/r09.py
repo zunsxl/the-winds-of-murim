@@ -97,12 +97,32 @@ float brim = smoothstep(4.8, 5.4, abs(Rest.x)) * smoothstep(3.5, 4.5, Rest.y) * 
 c *= lerp(1, .5, brim * smoothstep(.06, .14, c.r));
 '''
 
+# Blots painted on the chin and at the right end of the moustache read as dirt. The skin beside each one covers it.
+CHIN = '''
+[branch] if (Rest.y > 8 && Rest.z > 156.5 && Rest.z < 162.5 && abs(Rest.x) < 5) {
+    float2 p = Rest.xz;
+    c = lerp(c, float3(.21, .094, .053), 1 - smoothstep(.36, .72, distance(p, float2(-3.17, 161.33))));
+    c = lerp(c, max(c, float3(.33, .131, .067)), 1 - smoothstep(.35, .95, length((p - float2(-.55, 160)) * float2(.8, 1.15))));
+    c = lerp(c, max(c, float3(.49, .222, .117)), 1 - smoothstep(.3, 1, length((p - float2(3.33, 159)) * float2(1.3, .8))));
+    c = lerp(c, max(c, float3(.17, .073, .037)), .8 * (1 - smoothstep(.25, .75, distance(p, float2(-1.95, 157.75)))));
+}
+'''
+
+# Dents in the same places threw dark specks under the lamp.
+DENTS = '''
+float chin = smoothstep(157.2, 157.9, Rest.z) * (1 - smoothstep(159.9, 160.6, Rest.z)) * smoothstep(8, 9, Rest.y) * smoothstep(-1.2, -.4, Rest.x) * (1 - smoothstep(4, 4.8, Rest.x));
+float2 lean = n.xy / max(n.z, .2);
+n = normalize(float3(lean * lerp(1, min(1, .16 / max(length(lean), .01)), chin), 1));
+'''
+
 # The top of the belt's tongue lies on the belt like a sawn board. Slide it behind, so that it hangs out from under the belt.
 TONGUE = '''
 [branch] if (all(abs(Detail - Main - float2(5.3, -.68)) < .02)) o.y = -1.8 * smoothstep(106.7, 107.7, Rest.z);
 '''
 
-# The goatee is dark brown in the delivery and washed out under the city's sky. Same hue, less of the wash.
-OWN = {'Hair': dict(TipTone=.7, RootTone=.48)}
-FIT = {'Linen': dict(move=LINING), 'Inspector': dict(paint=WRIST + FACE), 'Inspector_Face': dict(paint=FACE), 'Hair': dict(cut=GOATEE),
+# The goatee is dark brown in the delivery and washed out under the city's sky. Same hue, less of the wash. The city darkens
+# hair below a threshold of tone. The moustache lies on it, so it ends just below: moustache and goatee get the same treatment.
+# The beam of the scale mirrored the window ten times brighter than its own brown.
+OWN = {'Hair': dict(TipTone=.34, RootTone=.24, DarkFrom=.076, DarkTo=.095), 'Timber': dict(Coat=0., F0=.010, Gloss=1.5)}
+FIT = {'Linen': dict(move=LINING), 'Inspector': dict(paint=WRIST + FACE + CHIN), 'Inspector_Face': dict(paint=FACE + CHIN, bend=DENTS), 'Hair': dict(cut=GOATEE),
        'Leather': dict(move=TONGUE)}
