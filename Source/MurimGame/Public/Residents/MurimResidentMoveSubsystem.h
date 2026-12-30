@@ -129,6 +129,7 @@ private:
 		bool bAtDoor = false;        // Until the arm is back, whatever has become of the door
 		bool bFetchesThings = false; // After getting up
 		bool bTriedToFetch = false;
+		bool bOtherExit = false; // Off the seat by another way, as the first was blocked
 	};
 
 	bool CanAct(const AMurimResidentActor* Person) const;
@@ -151,6 +152,11 @@ private:
 	static void FetchThings(AMurimResidentActor& Person, FErrand& Errand);
 	static bool CanFetch(const AMurimResidentActor& Person);
 	static void GiveUp(FErrand& Errand);
+	/** On the way to a seat or their things, or back from there. Its place and facing are settled. */
+	static bool IsBooked(const FErrand& Errand);
+	static void StepStuck(const AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	/** Clear ground around a seat, reached from it in a straight line. */
+	static bool FindExit(const AMurimResidentActor& Person, const FSeat& Seat, FVector& OutFeet);
 	static void StepArrival(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static bool StepTurn(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static bool StepWay(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);

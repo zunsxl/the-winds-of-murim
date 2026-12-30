@@ -239,6 +239,27 @@ bool FMurimResidentPlayer::SkipToEnd()
 	return true;
 }
 
+void FMurimResidentPlayer::KeepTime(double RuleSec, double DeltaSec)
+{
+	if (Layers.IsEmpty())
+	{
+		return;
+	}
+	FPlay& Top = Layers.Last();
+	const double Due = Top.bFresh ? RuleSec : RuleSec - DeltaSec; // This frame's time is added in a moment
+	if (MurimResidentMoves::IsLoop(Top.Move))
+	{
+		Top.Blend01 = Due > Top.BlendSec + MostLagSec ? 1.0 : Top.Blend01;
+		return;
+	}
+	const double Sec = FMath::Clamp(Due, 0.0, LengthOf(Top.Move));
+	if (FMath::Abs(Sec - Top.Sec) > MostLagSec)
+	{
+		Top.Blend01 = FMath::Min(1.0, Top.Blend01 + FMath::Abs(Sec - Top.Sec) / Top.BlendSec);
+		Top.Sec = Sec;
+	}
+}
+
 bool FMurimResidentPlayer::IsStanding() const
 {
 	return Layers.Num() == 1 && Layers[0].Move == EMurimResidentMove::Idle && SpeedCm == 0.0 &&

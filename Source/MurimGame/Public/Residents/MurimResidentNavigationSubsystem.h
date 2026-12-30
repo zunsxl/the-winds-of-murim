@@ -104,6 +104,7 @@ private:
 	bool MakeRoom(AMurimResidentActor& Walker, const FLeg& Passage, AMurimResidentActor& Other, FWalk& Return) const;
 	bool TryPass(AMurimResidentActor& Walker, FWalk& Walk);
 	bool ClearOpenLeaf(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
+	bool IsReady(AMurimResidentActor& Walker) const;
 	void Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
 	struct FPace
 	{

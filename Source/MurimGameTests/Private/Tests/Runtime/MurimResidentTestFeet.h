@@ -317,4 +317,53 @@ struct FStage
 		return Played;
 	}
 };
+
+using EMove = EMurimResidentMove;
+
+/** Movements asked for as the game asks, with whatever each one needs to have in hand and what it has to refuse. */
+struct FOrders
+{
+	FStage Stage;
+	AMurimResidentActor* Person = nullptr;
+	TUniquePtr<FFeetWatch> Watch;
+
+	void Take(AMurimResidentActor* Who)
+	{
+		Person = Who;
+		Stage.Stand(*Person);
+		Watch = MakeUnique<FFeetWatch>(*Person);
+	}
+	void Run(double Seconds)
+	{
+		Stage.Run(*Person, *Watch, Seconds, 1.0 / 30.0);
+	}
+	/** Until the move plays and everything before it is over. Adds up what the body is moved by while its feet belong
+	 * to a clip. */
+	bool Until(EMove Goal, double MostSec = 25.0)
+	{
+		for (double Now = 0.0; Now < MostSec; Now += 1.0 / 30.0)
+		{
+			const FVector Was = Person->GetActorLocation();
+			const bool bHeld = Person->GetMoves().HoldsStill();
+			Run(1.0 / 30.0);
+			Dragged +=
+			    bHeld && Person->GetMoves().HoldsStill() ? FVector::Dist2D(Was, Person->GetActorLocation()) : 0.0;
+			if (Person->GetMoves().GetMove() == Goal && !Person->GetMoves().IsBusy())
+			{
+				Run(0.6);
+				return true;
+			}
+		}
+		return false;
+	}
+	/** In sight, on its joint and no further from the hand than its own size. */
+	bool Holds(EMurimResidentThing Thing, const TCHAR* Hand) const
+	{
+		const UStaticMeshComponent* Piece = Person->GetThing(Thing);
+		return Piece && Piece->IsVisible() && Piece->GetAttachParent() == Person->GetMesh() &&
+		       FMath::Sqrt(Piece->Bounds.GetBox().ComputeSquaredDistanceToPoint(
+		           Person->GetMesh()->GetBoneLocation(Hand))) < 15.0;
+	}
+	double Dragged = 0.0;
+};
 } // namespace MurimResidentFeet

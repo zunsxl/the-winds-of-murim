@@ -153,6 +153,30 @@ bool FMurimResidentOnTheWayTest::RunTest(const FString&)
 		TestFalse(FString::Printf(TEXT("T-ENG-86 %d walks off with everything"), Id), Person.GetMoves().HasThingsOff());
 		Watch.Check(*this, TEXT("T-ENG-86 from the bed to a door"), 40.0);
 	}
+	// An order to the very place where the bed was entered is only done once they stand there with everything.
+	Feet.Put(1, TEXT("D4-02_Training"));
+	AMurimResidentActor& Porter = *Feet.City.Person;
+	Porter.SetActorRotation(FRotator::ZeroRotator);
+	FFeetWatch Watch(Porter);
+	const FMurimResidentMoves& Facts = Porter.GetMoveFacts();
+	const FTransform Bed(FRotator::ZeroRotator,
+	                     Porter.GetActorLocation() + FVector(Facts.FeetCm[0] + Facts.BedAheadCm - 75.0, 0.0, 0.0));
+	TestTrue(TEXT("T-ENG-86 goes to bed again"), Feet.Bodies->LieAt(&Porter, Bed));
+	for (int32 Count = 0; Count < 900 && Porter.GetMoves().GetMove() != EMurimResidentMove::Sleep; ++Count)
+	{
+		Feet.Frame(Watch, 1.0 / 30.0);
+	}
+	TestTrue(TEXT("T-ENG-86 is told to be where the bed was entered"),
+	         Feet.City.Travel->WalkToPlace(&Porter, TEXT("D4-02_Training")));
+	TestTrue(TEXT("T-ENG-86 has not arrived while asleep"),
+	         Feet.City.Travel->GetState(&Porter) == EMurimWalkState::Walking);
+	for (int32 Count = 0; Count < 1200 && Feet.City.Travel->GetState(&Porter) == EMurimWalkState::Walking; ++Count)
+	{
+		Feet.Frame(Watch, 1.0 / 30.0);
+	}
+	TestTrue(TEXT("T-ENG-86 has arrived, up and with everything"),
+	         Feet.City.Travel->GetState(&Porter) == EMurimWalkState::Arrived && !Porter.GetMoves().HasThingsOff() &&
+	             Porter.GetMoves().GetPosture() == EMurimResidentPosture::Standing);
 	return !HasAnyErrors();
 }
 
@@ -379,6 +403,12 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				                    Id, *Door->GetDoorId(), *From, Nearest, Face),
 				    bAsked ? bHand && Nearest < 6.0 && Face > -1.0 && Face < 2.0 : bFar);
 				ByHand += bAsked ? 1 : 0;
+				if (!bAsked)
+				{
+					AddInfo(FString::Printf(TEXT("T-ENG-82 without a hand: %d at %s%s from %.0f cm"), Id,
+					                        *Door->GetDoorId(), *From,
+					                        FMath::Abs(Door->GetActorTransform().InverseTransformPosition(Stood).Y)));
+				}
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s keeps the opening leaf %.1f cm off the spine"), Id,
 				                         *Door->GetDoorId(), *From, Body),
 				         Body > 14.0);

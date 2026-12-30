@@ -391,6 +391,11 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Place.YawLeftDeg = YawLeftDeg;
 		Place.StepSec = StepSec;
 		Place.SeatLiftCm = SeatLiftCm;
+		if (const auto* Resident = Cast<AMurimResidentActor>(Owner);
+		    Resident && Resident->GetMoves().GetClip() == Player->GetMove())
+		{
+			Player->KeepTime(Resident->GetMoves().GetSeconds(), DeltaSeconds);
+		}
 		Player->Update(DeltaSeconds, Place, FMurimResidentProbe(*Owner));
 		Proxy.Body = Player->GetOutcome();
 		Proxy.Component = Component->GetComponentTransform();

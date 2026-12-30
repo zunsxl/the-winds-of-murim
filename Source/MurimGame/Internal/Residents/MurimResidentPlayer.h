@@ -113,6 +113,8 @@ public:
 	}
 	/** True when a clip that plays once had not come to its end. It is there now, with nothing blended. */
 	bool SkipToEnd();
+	/** Whoever was out of view goes on where the rules are by now, not where they were last seen. */
+	void KeepTime(double RuleSec, double DeltaSec);
 	bool IsBlending() const
 	{
 		return Layers.Num() > 1;

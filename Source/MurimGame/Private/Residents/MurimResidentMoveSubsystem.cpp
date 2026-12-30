@@ -178,10 +178,16 @@ bool UMurimResidentMoveSubsystem::DoStanding(AMurimResidentActor* Person, EMurim
 	       Person->GetMoves().GetPosture() == EMurimResidentPosture::Standing && Person->Do(Move);
 }
 
+bool UMurimResidentMoveSubsystem::IsBooked(const FErrand& Errand)
+{
+	return Errand.bOnSeat || Errand.bFetchesThings || Errand.Then.IsSet() || Errand.BackCm.IsSet() ||
+	       Errand.Seat.IsSet();
+}
+
 bool UMurimResidentMoveSubsystem::FaceYaw(AMurimResidentActor* Person, double WorldYawDeg)
 {
 	const FErrand* Known = CanAct(Person) ? Errands.Find(Person) : nullptr;
-	if (!CanAct(Person) || IsWalking(Person) || !FMath::IsFinite(WorldYawDeg) || (Known && Known->bOnSeat) ||
+	if (!CanAct(Person) || IsWalking(Person) || !FMath::IsFinite(WorldYawDeg) || (Known && IsBooked(*Known)) ||
 	    Person->GetMoves().GetPosture() != EMurimResidentPosture::Standing)
 	{
 		return false;
@@ -248,6 +254,11 @@ bool UMurimResidentMoveSubsystem::Stumble(AMurimResidentActor* Person, EMurimRes
 	const double Cm = RoomTowards(*Person, Way, StumbleCm, Feet);
 	FErrand& Errand = Errands.FindOrAdd(Person);
 	Errand.Door.Reset(); // A hand that was out comes back by itself
+	Errand.SpeedCmPerSec = 0.0;
+	if (!IsBooked(Errand))
+	{
+		Errand.GoCm.Reset(); // A step aside on top of this would go beyond the room just measured
+	}
 	Errand.SwayCm = Way * Cm;
 	Errand.SwaySec = StumbleHoldSec + StumbleBackSec;
 	Person->GetAnim()->SetSway(Errand.SwayCm, StumbleOutSec);
@@ -270,7 +281,7 @@ bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FS
 	}
 	const FVector Top = Middle + FVector(0.0, 0.0, Settle.TopCm);
 	FMurimFooting Footing(*Person.GetWorld(), &Person);
-	Footing.IgnoreFurniture(Top, Settle.HalfCm, Facing.Yaw, Settle.TopCm);
+	Footing.IgnoreFurniture(Top, Settle.HalfCm, Facing.Yaw);
 	Feet.Z = Middle.Z;
 	if (!Footing.FloorAt(Feet, Feet.Z) || !Footing.CanStand(Feet))
 	{

@@ -304,7 +304,10 @@ bool UMurimResidentNavigationSubsystem::Request(AMurimResidentActor& Walker, int
 		ReleaseDoor(Walker, *Current);
 	}
 	FWalk& Walk = Walks.Add(&Walker, MoveTemp(NewWalk));
-	if (Walk.Legs.IsEmpty())
+	// Already there, but perhaps still in bed or without load and tools. PassTime waits for that.
+	const bool bStaysBusy =
+	    Bodies && (Bodies->IsOnTheMove(&Walker) || !Walker.GetMoves().CanLeave() || Walker.WantsThings());
+	if (Walk.Legs.IsEmpty() && !bStaysBusy)
 	{
 		Finish(Walker, Walk, EMurimWalkState::Arrived);
 	}
@@ -789,11 +792,17 @@ bool UMurimResidentNavigationSubsystem::ReachesForDoor(AMurimResidentActor& Walk
 	return Walk.HandSec > (bWaits ? -UMurimResidentMoveSubsystem::MostLateSec : 0.0) + UE_KINDA_SMALL_NUMBER;
 }
 
+/** Out of bed and clear of it, with everything that comes along. Asks for what is missing. */
+bool UMurimResidentNavigationSubsystem::IsReady(AMurimResidentActor& Walker) const
+{
+	auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
+	return (!Bodies || Bodies->GetClear(Walker)) && Walker.GetReadyToWalk();
+}
+
 void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds)
 {
 	using namespace MurimNavigation;
-	auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
-	if ((Bodies && !Bodies->GetClear(Walker)) || !Walker.GetReadyToWalk())
+	if (!IsReady(Walker))
 	{
 		Walker.SetWalkingSpeed(0.0);
 		Walk.SpeedCmPerSec = 0.0;
@@ -921,6 +930,10 @@ void UMurimResidentNavigationSubsystem::PassTime(float DeltaTime)
 		else if (!It.Value().Legs.IsEmpty())
 		{
 			Advance(*Walker, It.Value(), FMath::Min<double>(DeltaTime, 0.25));
+		}
+		else if (It.Value().State == EMurimWalkState::Walking && IsReady(*Walker))
+		{
+			Finish(*Walker, It.Value(), EMurimWalkState::Arrived);
 		}
 	}
 }

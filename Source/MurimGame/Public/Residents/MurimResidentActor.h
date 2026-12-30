@@ -137,7 +137,7 @@ private:
 	bool IsInHand(EMurimResidentThing Thing) const;
 	void LetGo(EMurimResidentThing Thing);
 	void SpreadGround(EMurimResidentMove Clip);
-	EMurimResidentThings WhatOfThings(bool bLeaveThings) const;
+	EMurimResidentThings WhatOfThings(EMurimResidentMove Goal, bool bLeaveThings = false) const;
 	UStaticMeshComponent* FetchThing(EMurimResidentThing Thing);
 	void HoldThing(EMurimResidentThing Thing, EMurimResidentCarrier Carrier);
 

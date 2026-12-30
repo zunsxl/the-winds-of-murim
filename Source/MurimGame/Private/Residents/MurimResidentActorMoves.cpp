@@ -15,7 +15,9 @@
 namespace MurimResidentActorMoves
 {
 constexpr double MostCyclesPerSec = 1.2;
-constexpr double NearThingsCm = 25.0;
+// They are taken up exactly as they were set down, or they would jump into the hands. See GetClear.
+constexpr double NearThingsCm = 3.0;
+constexpr double NearThingsDeg = 3.0;
 constexpr double SnowShare = 0.75;
 
 template <typename TAsset> TAsset* LoadIfThere(const FString& Path)
@@ -118,7 +120,7 @@ bool AMurimResidentActor::CanDo(EMurimResidentMove Move) const
 
 bool AMurimResidentActor::CanAsk(EMurimResidentMove Move) const
 {
-	return Moves.CanAsk(Move, WhatOfThings(false));
+	return Moves.CanAsk(Move, WhatOfThings(Move));
 }
 
 /** The clip follows the rules as soon as they have moved on. */
@@ -150,14 +152,16 @@ void AMurimResidentActor::SyncMove()
 bool AMurimResidentActor::Do(EMurimResidentMove Move, bool bLeaveThings)
 {
 	const bool bPutsOn = Move == EMurimResidentMove::PutOn;
-	const bool bDone = !(bPutsOn && !AreThingsNear()) && Moves.Ask(Move, WhatOfThings(bLeaveThings));
+	const bool bDone = !(bPutsOn && !AreThingsNear()) && Moves.Ask(Move, WhatOfThings(Move, bLeaveThings));
 	SyncMove();
 	return bDone;
 }
 
 bool AMurimResidentActor::AreThingsNear() const
 {
-	return FVector::Dist2D(ThingsStandCm, GetActorLocation()) < MurimResidentActorMoves::NearThingsCm;
+	using namespace MurimResidentActorMoves;
+	return FVector::Dist2D(ThingsStandCm, GetActorLocation()) < NearThingsCm &&
+	       FMath::Abs(FMath::FindDeltaAngleDegrees(ThingsYawDeg, GetActorRotation().Yaw)) < NearThingsDeg;
 }
 
 bool AMurimResidentActor::WantsThings() const
@@ -166,11 +170,16 @@ bool AMurimResidentActor::WantsThings() const
 	return Moves.HasThingsOff() && !bLeavesThings && !(Gait && Gait->bAside);
 }
 
-EMurimResidentThings AMurimResidentActor::WhatOfThings(bool bLeaveThings) const
+EMurimResidentThings AMurimResidentActor::WhatOfThings(EMurimResidentMove Goal, bool bLeaveThings) const
 {
-	if (!Moves.HasThingsOff() || bLeaveThings || bLeavesThings)
+	if (!Moves.HasThingsOff())
 	{
-		return Moves.HasThingsOff() ? EMurimResidentThings::Leave : EMurimResidentThings::TakeAlong;
+		return EMurimResidentThings::TakeAlong;
+	}
+	// Left behind on a way, but nobody works or salutes with a tool that is not there.
+	if ((bLeaveThings || bLeavesThings) && (MurimResidentMoves::IsGait(Goal) || Goal == EMurimResidentMove::Idle))
+	{
+		return EMurimResidentThings::Leave;
 	}
 	return AreThingsNear() ? EMurimResidentThings::TakeAlong : EMurimResidentThings::OutOfReach;
 }
@@ -269,7 +278,7 @@ EMurimResidentMove AMurimResidentActor::GetGait() const
 	{
 		return EMurimResidentMove::Loaded;
 	}
-	return Moves.CanAsk(WantedGait, WhatOfThings(false)) ? WantedGait : EMurimResidentMove::Walk;
+	return Moves.CanAsk(WantedGait, WhatOfThings(WantedGait)) ? WantedGait : EMurimResidentMove::Walk;
 }
 
 bool AMurimResidentActor::HasOwnLoad() const
@@ -296,10 +305,12 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 	using namespace MurimResidentActorMoves;
 	const UMurimResidentAnimInstance* Anim = GetAnim();
 	const bool bBare = Moves.HasThingsOff() && !Moves.HoldsBundle() && CanDo(EMurimResidentMove::WalkBare);
-	const EMurimResidentMove Gait = bBare ? EMurimResidentMove::WalkBare : GetGait();
+	const EMurimResidentMove Gait = bBare ? EMurimResidentMove::WalkBare : GetGait(); // The clip that plays
 	const double Stride = Anim ? Anim->GetCycleCm(Gait) : 0.0;
-	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Gait, HasOwnLoad()), Stride * MostCyclesPerSec);
-	if (bSnow && Gait != EMurimResidentMove::Snow)
+	// Without load and tools another clip plays, but the frail stay slow and snow stays deep.
+	const EMurimResidentMove Wanted = GetGait();
+	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Wanted, HasOwnLoad()), Stride * MostCyclesPerSec);
+	if (bSnow && Wanted != EMurimResidentMove::Snow)
 	{
 		Pace *= SnowShare;
 	}
@@ -309,7 +320,7 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 bool AMurimResidentActor::GetReadyToWalk()
 {
 	const EMurimResidentMove Gait = GetGait();
-	if (Moves.IsReadyFor(Gait, WhatOfThings(false)))
+	if (Moves.IsReadyFor(Gait, WhatOfThings(Gait)))
 	{
 		return true;
 	}

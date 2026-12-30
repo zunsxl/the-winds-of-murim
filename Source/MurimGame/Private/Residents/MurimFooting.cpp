@@ -79,18 +79,29 @@ FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
 	return Plan;
 }
 
-void FMurimFooting::IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg, double TopCm)
+void FMurimFooting::IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg)
 {
-	constexpr double OverFloorCm = 6.0;
-	const double Half = FMath::Max(1.0, 0.5 * (TopCm - OverFloorCm));
+	constexpr double SameTopCm = 6.0; // A cover or a hollow in the seat
+	const FQuat Facing = FRotator(0.0, YawDeg, 0.0).Quaternion();
+	const FVector Slack(0.0, 0.0, SameTopCm);
 	TArray<FOverlapResult> Found;
-	World.OverlapMultiByChannel(Found, TopMiddle - FVector(0.0, 0.0, Half), FRotator(0.0, YawDeg, 0.0).Quaternion(),
-	                            ECC_Pawn, FCollisionShape::MakeBox(FVector(HalfCm.X, HalfCm.Y, Half)), Query, Response);
+	World.OverlapMultiByChannel(Found, TopMiddle, Facing, ECC_Pawn,
+	                            FCollisionShape::MakeBox(FVector(HalfCm.X, HalfCm.Y, SameTopCm)), Query, Response);
 	for (const FOverlapResult& Each : Found)
 	{
-		if (const auto* Piece = Cast<UStaticMeshComponent>(Each.GetComponent()))
+		auto* Piece = Cast<UStaticMeshComponent>(Each.GetComponent());
+		// Only what carries the body: its top is at the height of the seat. A wall or a cabinet beside it is higher.
+		for (const FVector2D& Share : {FVector2D(0.0, 0.0), FVector2D(0.5, 0.0), FVector2D(-0.5, 0.0),
+		                               FVector2D(0.0, 0.5), FVector2D(0.0, -0.5)})
 		{
-			Query.AddIgnoredComponent(Piece);
+			const FVector At = TopMiddle + Facing.RotateVector(FVector(HalfCm.X * Share.X, HalfCm.Y * Share.Y, 0.0));
+			FHitResult Top;
+			if (Piece && Piece->LineTraceComponent(Top, At + Slack, At - Slack, FCollisionQueryParams()) &&
+			    !Top.bStartPenetrating && Top.ImpactNormal.Z > 0.7)
+			{
+				Query.AddIgnoredComponent(Piece);
+				break;
+			}
 		}
 	}
 }

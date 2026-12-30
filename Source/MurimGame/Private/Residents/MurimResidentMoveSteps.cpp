@@ -16,6 +16,7 @@ constexpr double FrailTurnDegPerSec = 75.0;
 constexpr double TurnEase = 480.0; // Degrees per second, each second
 constexpr double WayEase = 260.0;  // Centimetres per second, each second
 constexpr double StuckLimitSec = 0.6;
+constexpr double LeaveLimitSec = 8.0; // At a seat, for the way off it to come free
 constexpr double SwayBackSec = 0.55;
 constexpr double DoorBackSec = 0.30;
 constexpr double UsualStepSec = 0.30;
@@ -83,6 +84,62 @@ void UMurimResidentMoveSubsystem::GiveUp(FErrand& Errand)
 	Errand.YawSpeed = 0.0;
 }
 
+bool UMurimResidentMoveSubsystem::FindExit(const AMurimResidentActor& Person, const FSeat& Seat, FVector& OutFeet)
+{
+	constexpr double PartCm = 5.0;
+	const FMurimFooting Open(*Person.GetWorld(), &Person);
+	FMurimFooting Leaving(Open);
+	Leaving.IgnoreFurniture(Seat.MiddleCm, Seat.HalfCm, Seat.YawDeg);
+	for (const double Cm : {60.0, 90.0, 120.0})
+	{
+		for (int32 Way = 0; Way < 8; ++Way)
+		{
+			const FVector Step = FRotator(0.0, Person.GetActorRotation().Yaw + 45.0 * Way, 0.0).Vector() * PartCm;
+			FVector Feet = Person.GetActorLocation();
+			double Gone = 0.0;
+			for (; Gone + 0.01 < Cm; Gone += PartCm)
+			{
+				FVector Next = Feet + Step;
+				if (!Leaving.FloorAt(Next, Next.Z) || !Leaving.Clear(Feet, Next))
+				{
+					break;
+				}
+				Feet = Next;
+			}
+			if (Gone + 0.01 >= Cm && Open.CanStand(Feet))
+			{
+				OutFeet = Feet;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/** Whoever stands at a seat waits a while for the way off it, then takes another. Everybody else gives up and stays. */
+void UMurimResidentMoveSubsystem::StepStuck(const AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds)
+{
+	using namespace MurimResidentErrandSteps;
+	Errand.SpeedCmPerSec = 0.0;
+	Errand.StuckSec += DeltaSeconds;
+	Person.GetAnim()->SetWayAhead(0.0, 0.0);
+	const bool bLeavesSeat = Errand.Seat.IsSet() && !Errand.Then.IsSet();
+	if (Errand.StuckSec <= (bLeavesSeat ? LeaveLimitSec : StuckLimitSec))
+	{
+		return;
+	}
+	FVector Exit;
+	if (bLeavesSeat && !Errand.bOtherExit && FindExit(Person, Errand.Seat.GetValue(), Exit))
+	{
+		Errand.bOtherExit = true;
+		Errand.StuckSec = 0.0;
+		Errand.Seat->CameFromCm = Exit;
+		Errand.GoCm = Exit;
+		return;
+	}
+	GiveUp(Errand); // A walk that was asked for finds its own way from here, or is Blocked
+}
+
 /** Straight over clear floor. Somebody in the way stops it, and after a moment the errand is given up. */
 bool UMurimResidentMoveSubsystem::StepWay(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds)
 {
@@ -100,20 +157,12 @@ bool UMurimResidentMoveSubsystem::StepWay(AMurimResidentActor& Person, FErrand& 
 	FMurimFooting Footing(*Person.GetWorld(), &Person);
 	if (Errand.Seat.IsSet())
 	{
-		Footing.IgnoreFurniture(Errand.Seat->MiddleCm, Errand.Seat->HalfCm, Errand.Seat->YawDeg, Errand.Seat->TopCm);
+		Footing.IgnoreFurniture(Errand.Seat->MiddleCm, Errand.Seat->HalfCm, Errand.Seat->YawDeg);
 	}
 	Next.Z = Here.Z;
 	if (!Footing.FloorAt(Next, Next.Z) || !Footing.Clear(Here, Next))
 	{
-		Errand.SpeedCmPerSec = 0.0;
-		Errand.StuckSec += DeltaSeconds;
-		Person.GetAnim()->SetWayAhead(0.0, 0.0);
-		// Whoever stands at a seat waits until the way off it is free. Everybody else gives up and stays.
-		const bool bLeavesSeat = Errand.Seat.IsSet() && !Errand.Then.IsSet();
-		if (Errand.StuckSec > StuckLimitSec && !bLeavesSeat)
-		{
-			GiveUp(Errand);
-		}
+		StepStuck(Person, Errand, DeltaSeconds);
 		return false;
 	}
 	Errand.StuckSec = 0.0;
@@ -394,7 +443,8 @@ void UMurimResidentMoveSubsystem::StepArrival(AMurimResidentActor& Person, FErra
 void UMurimResidentMoveSubsystem::StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const
 {
 	Errand.bTriedToFetch &= Person.GetMoves().HasThingsOff();
-	if (!Person.GetMoves().HoldsStill()) // Nobody slides along while they get up or have a load in their hands
+	// Nobody slides along while they get up, have a load in their hands or catch themselves.
+	if (!Person.GetMoves().HoldsStill() && Errand.SwaySec <= 0.0)
 	{
 		const bool bHadErrand = Errand.GoCm.IsSet() || Errand.FaceYawDeg.IsSet();
 		if (bHadErrand && MurimResidentMoves::IsGait(Person.GetMoves().GetMove()))
