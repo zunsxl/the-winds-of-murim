@@ -1,8 +1,11 @@
 """Solve every move of every person and write the clip files that Unreal and the checks read.
 
     python -B clips.py [--ids 1 2] [--moves Sit Eat] [--jobs 6]
+    python -B clips.py --pack [--check]
 
 Writes Saved/ResidentMoves/clips/<NN>/<Move>.npz and moves.json. A file is rewritten only if its numbers changed.
+--pack writes Content/Data/ResidentMoves.json, the compact form that the game reads, from the moves.json of all 24.
+With --check it only compares.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -20,6 +23,8 @@ from person import IDS, ROOT
 from pose_rig import quaternion
 
 OUT = ROOT / 'Saved/ResidentMoves/clips'
+GAME = ROOT / 'Content/Data/ResidentMoves.json'
+MOST = 64 * 1024                    # bytes that the game reads
 
 
 def sampled(b, clip):
@@ -97,12 +102,60 @@ def load(person, name):
     return np.array(out), told
 
 
+def number(v):
+    v = round(float(v), 4)
+    return int(v) if v == int(v) else v
+
+
+def packed():
+    """The game's file as text. What is usual is left out, see "Clip files" in the README."""
+    people = []
+    for i in IDS:
+        told = json.loads((OUT / f'{i:02d}/moves.json').read_text(encoding='utf8'))
+        missing = [m.__name__ for m in ALL if m.__name__ not in told['moves']]
+        if missing:
+            raise SystemExit(f'{i:02d} has no {missing}. Run clips.py first')
+        moves = {}
+        for name, row in told['moves'].items():
+            out = {'frames': row['frames']}
+            if 'cycleCm' in row:
+                out['cycleCm'] = number(row['cycleCm'])
+            for t in 'lr':
+                flat = [number(v) for pair in row['plant'][t] for v in pair]
+                if flat != [0, 1]:
+                    out[t] = flat
+            if row['aside']:
+                out['aside'] = row['aside'] if row['aside'] is True else [number(v) for v in row['aside']]
+            if row['carry']:
+                out['carry'] = row['carry']
+            moves[name] = out
+        x, y = told['feetCm']
+        person = {'id': i, 'seatBackCm': number(told['seatBackCm']), 'feetCm': [number(-y), number(-x)],
+                  'bedCm': [number(told['bed']['aheadCm']), number(-told['bed']['sideCm'])]}
+        if told['doze']:
+            person['doze'] = True
+        people.append(json.dumps({**person, 'moves': moves}, separators=(',', ':')))
+    text = '{"schemaVersion":1,"people":[\n' + ',\n'.join(people) + '\n]}\n'
+    if len(text.encode()) > MOST:
+        raise SystemExit(f'{len(text.encode())} bytes, the game reads at most {MOST}')
+    return text
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--ids', type=int, nargs='+', default=list(IDS))
     ap.add_argument('--moves', nargs='+')
     ap.add_argument('--jobs', type=int, default=6)
+    ap.add_argument('--pack', action='store_true')
+    ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
+    if a.pack:
+        text = packed()
+        if a.check:
+            raise SystemExit(0 if GAME.is_file() and GAME.read_text(encoding='utf8') == text else f'{GAME.name} is out of date')
+        GAME.write_text(text, encoding='utf8', newline='\n')
+        print(GAME.relative_to(ROOT).as_posix(), len(text.encode()), 'bytes')
+        return
     if a.jobs == 1 or len(a.ids) == 1:
         done = [write(i, a.moves) for i in a.ids]
     else:
