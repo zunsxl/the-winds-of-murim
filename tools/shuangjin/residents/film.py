@@ -57,18 +57,18 @@ SINK_CM = .3                                     # a standing foot whose sole is
 TILE = 240, 360
 # What --live can show: orders by frame, the clip whose seat or bed decides where the person stands, and the length.
 # Whoever carries a load sets it down before a meal or for the night. An order with ? takes it up again for the next side, and
-# the game may refuse that.
+# the game may refuse that. With `bare` the hands must be free first, so what follows waits for that person's own TakeOff.
 GOAL = 'D4-02_Training'                          # where walkers head for, another with --to
 LIVE = {
     'Sit': dict(top='Sit', length=640, orders=((0, 'Sit'), (110, 'Eat'), (440, 'Rest'), (480, 'GetUp'), (560, '?PutOn'))),
-    'Sleep': dict(top='Sleep', length=560, orders=((0, 'Sleep'), (330, 'GetUp'), (480, '?PutOn'))),
+    'Sleep': dict(top='Sleep', bare=True, length=560, orders=((0, 'Sleep'), (330, 'GetUp'), (480, '?PutOn'))),
     'Turn': dict(length=130, orders=((0, 'Turn {back}'),)),
     'StepAside': dict(length=200, orders=((0, 'StepAside left'), (100, 'StepAside right'))),
     'Stumble': dict(length=360, orders=tuple((90 * k, f'Stumble {side}') for k, side in enumerate(('front', 'back', 'left', 'right')))),
     'Work': dict(length=190, orders=((0, 'Work'), (140, 'Rest'))),
-    'Sweep': dict(length=190, orders=((0, 'Sweep'), (140, 'Rest'))),
-    'PickUp': dict(length=200, orders=((0, 'PickUp'), (100, 'PutDown'))),
-    'TakeOff': dict(length=200, orders=((0, 'TakeOff'), (100, 'PutOn'))),
+    'Sweep': dict(bare=True, length=190, orders=((0, 'Sweep'), (140, 'Rest'))),
+    'PickUp': dict(bare=True, length=200, orders=((0, 'PickUp'), (100, 'PutDown'))),
+    'TakeOff': dict(bare=True, length=120, orders=((0, 'TakeOff'), (20, 'PutOn'))),
     'Salute': dict(length=90, orders=((0, 'Salute'),)),
     'GestureOut': dict(length=190, orders=((0, 'GestureOut'), (140, 'Rest'))),
     **{gait: dict(length=270, gait=gait, orders=((0, f'Gait {gait}'),)) for gait in ('Walk', 'Loaded', 'Frail', 'Snow')},
@@ -165,15 +165,17 @@ def live_take(person, name, args, helped=True):
     spot = SPOTS[where]
     start = start_of(spot, top)
     back = round(math.remainder(spot['yaw'] + 170., 360.), 1)
-    orders = [(frame, '?' * text.startswith('?') + f"murim.Residents.Do {person['id']} " + text.lstrip('?').format(back=back))
+    wait = person['moves'].get('TakeOff', {}).get('frames', 0) if act.get('bare') else 0
+    length = act['length'] + wait
+    orders = [(frame + wait * (frame > 0), '?' * text.startswith('?') + f"murim.Residents.Do {person['id']} " + text.lstrip('?').format(back=back))
               for frame, text in act['orders']]
     orders.insert(0, (0, f'murim.Residents.SurfaceHelp {int(helped)}'))
     last = []
     if gait:
         orders.append((1, f"murim.Residents.Walk {person['id']} {args.to}"))
         last = [f"murim.Residents.Walk {person['id']} stop", f"murim.Residents.Do {person['id']} Gait Walk"]
-    parts = [dict(side=side, camera=pose, start=start, yaw=spot['yaw'], follow=bool(gait), length=act['length'],
-                  shots=shots_of(act['length'], args.frames), orders=orders, last=last)
+    parts = [dict(side=side, camera=pose, start=start, yaw=spot['yaw'], follow=bool(gait), length=length,
+                  shots=shots_of(length, args.frames), orders=orders, last=last)
              for side, pose in cameras(spot, start, args.sides, args.far, person['tall']).items()]
     return dict(id=person['id'], key=person['key'], move=name + '-before' * (not helped), spot=where, live=True, speed=0., floor=start[2], parts=parts,
                 mesh=f"SK_SJ2_{person['id']:02d}_{person['key']}")

@@ -43,15 +43,9 @@ def StumbleB(b, S): return plumb(m.StumbleB(b, S))              # noqa: E704
 
 
 def Salute(b, S):
-    """Bows with the left palm laid against the fist that keeps the bell cord."""
-    k = Track()
-    still = dict(back=(0., 0., 0.), head=(0., 0., 0.))
-    fist = Reach(shift=(-.03, -.01, .05))
-    palm = Reach(at=(.045, .82, -.27), fingers=(-.12, .30, 1.), palm=(-1., .1, 0.), elbow=(1., 0., -.7), grip='open')
-    k.at(0., **still, hands_l=HOLD, hands_r=HOLD).at(.30, **still, hands_l=palm, hands_r=fist)
-    k.at(.50, back=(20., 0., 0.), head=(8., 0., 0.)).at(.62, back=(20., 0., 0.), head=(8., 0., 0.))
-    k.at(.76, hands_l=palm, hands_r=fist).at(1., **still, hands_l=HOLD, hands_r=HOLD)
-    return plumb(Clip('Salute', 84, k.pose))
+    """Bows over joined palms. The bell cord hangs over the hand between them."""
+    c = m.joined_palms(b, {**S, 'free': 'l'})
+    return plumb(c)
 
 
 def Work(b, S):

@@ -462,28 +462,11 @@ def check_clip(person, clip, every=3, pictures=None, checks=('feet', 'seen', 'in
         notes += more
     if 'joint' in checks:
         found += check_feet.joints(person, clip, reference.joints)
-    scenes, gaps = {}, {}
+    scenes = {}
     if any(k in checks for k in ('seen', 'inside', 'seat', 'stretch')):
-        for k in frames:
-            off = bool(clip.off(k))
-            if off not in scenes:
-                scenes[off] = Scene(reference, clip, off)
-            scene = scenes[off]
-            scene.pose(clip.worlds[k], k)
-            if 'seen' in checks:
-                found += look_seen(scene, k, reference.allowed)
-            if 'inside' in checks:
-                found += look_inside(scene, k) + look_grasp(scene, k)
-            if 'seat' in checks and clip.solids:
-                found += check_solids.look(scene, k, gaps)
-            if 'stretch' in checks:
-                now, at = check_figure.stretched(reference.figure, scene.points)
-                if now > stretch:
-                    stretch, where = now, (k, at)
-        limit = LIMITS['stretch']['long' if clip.name == 'Walk' or clip.kind == 'Gait' else 'usual']
-        if stretch > limit:
-            warnings.append(finding('stretch', where[0], None, ('Body',), where[1], stretch, limit, 'percent'))
-        found += check_solids.carried(gaps)
+        rows, more, stretch = posed(reference, clip, frames, checks, scenes)
+        found += rows
+        warnings += more
     # A wrist bent too far is worth knowing, but it is neither sliding nor clipping. Elbows, knees and jumps still fail.
     strained = [f for f in found if f['check'] == 'joint' and f['pieces'][1] == 'range' and f['pieces'][0].startswith('wrist')]
     warnings += worst(strained)
@@ -499,6 +482,31 @@ def check_clip(person, clip, every=3, pictures=None, checks=('feet', 'seen', 'in
         check_pictures.save(scenes, out, Path(pictures))
     out['seconds'] = round(time.perf_counter() - start, 2)
     return out
+
+
+def posed(reference, clip, frames, checks, scenes):
+    """(findings, warnings, worst stretch) of what needs the body in its pose. Fills scenes: with the things on the body, and without."""
+    found, warnings, gaps, stretch = [], [], {}, 0.
+    for k in frames:
+        off = bool(clip.off(k))
+        if off not in scenes:
+            scenes[off] = Scene(reference, clip, off)
+        scene = scenes[off]
+        scene.pose(clip.worlds[k], k)
+        if 'seen' in checks:
+            found += look_seen(scene, k, reference.allowed)
+        if 'inside' in checks:
+            found += look_inside(scene, k) + look_grasp(scene, k)
+        if 'seat' in checks and clip.solids:
+            found += check_solids.look(scene, k, gaps)
+        if 'stretch' in checks:
+            now, at = check_figure.stretched(reference.figure, scene.points)
+            if now > stretch:
+                stretch, where = now, (k, at)
+    limit = LIMITS['stretch']['long' if clip.name == 'Walk' or clip.kind == 'Gait' else 'usual']
+    if stretch > limit:
+        warnings.append(finding('stretch', where[0], None, ('Body',), where[1], stretch, limit, 'percent'))
+    return found + check_solids.carried(gaps), warnings, stretch
 
 
 def sampled(person, clip, every):
