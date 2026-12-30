@@ -25,12 +25,12 @@
     3.29
    ],
    "materials": {
-    "Ceramic_Celadon": "/Game/Shuangjin/Materials/MI_Ceramic_Celadon",
-    "Paper_Plain": "/Game/Shuangjin/Materials/MI_Paper_Plain"
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen"
    },
-   "sourceSha256": "7f43fdba8252f68b0b0defcbac5bde810849864a868382ce9905a4c48908a0fd",
-   "assetSha256": "6adb0bfdddcb81e61502894336ef22bc65d8750a95f140b9a9b37d145661bcef",
-   "bytes": 64536
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "d21b5436b6de63ddd46cc47151661f3846c7330687fa7ae13e46b0b1b9062b99",
+   "bytes": 63417
   },
   {
    "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Broom",
@@ -54,13 +54,12 @@
     12.0
    ],
    "materials": {
-    "Bamboo": "/Game/Shuangjin/Materials/MI_Bamboo",
-    "Straw": "/Game/Shuangjin/Materials/MI_Straw",
-    "Rope": "/Game/Shuangjin/Materials/MI_Rope"
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope"
    },
-   "sourceSha256": "7f43fdba8252f68b0b0defcbac5bde810849864a868382ce9905a4c48908a0fd",
-   "assetSha256": "d8708ce9f866b6a3f55621a9be48003adc50fa5e849bc9c3c90121a4906b07a9",
-   "bytes": 199941
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "0b3bf33964df2a2cce47b986a263df371f4e1e51cff7a155e55b6d7fc16541f5",
+   "bytes": 193436
   },
   {
    "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Bundle",
@@ -84,12 +83,12 @@
     12.83
    ],
    "materials": {
-    "Cloth_Indigo": "/Game/Shuangjin/Materials/MI_Cloth_Indigo",
-    "Rope": "/Game/Shuangjin/Materials/MI_Rope"
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope"
    },
-   "sourceSha256": "7f43fdba8252f68b0b0defcbac5bde810849864a868382ce9905a4c48908a0fd",
-   "assetSha256": "cf2026d985713da1fd66eab99f998512ff92789a5918ae5013830b0fd29cb2c9",
-   "bytes": 216302
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "3a6edf52c991c322b1a0b9661f3c0dbb0461379e52aa0e1740fe6976de5627d9",
+   "bytes": 229692
   },
   {
    "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Chopsticks",
@@ -113,11 +112,11 @@
     1.3
    ],
    "materials": {
-    "Bamboo": "/Game/Shuangjin/Materials/MI_Bamboo"
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
    },
-   "sourceSha256": "7f43fdba8252f68b0b0defcbac5bde810849864a868382ce9905a4c48908a0fd",
-   "assetSha256": "7b8680032799bc83527e7951a4257c45517b6157f035f05caa20a0636be8c2ad",
-   "bytes": 15174
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "7be910c6854705a87720a0d710bca1708c29a16c94883bb685be02590e417d0a",
+   "bytes": 15323
   },
   {
    "asset": "/Game/Characters/Residents/Porter/SM_SJ2_01_Porter_Load",

@@ -1,4 +1,5 @@
-"""The shader side of the everyday movements: which vertices of whom fold away, whose legs are drawn in, and what rests on a seat.
+"""The shader side of the everyday movements: which vertices of whom fold away, whose legs are drawn in, what rests on a seat, and
+which clothes step back behind others.
 
 Load and tools: a clip shows them as a mesh of their own, so they leave the body.
 The rules in aside.json are written and proved by tools/dcc/resident_moves/things_surface.py. The primitive data slot `Aside` holds
@@ -11,6 +12,12 @@ Bare skin needs none, because it ends below the hem on all eight.
 The seat: no joint moves the back of a coat, so while somebody sits or lies, every vertex under the top and over its footprint is
 raised onto it. It is the rule of tools/dcc/resident_moves/settle.py, except that the depth below the top is squeezed into the last
 millimetre above it. One plane for all would let coat, skirt and skin flicker through each other on a bed.
+
+The steps: every point goes back along the line of sight by the level that tools/dcc/resident_moves/under.py gives it. That never
+moves it on the screen and only changes what stands in front of what, so an apron stays before its coat. The levels lie in a texture
+that steps.py writes, a perfect hash by resident and place in the bind pose. Whoever has no number, such as a bowl in the hand,
+takes one step towards the camera like the hands. Where shadows are drawn, a point goes back as far as the deepest clothes near it, or a
+patch would throw its shadow beside itself on a coat that stands behind it.
 """
 import json
 from pathlib import Path
@@ -99,3 +106,40 @@ SEAT = f'''
         float2 d = p.xy - float2(SeatX, SeatY);
         if (deep <= 0 || abs(c * d.x + s * d.y) > SeatHalfX || abs(c * d.y - s * d.x) > SeatHalfY) return Shift;
         return Shift + float3(0, 0, deep - {GAP - LEAST:g} * (1 - exp(-deep / {SOFT:g})));'''
+
+HASH = '''
+        // steps.py has the same in NumPy. Keep both alike.
+        #define STIR(h) h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15;
+        #define TEXEL(i) uint3(round(255 * Steps.Load(int3((i) & 2047, (i) >> 11, 0)).rgb))
+        #define WHOLE(i) dot(TEXEL(i), uint3(1, 256, 65536))'''
+
+STEPS = f'''
+        [branch] if (Strength <= 0 || Gone > .5) return Shift;{HASH}
+        uint who = (uint)round(Person);
+        float level = -1, gap = 3;
+        [branch] if (who > 0)
+        {{
+            uint3 place = uint3(int3(floor(Rest * 200 + .5)) + 32768);
+            uint at = WHOLE(3 * who), buckets = WHOLE(3 * who + 1), size = WHOLE(3 * who + 2);
+            uint first = (place.x | place.y << 16) * 0x9e3779b1u;
+            STIR(first)
+            uint second = first + place.z * 0x85ebca77u + 0x165667b1u;
+            first ^= place.z;
+            STIR(first)
+            STIR(second)
+            uint cell = second + dot(TEXEL(at + first % buckets).rg, uint2(1, 256)) * 0x9e3779b9u;
+            STIR(cell)
+            cell %= size;
+            uint entry = WHOLE(at + buckets + cell / 2) >> (12 * (cell & 1));
+            level = (entry & 127) / 16. - 1;
+            gap = (entry >> 7 & 31) / 4.;
+        }}
+        float3 sight = Sight + Shift;
+        float step = saturate(Strength) * WHOLE(0) / 10000.;
+        #if SHADOW_DEPTH_SHADER
+            level += gap;       // All lights share one pass and no vertex knows which it is drawn for, so this must hold for any
+        #endif
+        #undef STIR
+        #undef TEXEL
+        #undef WHOLE
+        return Shift + normalize(sight) * (step * level);'''

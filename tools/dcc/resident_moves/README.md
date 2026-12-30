@@ -111,6 +111,13 @@ python -B tools/dcc/shuangjin_r2/slot.py blender tools/dcc/resident_moves/dump.p
 
 Everything after that runs without Blender. `person.py` reads a person, `render.py` draws contact sheets on the graphics card.
 
+Garments keep their order through the surfaces, not through the clips. `under.py` holds one line of garment ranks per person and works out how many steps each point goes back along the line of sight. `steps.py` brings that into Unreal, and `check.py` draws and measures with it. After a change to the ranks:
+
+```powershell
+& $v -B tools/dcc/resident_moves/under.py                                # about 5 minutes
+python -B tools/dcc/resident_moves/steps.py                              # texture, import and read-back
+```
+
 `moves.py` holds every move once for any build. `cast/pNN.py` holds one person: `S`, the settings listed in `moves.DEFAULT`, and any function named like a move, `def Work(b, S)`, which then replaces the shared one.
 
 ```powershell
@@ -119,3 +126,5 @@ $v = "Saved/ResidentMoves/venv/Scripts/python.exe"          # NumPy, SciPy, Pill
 & $v -B tools/dcc/resident_moves/clips.py --ids 5                        # the clip files
 & $v -B tools/dcc/resident_moves/check.py --ids 5                        # sliding, clipping, joints
 ```
+
+A finding is a place to look at, not always a fault. The check also counts a fold at the belly, a view under a hem and trousers seen through an open coat front.

@@ -43,7 +43,7 @@ FPS = 30
 TAG, RECIPE = 'MoveStamp', 'moves-1'             # a new recipe writes every clip again
 DELIVERED = ('Idle', 'Walk')
 PLANTED = ('foot_l', 'foot_r', 'ball_l', 'ball_r', 'hand_l', 'hand_r')
-LIMIT_MM = .2                                    # any joint at any key, also after compression
+LIMIT_MM = .3                                    # any joint at any key, also after compression. Turning clear of SNAP takes up to .25 at a fingertip
 LIMIT_DEG = dict(raw=.05, compressed=.3)         # the engine's codec keeps .1 mm at 3 cm from a joint, which is .19 degrees
 PROOF_MM, PROOF_DEG = .1, .05
 BIND_CM = .01                                    # between the packed rig and Unreal's own bind pose

@@ -29,7 +29,7 @@ void main(){ uint i = gl_GlobalInvocationID.x; if(i >= count) return;
  p[i] = vec4(o, z); }'''                                    # the last number is the height before settle.py raised the point
 
 VERTEX = '''#version 460
-in vec4 p; uniform mat4 m; void main(){ gl_Position = m * vec4(p.xyz, 1.); }'''
+in vec4 p; in float u; uniform mat4 m; uniform vec3 eye; void main(){ gl_Position = m * vec4(p.xyz - u * eye, 1.); }'''       # u: under.py
 
 FRONT = '''#version 460
 layout(std430, binding=5) readonly buffer F { uint kind[]; };
@@ -62,6 +62,7 @@ layout(local_size_x=16, local_size_y=16) in;
 layout(std430, binding=5) readonly buffer F { uint kind[]; };
 layout(std430, binding=6) readonly buffer G { uint layer[]; };
 layout(std430, binding=7) readonly buffer H { uint over[]; };
+layout(std430, binding=15) readonly buffer P { float back_by[]; };  // under.py: metres back per triangle
 layout(std430, binding=9) buffer J { uint many; uint sure; uvec2 none; uvec4 hits[]; };
 uniform usampler2D front; uniform sampler2D deep; uniform usampler2D back; uniform sampler2D far;
 uniform uint layers; uniform float range; uniform float skim; uniform float whole; uniform int edge;
@@ -74,6 +75,7 @@ bool inside(ivec2 q, uint b, float z){
  return texelFetch(deep, q, 0).x < z + .004 / range; }      // something else stands before the cloth: no telling
 void main(){ ivec2 at = ivec2(gl_GlobalInvocationID.xy); uint c = texelFetch(back, at, 0).x, r = 0u;
  if(c != 0u){ float z = texelFetch(far, at, 0).x, gap = (z - texelFetch(deep, at, 0).x) * range; uint b = layer[c - 1u];
+  gap += back_by[texelFetch(front, at, 0).x - 1u] - back_by[c - 1u];   // as deep as the cloth really lies
   if(gap < whole){ r = gap < skim ? 2u : 1u;
    for(int k = 0; k < 16 && r != 0u; k++){ float a = 6.2831853 * float(k) / 16.; if(!inside(at + ivec2(round(float(edge) * vec2(cos(a), sin(a)))), b, z)) r = 0u; }
    for(int k = 0; k < 8 && r != 0u; k++){ float a = 6.2831853 * float(k) / 8.; if(!inside(at + ivec2(round(.5 * float(edge) * vec2(cos(a), sin(a)))), b, z)) r = 0u; } } }
@@ -117,7 +119,7 @@ void main(){ uint i = first + gl_GlobalInvocationID.x; if(i >= count) return;
  found[i] = vec4(wind / 12.5663706, sqrt(ds), sqrt(dc), side); near[i] = ivec4(ns, nc, 0, 0); }'''
 
 SHOW_V = '''#version 460
-in vec4 p; in vec3 c; uniform mat4 m; out vec3 vc; out vec3 vp; void main(){ gl_Position = m * vec4(p.xyz, 1.); vc = c; vp = p.xyz; }'''
+in vec4 p; in vec3 c; in float u; uniform mat4 m; uniform vec3 eye; out vec3 vc; out vec3 vp; void main(){ gl_Position = m * vec4(p.xyz - u * eye, 1.); vc = c; vp = p.xyz; }'''
 SHOW_F = '''#version 460
 layout(std430, binding=5) readonly buffer F { uint kind[]; };
 in vec3 vc; in vec3 vp; out vec4 f; uniform vec3 eye;
@@ -174,7 +176,7 @@ class Posed:
     over: (layers, layers) whether the first covers the second in the stance. sinks: points that settle.py may raise onto a seat.
     """
 
-    def __init__(self, rest, ids, w, tri, kind, layer, over=None, rgb=None, sinks=None):
+    def __init__(self, rest, ids, w, tri, kind, layer, over=None, rgb=None, sinks=None, back=None):
         self.card = card = Card.get()
         gl = card.gl
         four = lambda x, t: np.ascontiguousarray(x, t).tobytes()
@@ -186,16 +188,18 @@ class Posed:
         self.kind, self.layer = gl.buffer(four(kind, 'u4')), gl.buffer(four(layer, 'u4'))
         self.kinds = np.asarray(kind).copy()
         index = gl.buffer(four(tri, 'i4'))
-        self.draw_front = gl.vertex_array(card.front, [(self.p, '4f', 'p')], index)
-        self.draw_peel = gl.vertex_array(card.peel, [(self.p, '4f', 'p')], index)
+        self.back = gl.buffer(four(np.zeros(len(rest)) if back is None else back, 'f4'))
+        self.steps = gl.buffer(four(np.zeros(len(tri)) if back is None else np.asarray(back)[tri].mean(axis=1), 'f4'))
+        self.draw_front = gl.vertex_array(card.front, [(self.p, '4f', 'p'), (self.back, '1f', 'u')], index)
+        self.draw_peel = gl.vertex_array(card.peel, [(self.p, '4f', 'p'), (self.back, '1f', 'u')], index)
         if rgb is not None:
-            self.draw_show = gl.vertex_array(card.show, [(self.p, '4f', 'p'), (gl.buffer(four(rgb / 255., 'f4')), '3f', 'c')], index)
+            self.draw_show = gl.vertex_array(card.show, [(self.p, '4f', 'p'), (gl.buffer(four(rgb / 255., 'f4')), '3f', 'c'), (self.back, '1f', 'u')], index)
         if over is not None:
             self.layers = len(over)
             self.over = gl.buffer(four(over, 'u4'))
             which = np.flatnonzero((kind & COVER) > 0)
             self.which = gl.buffer(four(which if len(which) else np.zeros(1, 'i'), 'u4'))
-            self.draw_behind = gl.vertex_array(card.behind, [(self.p, '4f', 'p')], gl.buffer(four(tri[which] if len(which) else np.zeros((1, 3), 'i'), 'i4')))
+            self.draw_behind = gl.vertex_array(card.behind, [(self.p, '4f', 'p'), (self.back, '1f', 'u')], gl.buffer(four(tri[which] if len(which) else np.zeros((1, 3), 'i'), 'i4')))
 
     def hide(self, gone):
         """Leave out the triangles of a mask."""
@@ -223,8 +227,11 @@ class Posed:
     def look(self, view, middle):
         """Draw the nearest layer, and behind it the nearest cloth that covers it in the stance. Returns (pixels that shine through, sure ones)."""
         card, gl = self.card, self.card.gl
-        m = camera(view, middle)[0].T.astype('f4').tobytes()
-        for k, b in ((5, self.kind), (6, self.layer), (7, self.over), (8, self.which)):
+        m, _, _, eye = camera(view, middle)
+        m = m.T.astype('f4').tobytes()
+        for program in (card.front, card.behind):
+            program['eye'].write(eye.astype('f4').tobytes())
+        for k, b in ((5, self.kind), (6, self.layer), (7, self.over), (8, self.which), (15, self.steps)):
             b.bind_to_storage_buffer(k)
         (first, ids, deep), (second, back, far) = card.board('front'), card.board('back')
         first.use()
@@ -264,7 +271,9 @@ class Posed:
     def layers_along(self, view, middle, deepest=14, size=512, half=1.):
         """Triangle numbers (-1: none), front sides and depths in metres of every surface behind each pixel."""
         card, gl = self.card, self.card.gl
-        m = camera(view, middle, half)[0].T.astype('f4').tobytes()
+        m, _, _, eye = camera(view, middle, half)
+        m = m.T.astype('f4').tobytes()
+        card.peel['eye'].write(eye.astype('f4').tobytes())
         self.kind.bind_to_storage_buffer(5)
         out, front, deep = [], [], []
         last = card.board('even', size)

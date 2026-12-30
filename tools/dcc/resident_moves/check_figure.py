@@ -104,16 +104,18 @@ class Figure:
             self.over = self._order()
             SCRATCH.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(file, stamp=stamp, outer=outer, over=self.over)
+        self.level = np.zeros(len(self.v))                 # steps back from the camera, none in the delivered poses
         self.card = gpu.Posed(self.v, self.ids, self.w, self.tri, self.kind, self.layer, self.over, self.rgb)
         self.gone = np.zeros(len(self.tri), bool)
 
-    def slim(self):
-        """What the surfaces do to legs under a long closed skirt while a move plays, see slim.py."""
-        if self.person.i not in slim.HEM:
-            return
-        slim.slim(self.person)
-        self.v = np.concatenate([q.v for q in self.person.parts.values()])
-        self.card = gpu.Posed(self.v, self.ids, self.w, self.tri, self.kind, self.layer, self.over, self.rgb)
+    def play(self):
+        """What the surfaces do while a move plays: garments step back behind each other (under.py), legs draw in under a long closed skirt (slim.py)."""
+        import under
+        self.level = under.of(self)
+        if self.person.i in slim.HEM:
+            slim.slim(self.person)
+            self.v = np.concatenate([q.v for q in self.person.parts.values()])
+        self.card = gpu.Posed(self.v, self.ids, self.w, self.tri, self.kind, self.layer, self.over, self.rgb, back=under.STEP * self.level)
 
     def _stamp(self):
         h = hashlib.sha256()

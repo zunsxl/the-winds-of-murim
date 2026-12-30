@@ -3,14 +3,13 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach
-from cast.p07 import eating, let_go, remade, slower
+from cast.p07 import eating, remade, slower
 from cast.p09 import level
 from keys import Clip, Track
 
 SIDE = replace(m.HANG, at=(.52, .10, -.99))
 S = dict(squat=(0.47, 0.09, 66.0, 51.22, 0.0, 0.15), free='r', lap={'l': HOLD, 'r': HOLD}, hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, rest_at=(.20, .34),
          bare_lap={'l': replace(m.ON_KNEE, at=(.02, .15, .20)), 'r': replace(m.ON_KNEE, at=(.02, .18, .20))})
-TakeOff = let_go(m.TakeOff)
 
 # The long sleeves hang from the wrists, so both hands stay up while the lap rises towards them.
 SitDown, Sit, StandUp, Salute = (level(k) for k in (slower(m.SitDown, 66), m.Sit, slower(m.StandUp, 64), m.Salute))           # old

@@ -62,27 +62,6 @@ def slower(make, frames):
     return lambda b, S: replace(make(b, S), frames=frames)
 
 
-def let_go(make, up=.12):
-    """A shared move in which a hand that has put its tool down lifts off as it is, `up` metres, and turns only on the way up.
-    To its knee it would have to turn over within seven frames."""
-    def Move(b, S):
-        c, off = make(b, S), {}
-        for t in np.linspace(0., 1., c.frames + 1):
-            for k, hand in c.pose(float(t)).hands.items():
-                for _, r in [(1., hand)] if isinstance(hand, Reach) else hand:
-                    if r.fixed is not None and k not in off:
-                        off[k] = replace(r, fixed=tuple(m.raised(np.reshape(r.fixed, (4, 4)), up).ravel()))
-
-        def pose(t):
-            out = c.pose(t)
-            for k, goal in off.items():
-                rows = [(1., out.hands[k])] if isinstance(out.hands[k], Reach) else out.hands[k]
-                out.hands[k] = [(w, goal if r is m.ON_KNEE else r) for w, r in rows]
-            return out
-        return replace(c, pose=pose)
-    return Move
-
-
 def on_knee(make, side):
     """A shared move in which an idle hand rests on its knee while the crouch is deep, or it would point backwards."""
     def Move(b, S):
@@ -118,7 +97,6 @@ def lowered(make, down, up):
 
 
 DoorPush, DoorPull, DoorSlide = (lowered(k, .28, .74) for k in (m.DoorPush, m.DoorPull, m.DoorSlide))
-TakeOff = let_go(m.TakeOff)
 GestureOut = lowered(m.GestureOut, .20, .80)
 
 

@@ -566,10 +566,10 @@ def LieDown(b, S):
     for t in 'lr':
         late = 0. if t == lead else .05
         lies_, roll = abed(b, S, t)
-        over, _ = abed(b, S, t, out=.15, up=.11)
+        over, _ = abed(b, S, t, out=.15, up=.10)
         k.at(0., **{f'feet_{t}': end.feet[t], f'roll_{t}': (0., 0.), f'knees_{t}': end.knees[t]})
         k.at(.08 + late, **{f'feet_{t}': end.feet[t], f'roll_{t}': (0., 0.), f'knees_{t}': end.knees[t]})
-        swing = .55 * np.array(end.feet[t]) + .45 * np.array(over) + (0., .16, .26)
+        swing = .55 * np.array(end.feet[t]) + .45 * np.array(over) + (0., .30, .15)
         k.at(.27 + late, through=True, **{f'feet_{t}': tuple(swing), f'roll_{t}': (-30., away * 34.), f'knees_{t}': (0., .5, 1.)})
         k.at(.44 + late, through=True, **{f'feet_{t}': over, f'roll_{t}': (-60., away * 80.), f'knees_{t}': (0., 0., 1.)})
         k.at(.55 + late, **{f'feet_{t}': lies_, f'roll_{t}': roll})
@@ -1109,7 +1109,8 @@ def TakeOff(b, S):
                 rest_, high = lies(b, S, t_, points)
                 goal = put[t_] = Reach(fixed=tuple(raised(rest_, high).ravel()), elbow=(.8, -.7, .2))
                 k.at(a, **{f'hands_{t_}': keep(S, t_)}).at(down, **{f'hands_{t_}': goal}).at(down + .03 * (1. - a), **{f'hands_{t_}': goal})
-                k.at(up, **{f'hands_{t_}': ON_KNEE}).at(1., **{f'hands_{t_}': keep(bare_, t_)})
+                # The hand lifts off as it is and turns on the way up. To the knee it would have to turn over within a few frames.
+                k.at(up, **{f'hands_{t_}': replace(goal, fixed=tuple(raised(rest_, high + .25).ravel()))}).at(1., **{f'hands_{t_}': keep(bare_, t_)})
                 paths[which] = tool(b, t_, rest_, down, high, frames)
             else:
                 k.at(a, **{f'hands_{t_}': keep(bare_, t_) if first and t_ == free else keep(S, t_)})

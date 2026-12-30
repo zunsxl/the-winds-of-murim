@@ -47,6 +47,7 @@ SHUT = 1                                        # custom primitive data slot tha
 GARMENT_LOD = 2                                 # use the surface underneath a missing stitch on the reduced meshes
 ASIDE = 3                                       # holds the resident's number while load and tools are off the body, see resident_fits/aside.py
 SLIM = 10                                       # how far legs are drawn in under a closed skirt, 0 in the stance. The next one says whose
+LEVELS = FOLDER + '/Textures/T_SJ2_Steps'         # the levels of tools/dcc/resident_moves/steps.py. The same two slots drive them
 SEAT = 4                                        # and the five after it: height, middle, half sizes and yaw of the seat or bed, 0 without one
 # Everything that shines mirrors the city's sky, which is twice as bright as the lab's, and its strong lamps. {slot or parent: values}
 TUNE = {
@@ -785,6 +786,9 @@ def lab(trial=None):
     last = fit_file(FITS / 'aside.py')
     materials.ASIDE, materials.ASIDE_CODE, materials.SEAT, materials.SEAT_CODE = ASIDE, last.code(), SEAT, last.SEAT
     materials.SLIM, materials.SLIM_CODE = SLIM, last.legs_code()
+    materials.STEPS, materials.STEPS_CODE = ue.EditorAssetLibrary.load_asset(LEVELS), last.STEPS
+    if materials.STEPS is None:
+        raise RuntimeError(f'{LEVELS} is missing. Run tools/dcc/resident_moves/steps.py')
     plain, values = core.settings, person_values()
     core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**values.get(i, {}), **(trial or {}).get(str(i), {})}) \
         if domain == 'engine' else plain(i, domain, default)
@@ -831,17 +835,15 @@ def vertex_inputs(master):
 
 
 def check_vertices(materials, need):
-    """Cloth and torn hems can set load and tools aside, by the rules of the files, and cloth alone draws legs in. No other surface may.
-    All that can hang through a seat rests on it, and nothing moves a vertex after that."""
-    seat, wanted = {name: SEAT + k for k, name in enumerate(materials.SEAT_PARTS)}, fit_file(FITS / 'aside.py')
-    things, legs = wanted.code(), wanted.legs_code()
+    """Every surface steps back along the line of sight, and nothing moves a vertex after that. All that can hang through a seat rests
+    on it. Cloth and torn hems can set load and tools aside, and cloth alone draws legs in, all by the rules of the files."""
+    wanted = fit_file(FITS / 'aside.py')
+    seat, legs, things = {name: SEAT + k for k, name in enumerate(materials.SEAT_PARTS)}, wanted.legs_code(), wanted.code()
     for family in materials.BUILDERS:
         slots, last, before = vertex_inputs(materials.master(family))
-        right = {**(seat if family in RAINED else {}), **({'Aside': ASIDE} if family in ('Tile', 'Card') else {}),
-                 **({'SlimLegs': SLIM, 'Resident': SLIM + 1} if family == 'Tile' else {})}
+        right = {'SlimLegs': SLIM, 'Resident': SLIM + 1, **(seat if family in RAINED else {}), **({'Aside': ASIDE} if family in ('Tile', 'Card') else {})}
         need(slots == right, f'{family} moves its vertices by {slots} instead of {right}')
-        need(last == (wanted.SEAT if family in RAINED else None) and (things in before) == (family in ('Tile', 'Card'))
-             and (legs in before) == (family == 'Tile'),
+        need(last == wanted.STEPS and [code in before for code in (wanted.SEAT, things, legs)] == [family in RAINED, family in ('Tile', 'Card'), family == 'Tile'],
              f'{family} was built from other rules. Build it again with --masters {family}')
 
 

@@ -8,7 +8,7 @@ import numpy as np
 import moves as m
 from body import HOLD, Reach
 from cast import p11
-from cast.p07 import both, eating, let_go
+from cast.p07 import both, eating
 from keys import Clip, Track
 from pose_rig import SIDES
 
@@ -41,7 +41,6 @@ SitDown, Sit, StandUp, Loaded, Frail, Snow, Salute = (level(k) for k in (m.SitDo
 DoorPush, DoorPull, DoorSlide, GestureOut = (level(k) for k in (p11.DoorPush, m.DoorPull, p11.DoorSlide, m.GestureOut))
 StumbleF, StumbleB, StumbleL, StumbleR = (level(k) for k in (m.StumbleF, m.StumbleB, m.StumbleL, m.StumbleR))
 
-TakeOff = let_go(m.TakeOff)
 Eat = eating((1., .1, -.7), bowl=(.06, .10, .02))
 
 

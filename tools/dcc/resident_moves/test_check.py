@@ -188,8 +188,10 @@ class Bad(unittest.TestCase):
 
     def test_hand_five_centimetres_in_the_belly(self):
         p = person(1)
-        found = [f for f in self.report(p, in_belly(p))['findings'] if f['check'] == 'inside']
-        self.assertTrue(any('hand_l' in f['pieces'][0] and f['size'] > 25. for f in found), found)
+        hand = lambda deep, name: [f for f in self.report(p, in_belly(p, deep), name)['findings'] if f['check'] == 'inside' and 'hand_l' in f['pieces'][0]]
+        self.assertTrue(any(f['size'] > 25. for f in hand(.05, 'Stance')))
+        self.assertFalse(hand(.03, 'Test'))                 # in a move the hand steps out before the clothes, see under.py
+        self.assertTrue(hand(.14, 'Test'))
 
     def test_hand_beside_the_body_is_no_fault(self):
         p = person(1)
@@ -288,7 +290,7 @@ class Bad(unittest.TestCase):
         reach(rig, 'r', rig.posed('spine_01') + (0., -.10, 0.))
         world = rig.world().copy()
         hide = {'Equipment': p.parts['Equipment'].held == 2}
-        shown, hidden = (self.report(p, world, hide=hide, aside=a)['findings'] for a in (False, True))
+        shown, hidden = (self.report(p, world, 'Stance', hide=hide, aside=a)['findings'] for a in (False, True))
         held = lambda rows: [f for f in rows if f['pieces'][0] == 'Held r']
         self.assertTrue(held(shown))
         self.assertFalse(held(hidden))

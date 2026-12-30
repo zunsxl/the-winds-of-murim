@@ -232,6 +232,10 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 			{
 				TestTrue(Who + TEXT(" it does not follow"),
 				         Piece->GetComponentLocation().Equals(Places[Index++], 0.01));
+				const TArray<float>& Slots = Piece->GetCustomPrimitiveData().Data;
+				TestTrue(Who + TEXT(" it is drawn where it stands"),
+				         Slots.IsValidIndex(MurimResidentMaterial::SlimSlot) &&
+				             Slots[MurimResidentMaterial::SlimSlot] == 0.0f);
 			}
 		}
 		Person->SetLeavesThings(false);

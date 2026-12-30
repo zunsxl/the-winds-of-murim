@@ -26,7 +26,7 @@ constexpr double MostGapCm = 0.3;
  * The coordinator sets this once every person has every clip. Until then a missing clip is only listed, and the ones
  * that exist are held to the full measure.
  */
-inline constexpr bool bAllClipsRequired = false;
+inline constexpr bool bAllClipsRequired = true;
 
 struct FFeetWatch
 {

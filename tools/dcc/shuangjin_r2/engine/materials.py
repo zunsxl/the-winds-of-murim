@@ -607,6 +607,8 @@ SEAT = None           # the first of six primitive data slots with the seat or b
 SEAT_CODE = ''        # resident_fits/aside.py: raises what hangs through it
 SLIM = None           # primitive data slot with how far legs are drawn in under a skirt, then the resident's number, only in the city
 SLIM_CODE = ''        # resident_fits/aside.py: whose legs and how
+STEPS_CODE = ''       # resident_fits/aside.py: who steps back along the line of sight
+STEPS = None          # the texture with the levels of tools/dcc/resident_moves/steps.py
 SEAT_PARTS = 'SeatTop', 'SeatX', 'SeatY', 'SeatHalfX', 'SeatHalfY', 'SeatYaw'       # world cm and degrees
 MEND_ROWS = None      # import_residents.stitch_rows(), for the game's Tile parent only
 
@@ -700,28 +702,37 @@ def moved(g, family, offset):
     return g.code('Both moves', 3, 'return A + B;', A=offset, B=more) if more else offset
 
 
-def vertices(g, shift=None, things=False, legs=False):
+def vertices(g, shift=None, things=False, legs=False, seat=True):
     """The last word on where a vertex goes: what the surface shifts anyway, then slimmer legs, then load and tools set aside,
-    then the seat."""
+    then the seat, then the step along the line of sight."""
     if ASIDE is None:
         if shift:
             g.out(shift, 'WORLD_POSITION_OFFSET')
         return
     shift = shift or g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.))
     gone = g.node_wire('Constant', r=0.)
+    slot = lambda name, at: g.scalar(name, 0., 'Look', use_custom_primitive_data=True, primitive_data_index=at)
+    strength, person = slot('SlimLegs', SLIM), slot('Resident', SLIM + 1)
     if legs:
-        own = dict(use_custom_primitive_data=True)
         shift = g.code('Legs drawn in under a skirt', 3, SLIM_CODE, Rest=g.node_wire('PreSkinnedPosition'), Out=g.node_wire('PreSkinnedNormal'),
-                       Main=g.uv(0), Detail=g.uv(1), Normal=g.up(), Shift=shift,
-                       Strength=g.scalar('SlimLegs', 0., 'Look', primitive_data_index=SLIM, **own),
-                       Person=g.scalar('Resident', 0., 'Look', primitive_data_index=SLIM + 1, **own))
+                       Main=g.uv(0), Detail=g.uv(1), Normal=g.up(), Shift=shift, Strength=strength, Person=person)
     if things:
         both = set_aside(g, shift)
         shift, gone = (g.code(note, width, f'return Both.{part};', Both=both) for note, width, part in (('Where to', 3, 'xyz'), ('Set aside', 1, 'w')))
-    world = g.node('TruncateLWC')
-    g.feed(g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS), world, '')
-    seat = {name: g.scalar(name, 0., 'Look', use_custom_primitive_data=True, primitive_data_index=SEAT + k) for k, name in enumerate(SEAT_PARTS)}
-    g.out(g.code('Rests on the seat', 3, SEAT_CODE, World=Wire(world), Shift=shift, Gone=gone, **seat), 'WORLD_POSITION_OFFSET')
+    place = g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    if seat:
+        world = g.node('TruncateLWC')
+        g.feed(place, world, '')
+        shift = g.code('Rests on the seat', 3, SEAT_CODE, World=Wire(world), Shift=shift, Gone=gone,
+                       **{name: slot(name, SEAT + k) for k, name in enumerate(SEAT_PARTS)})
+    # Shadows are drawn with the player's camera as well, so a body and its shadow agree.
+    away, sight = g.node('Subtract'), g.node('TruncateLWC')
+    g.feed(place, away, 'A')
+    g.feed(g.node_wire('CameraPositionWS'), away, 'B')
+    g.feed(Wire(away), sight, '')
+    levels = g.node('TextureObject', texture=STEPS, sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    g.out(g.code('A step along the line of sight', 3, STEPS_CODE, Steps=Wire(levels), Rest=g.node_wire('PreSkinnedPosition'), Sight=Wire(sight),
+                 Shift=shift, Gone=gone, Strength=strength, Person=person), 'WORLD_POSITION_OFFSET')
 
 
 def set_aside(g, shift):
@@ -1044,6 +1055,7 @@ def eye():
         **(dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=look) if EYE_SCATTERS else {}))
     g.out(slab, 'FRONT_MATERIAL')
     props(g.mat, subsurface_profile=look if EYE_SCATTERS else None)
+    vertices(g, seat=False)
     return g.finish()
 
 
@@ -1076,6 +1088,7 @@ def film():
         'Diffuse Albedo': g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)),     # any light of its own reddens the pupil
         'F0': g.code('Reflectance', 1, 'return P.x;', P=parts), 'Roughness': g.scalar('FilmRough', .09)})
     g.out(g.closure('Weight', {'A': slab, 'Weight': g.code('Cover', 1, 'return P.y;', P=parts)}), 'FRONT_MATERIAL')
+    vertices(g, seat=False)
     return g.finish()
 
 
@@ -1089,6 +1102,7 @@ def mouth():
     g.out(slab, 'FRONT_MATERIAL')
     g.out(orm.r, 'AMBIENT_OCCLUSION')
     props(g.mat, subsurface_profile=profile('Neutral', (.42, .21, .15)))
+    vertices(g, seat=False)
     return g.finish()
 
 

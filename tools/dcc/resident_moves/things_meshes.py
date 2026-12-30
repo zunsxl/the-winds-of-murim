@@ -25,7 +25,7 @@ RECORD = ROOT / 'Staging/Characters/Residents/things.json'
 RULES = ROOT / 'tools/ue_import/resident_fits/aside.json'
 PEOPLE = '/Game/Characters/Residents'
 SHARED = f'{PEOPLE}/Shared'
-CITY = '/Game/Shuangjin/Materials'
+SURFACES = f'{PEOPLE}/Surfaces'
 THINGS = 'Left', 'Right', 'Load'
 # Unreal drops the shadow of anything smaller than 4% of its distance. A tray in the hand is, the person who holds it is not, so its
 # shadow would vanish as it leaves the body. Every thing claims the room of a person, and changes its level where the body does.
@@ -87,9 +87,9 @@ def shared_files():
     for name, build in things_shared.BUILD.items():
         slots = things_shared.corners(build())
         path = OUT / f'SM_SJ2_{name}_0.fbx'
-        fbx.write(path, f'SM_SJ2_{name}', slots, uvs=1)
+        fbx.write(path, f'SM_SJ2_{name}', slots)
         every = np.concatenate([c.rest for c in slots.values()])
-        rows.append(dict(asset=f'{SHARED}/SM_SJ2_{name}', id=0, key='Shared', what=name, uvs=1, origin=things_shared.ORIGIN[name],
+        rows.append(dict(asset=f'{SHARED}/SM_SJ2_{name}', id=0, key='Shared', what=name, uvs=2, origin=things_shared.ORIGIN[name],
                          source='tools/dcc/resident_moves/things_shared.py',
                          levels=[dict(file=path.relative_to(ROOT).as_posix(), triangles=len(every) // 3, slots=list(slots),
                                       low=every.min(0).round(3).tolist(), high=every.max(0).round(3).tolist())]))
@@ -162,10 +162,10 @@ def say(text):
 
 
 def worn(row):
-    """{slot: material} of a thing: the instances of the body, or those of the city."""
+    """{slot: material} of a thing: the instances of the body, or those that all residents share."""
     slots = row['levels'][0]['slots']
     if row['id'] == 0:
-        found = {s: ue.load_asset(f'{CITY}/MI_{s}') for s in slots}
+        found = {s: ue.load_asset(f'{SURFACES}/MI_{s.removeprefix("M_").replace("SJ2_", "R2_")}') for s in slots}
     else:
         body = ue.load_asset(f'{PEOPLE}/{row["key"]}/SK_SJ2_{row["id"]:02d}_{row["key"]}')
         on = {str(m.material_slot_name): m.material_interface for m in body.materials}

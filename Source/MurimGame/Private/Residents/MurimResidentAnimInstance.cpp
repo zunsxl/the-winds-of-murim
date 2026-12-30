@@ -20,6 +20,12 @@ constexpr double DropOffSec = 1.2; // Lids and neck, on falling asleep
 constexpr double WakeSec = 0.4;
 constexpr double SlimSec = 0.2;
 
+/** The approved stance and walk are drawn as they were delivered. The surfaces help only where a body bends further. */
+bool IsDelivered(EMurimResidentMove Move)
+{
+	return Move == EMurimResidentMove::Idle || Move == EMurimResidentMove::Walk;
+}
+
 /** The in-place Walk of pose_clips.py has the left sole flat from 10% to 40% of the cycle. Measure inside
  * that interval, away from the heel and toe rolls. The backward travel along mesh +Y varies with each rig.
  */
@@ -375,7 +381,7 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Player->Update(DeltaSeconds, Place, FMurimResidentProbe(*Owner));
 		Proxy.Body = Player->GetOutcome();
 		Proxy.Component = Component->GetComponentTransform();
-		const double Way = Player->GetMove() == EMurimResidentMove::Idle ? -1.0 : 1.0;
+		const double Way = IsDelivered(Player->GetMove()) ? -1.0 : 1.0;
 		ShowSlim(FMath::Clamp(Slim01 + Way * DeltaSeconds / SlimSec, 0.0, 1.0));
 		if (AMurimResidentActor* Person = Cast<AMurimResidentActor>(GetOwningActor());
 		    Person && !bStood && IsStanding())
@@ -386,14 +392,14 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	StepFace(DeltaSeconds);
 }
 
-/** Trouser legs would come through a closed skirt in a crouch or a stride. In the stance nothing is changed. */
+/** Trouser legs would come through a closed skirt in a crouch, and clothes through each other. In the stance nothing is
+ * changed. */
 void UMurimResidentAnimInstance::ShowSlim(double Share01)
 {
-	USkeletalMeshComponent* Component = GetSkelMeshComponent();
-	if (Component && Share01 != Slim01)
+	AMurimResidentActor* Person = Cast<AMurimResidentActor>(GetOwningActor());
+	if (Person && Share01 != Slim01)
 	{
-		Component->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot,
-		                                       static_cast<float>(FMath::SmoothStep(0.0, 1.0, Share01)));
+		Person->ShowSurfaceHelp(static_cast<float>(FMath::SmoothStep(0.0, 1.0, Share01)));
 	}
 	Slim01 = Share01;
 }

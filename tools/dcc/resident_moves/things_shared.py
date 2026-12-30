@@ -2,8 +2,9 @@
 
     Saved/ResidentMoves/venv/Scripts/python.exe tools/dcc/resident_moves/things_shared.py      # Saved/ResidentMoves/shared/<Name>.npz
 
-Metres in rig axes, +Z up and -Y ahead. The origin is where a hand holds the thing, see ORIGIN. The slots are those of the
-city (tools/shuangjin/common/meshkit.py), so UVs are in metres and the point colour tells of grime, wear and shelter.
+Metres in rig axes, +Z up and -Y ahead. The origin is where a hand holds the thing, see ORIGIN. The kit names its slots after the
+city's materials. WORN gives each the cloth surface of the residents and a dye, because only those step towards the camera with the
+hands that hold the thing (steps.py). UVs are in decimetres as on the residents, and the alpha of the dye is wear.
 """
 from math import cos, pi, radians, sin
 from pathlib import Path
@@ -22,6 +23,10 @@ ORIGIN = dict(Bowl='its centre of mass', Chopsticks='where the fingers hold them
               Broom='the grip of the upper hand, 12 cm below the end of the shaft', Bundle='its centre')
 LEAN = 32.              # degrees by which the broom leans ahead when its brush lies flat on the floor
 REACH = 1.33            # metres from the upper hand down the shaft to the floor
+# The surface and the linear colour that shows. MEAN is how bright the weave itself is (Textures/tiles.json).
+WORN = {kit.CELADON: ('Ceramic', (.25, .34, .28)), kit.PLAIN: ('Linen', (.60, .56, .45)), kit.BAMBOO: ('Timber', (.27, .19, .085)),
+        kit.STRAW: ('Rope', (.33, .24, .10)), kit.ROPE: ('Rope', (.21, .15, .08)), kit.INDIGO: ('Hemp', (.034, .046, .085))}
+MEAN = dict(Ceramic=.77, Linen=.724, Timber=.606, Rope=.61, Hemp=.659)
 SHADE = {kit.CELADON: (150, 163, 146), kit.BAMBOO: (150, 118, 72), kit.STRAW: (158, 132, 82), kit.ROPE: (138, 112, 78), kit.DARK: (62, 46, 36),
          kit.INDIGO: (52, 62, 84), kit.FLAX: (158, 146, 120), 'Food_Mixed': (206, 196, 170), kit.PLAIN: (214, 206, 186)}      # for previews
 
@@ -185,8 +190,12 @@ def corners(m, sharp=38.):
     out = {}
     for k, name in enumerate(m.slots):
         mine = np.repeat(slot == k, 3)
-        flat = uv[mine] * fbx.FLIP + (0., 1.)
-        out[name] = fbx.Corners(v[loops][mine] * 100. * fbx.AHEAD, flat, flat, normal[mine] * fbx.AHEAD, colour[loops][mine], np.full(mine.sum(), m.name))
+        flat = 10. * uv[mine] * fbx.FLIP + (0., 1.)
+        tile, shown = WORN[name]
+        dye = np.column_stack((np.tile(np.array(shown) / MEAN[tile], (mine.sum(), 1)), .5 * colour[loops][mine][:, 1]))
+        row = fbx.Corners(v[loops][mine] * 100. * fbx.AHEAD, flat, flat, normal[mine] * fbx.AHEAD, dye, np.full(mine.sum(), m.name))
+        old = out.get('M_SJ2_' + tile)
+        out['M_SJ2_' + tile] = row if old is None else fbx.Corners(*(np.concatenate((getattr(old, f), getattr(row, f))) for f in fbx.Corners.__dataclass_fields__))
     return out
 
 

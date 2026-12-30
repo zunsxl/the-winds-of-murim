@@ -6,7 +6,10 @@
 
 States: on, again (the same once more, which shows how much two pictures differ by themselves), off, off1, off2 (the reduced
 meshes), swap (off, with SM_..._Left, _Right and _Load in their place), seat (whatever hangs through a turned block rests on it),
-crouch and slim (three tenths into PickUp, without and with the legs drawn in under the skirt).
+crouch and slim (halfway up from a seat, without and with what the surfaces do for a move).
+
+    ... depth NAME [--ids 16]      photographs how far away every pixel is, with the surfaces' help and without, and compares the
+                                   difference with the levels of steps.py. A step along the line of sight shows nowhere else.
 """
 import argparse
 import json
@@ -22,7 +25,8 @@ STATES = 'on', 'again', 'off', 'off1', 'off2', 'swap', 'seat', 'crouch', 'slim'
 VIEWS = dict(front=25., back=205.)
 SIZE = 900, 1200
 ASIDE, SEAT, SLIM = 3, 4, 10
-CLIP, SHARE = 'PickUp', .3
+CLIP, SHARE = 'StandUp', .4
+DEEP = 450, 600             # pixels of a picture of depths
 BLOCK = 45., 6., -4., 34., 16., 20.      # height, middle, half sizes and yaw of the block, as in the slots from SEAT on
 
 
@@ -74,15 +78,47 @@ def sheet(name, states, ids):
         print(OUT / name / f'sheet_{group[0]:02d}.jpg')
 
 
+def depths(name, ids):
+    """Beside each pixel's change in depth: the step of the point of the bind pose that it showed before."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+    import person as people
+    import steps
+    look, wrong = steps.Lookup(), 0
+    for i in ids:
+        points, level = steps.levels_of(people.Person(i))[0]
+        level = level[:, 0]
+        tree = cKDTree(points)
+        for view in VIEWS:
+            told = json.loads((OUT / name / f'{i:02d}_{view}.json').read_text(encoding='utf8'))
+            near, far = (np.fromfile(OUT / name / f'{i:02d}_{view}_{n}.bin', '<f4').reshape(DEEP[1], DEEP[0]) for n in (0, 1))
+            wide = np.tan(np.radians(told['fov'] / 2.))
+            x, y = np.meshgrid((np.arange(DEEP[0]) + .5) / DEEP[0] * 2. - 1., (DEEP[1] / 2. - np.arange(DEEP[1]) - .5) / DEEP[0] * 2.)
+            ray = np.array(told['ahead']) + (x[..., None] * np.array(told['right']) + y[..., None] * np.array(told['up'])) * wide
+            place = np.array(told['eye']) + ray * near[..., None]
+            off, k = tree.query(place.reshape(-1, 3), distance_upper_bound=.7)
+            on = np.isfinite(off).reshape(near.shape) & (place[..., 2] > 20.)
+            want = np.where(on, level[np.minimum(k, len(level) - 1)].reshape(near.shape) * look.step() / np.linalg.norm(ray, axis=-1), 0.)
+            gap = np.abs(far - near - want)[on]
+            moved = np.abs(want[on]) > .5
+            good = float((gap < .6).mean())
+            wrong += good < .8
+            print(f'{i:02d} {view}: {on.sum()} pixels, {100 * moved.mean():.0f} % of them should step, {want[on].min():.1f} to {want[on].max():.1f} cm. '
+                  f'{100 * good:.1f} % go where they should, middle error {np.median(gap):.3f} cm')
+    return int(wrong > 0)
+
+
 def main(arguments):
     parser = argparse.ArgumentParser()
-    parser.add_argument('step', choices=('shoot', 'compare', 'sheet'))
+    parser.add_argument('step', choices=('shoot', 'compare', 'sheet', 'depth'))
     parser.add_argument('names', nargs='+')
     parser.add_argument('--ids', type=int, nargs='+', default=list(range(1, 25)))
     parser.add_argument('--states', nargs='+', choices=STATES, default=list(STATES))
     a = parser.parse_args(arguments)
     if a.step == 'shoot':
         return shoot(a.names[0], a.ids, a.states)
+    if a.step == 'depth':
+        return shoot(a.names[0], a.ids, ['depth']) or depths(a.names[0], a.ids)
     if a.step == 'sheet':
         sheet(a.names[0], a.states, a.ids)
         return 0
@@ -175,6 +211,33 @@ def pose(body, clip, share):
     body.set_position(seconds, False)
 
 
+def measure(studio, i, name, folder):
+    """How far away every pixel is in the bind pose, without and with the surfaces' help."""
+    import array
+    body = studio.spawn(ue.SkeletalMeshActor).skeletal_mesh_component
+    body.set_skeletal_mesh_asset(ue.load_asset(f'{CONTENT}/{name.split("_", 2)[2]}/SK_{name}'))
+    body.set_custom_primitive_data_float(SLIM + 1, float(i))
+    body.set_forced_lod(1)
+    target = ue.RenderingLibrary.create_render_target2d(studio.world, *DEEP, ue.TextureRenderTargetFormat.RTF_RGBA32F)
+    usual = {n: studio.part.get_editor_property(n) for n in ('texture_target', 'capture_source')}
+    studio.part.set_editor_properties(dict(texture_target=target, capture_source=ue.SceneCaptureSource.SCS_SCENE_DEPTH))
+    for view, angle in VIEWS.items():
+        for on in (0, 1):
+            body.set_custom_primitive_data_float(SLIM, float(on))
+            studio.look(angle)
+            ue.AutomationLibrary.finish_loading_before_screenshot()
+            studio.look(angle)
+            pixels = ue.RenderingLibrary.read_render_target_raw_pixel_area(studio.world, target, 0, 0, *DEEP, normalize=False)
+            (folder / f'{i:02d}_{view}_{on}.bin').write_bytes(array.array('f', [p.r for p in pixels]).tobytes())
+        eye = studio.eye.get_actor_transform()
+        way = lambda v: eye.transform_direction(ue.Vector(*v)).to_tuple()
+        (folder / f'{i:02d}_{view}.json').write_text(json.dumps(dict(eye=eye.translation.to_tuple(), ahead=way((1, 0, 0)), right=way((0, 1, 0)), up=way((0, 0, 1)),
+                                                                     fov=studio.part.get_editor_property('fov_angle'))), encoding='utf8')
+    studio.part.set_editor_properties(usual)
+    studio.actors.destroy_actor(body.get_owner())
+    ue.log(f'[THINGS] {i:02d} {name} measured')
+
+
 def person(studio, i, name, states, folder, first):
     home = f'{CONTENT}/{name.split("_", 2)[2]}'
     actor = studio.spawn(ue.SkeletalMeshActor)
@@ -217,7 +280,10 @@ def inside():
         for command in ('r.AntiAliasingMethod 0', 'r.MotionBlurQuality 0', 'r.BloomQuality 0'):
             ue.SystemLibrary.execute_console_command(studio.world, command)
         for i in job['ids']:
-            person(studio, i, names[i], job['states'], OUT / job['name'], job['ids'][0])
+            if job['states'] == ['depth']:
+                measure(studio, i, names[i], OUT / job['name'])
+            else:
+                person(studio, i, names[i], job['states'], OUT / job['name'], job['ids'][0])
         ue.log('[THINGS] COMPLETE')
     except Exception:  # Unreal exits with 0 here, so the launcher reads the log
         ue.log_error('[THINGS] failed\n' + traceback.format_exc())

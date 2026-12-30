@@ -7,6 +7,7 @@
 #include "Misc/PackageName.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentDev.h"
 #include "Residents/MurimResidentMaterial.h"
 #include "Residents/MurimResidentMoveData.h"
 
@@ -322,6 +323,22 @@ void AMurimResidentActor::SetSeatTop(const FVector& MiddleCm, const FVector2D& H
 	}
 }
 
+void AMurimResidentActor::ShowSurfaceHelp(float Share01)
+{
+#if !UE_BUILD_SHIPPING
+	Share01 = MurimResidentDev::HasSurfaceHelp() ? Share01 : 0.0f;
+#endif
+	SurfaceHelp01 = Share01;
+	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, Share01);
+	for (UStaticMeshComponent* Piece : Things)
+	{
+		if (Piece && Piece->GetAttachParent())
+		{
+			Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, Share01);
+		}
+	}
+}
+
 UStaticMeshComponent* AMurimResidentActor::GetThing(EMurimResidentThing Thing) const
 {
 	const int32 Index = static_cast<int32>(Thing);
@@ -377,6 +394,7 @@ void AMurimResidentActor::HoldThing(EMurimResidentThing Thing, EMurimResidentCar
 	const FTransform Unbind = MurimResidentActorMoves::BindOf(*Shape, Joint).Inverse();
 	Piece->AttachToComponent(Mesh, FAttachmentTransformRules::KeepRelativeTransform, Joint);
 	Piece->SetRelativeTransform(Thing >= EMurimResidentThing::Left ? Unbind : FTransform(Unbind.GetRotation()));
+	Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, SurfaceHelp01);
 	Piece->SetVisibility(true);
 }
 
@@ -424,6 +442,7 @@ void AMurimResidentActor::LetGo(EMurimResidentThing Thing)
 	if (bOwn ? Moves.HasThingsOff() : (bBundle && !Moves.HoldsBundle()))
 	{
 		Piece->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, 0.0f); // It stands where it is seen
 		return;
 	}
 	Piece->SetVisibility(false);

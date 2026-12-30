@@ -49,10 +49,12 @@ import check_feet  # noqa: E402
 import check_figure  # noqa: E402
 import check_gpu as gpu  # noqa: E402
 import check_solids  # noqa: E402
+import under  # noqa: E402
 from check_figure import SCRATCH, Figure, Probes, finding, leg  # noqa: E402
 from check_gpu import PIXEL, SIZE, VIEWS  # noqa: E402
 from check_solids import Solid  # noqa: E402,F401  part of the API
 
+SHOWN = .5
 CLIPS = ROOT / 'Saved/ResidentMoves/clips'
 LIMITS = {
     'slide': 2., 'scuff': 10., 'floor': 5.,                # mm
@@ -106,7 +108,7 @@ class Reference:
 
     def __init__(self, person):
         self._measure(person)
-        self.figure.slim()                                 # the moves are played with slimmer legs under a closed skirt, the delivered poses are not
+        self.figure.play()                                 # the surfaces help while a move plays, not in the delivered poses
 
     def _measure(self, person):
         self.person, self.figure = person, Figure(person)
@@ -173,8 +175,14 @@ class Scene:
         self.kind, self.layer = np.concatenate(kind), np.concatenate(layer)
         over = np.zeros((blank + 1, blank + 1), 'u4')
         over[:blank, :blank] = f.over
+        self.level = np.zeros(len(self.v))
+        if f.level.any() and clip.name not in ('Stance', 'Walk'):      # those are drawn as delivered. Things go with the hands, furniture stays
+            self.level[:len(f.v)] = f.level
+            self.level[shown.nonzero()[0]] = -under.HAND
+            for _, _, mine in self.thing_tri:
+                self.level[np.unique(self.tri[mine])] = -under.HAND
         self.card = gpu.Posed(self.v, np.concatenate(ids), np.concatenate(w), self.tri, self.kind, self.layer, over, np.concatenate(rgb),
-                              np.r_[self.settles, np.zeros(len(self.v) - len(f.v), bool)])
+                              np.r_[self.settles, np.zeros(len(self.v) - len(f.v), bool)], under.STEP * self.level)
         self.box_joints, self.box_weights = np.concatenate(ids), np.concatenate(w)
         self._probes(probes)
         self.world = None
@@ -377,7 +385,9 @@ def give(kind, along):
 
 def look_inside(scene, frame):
     deep, near = scene.depths()
-    much = deep - scene.usual
+    level = scene.level[scene.tri].mean(axis=1)
+    # What went in no deeper than the surfaces step apart is not seen. Half of it, because one looks along the cloth as well.
+    much = deep - scene.usual - SHOWN * under.STEP * np.clip(level[scene.goals[near]] - level[scene.of], 0., None)
     out = []
     limit = scene.limit
     bad = np.flatnonzero(much > limit)

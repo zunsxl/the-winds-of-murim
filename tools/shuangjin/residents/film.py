@@ -157,8 +157,8 @@ def take(person, move, facts, sides, args, scale):
                 asset=f"/Game/Characters/Residents/{person['key']}/{name}", floor=start[2], parts=parts)
 
 
-def live_take(person, name, args):
-    """The same for something the game performs by itself."""
+def live_take(person, name, args, helped=True):
+    """The same for something the game performs by itself. Without help, clothes come through each other as the clip has them."""
     act = LIVE[name]
     top = person['moves'][act['top']] if 'top' in act else dict()
     where, gait = spot_of(top), act.get('gait')
@@ -167,6 +167,7 @@ def live_take(person, name, args):
     back = round(math.remainder(spot['yaw'] + 170., 360.), 1)
     orders = [(frame, '?' * text.startswith('?') + f"murim.Residents.Do {person['id']} " + text.lstrip('?').format(back=back))
               for frame, text in act['orders']]
+    orders.insert(0, (0, f'murim.Residents.SurfaceHelp {int(helped)}'))
     last = []
     if gait:
         orders.append((1, f"murim.Residents.Walk {person['id']} {args.to}"))
@@ -174,7 +175,7 @@ def live_take(person, name, args):
     parts = [dict(side=side, camera=pose, start=start, yaw=spot['yaw'], follow=bool(gait), length=act['length'],
                   shots=shots_of(act['length'], args.frames), orders=orders, last=last)
              for side, pose in cameras(spot, start, args.sides, args.far, person['tall']).items()]
-    return dict(id=person['id'], key=person['key'], move=name, spot=where, live=True, speed=0., floor=start[2], parts=parts,
+    return dict(id=person['id'], key=person['key'], move=name + '-before' * (not helped), spot=where, live=True, speed=0., floor=start[2], parts=parts,
                 mesh=f"SK_SJ2_{person['id']:02d}_{person['key']}")
 
 
@@ -217,7 +218,8 @@ def plan(args):
     if args.live:
         if unknown := set(args.moves) - set(LIVE):
             raise SystemExit(f'The game has no act {sorted(unknown)}. Known: {", ".join(LIVE)}')
-        takes = [live_take(person, name, args) for person in people(args.ids, args.clips) for name in args.moves or LIVE]
+        takes = [live_take(person, name, args, helped) for person in people(args.ids, args.clips) for name in args.moves or LIVE
+                 for helped in ((False, True) if args.before else (True,))]
         return in_order(takes)
     for person in people(args.ids, args.clips):
         for move in args.moves or person['moves']:
@@ -225,10 +227,11 @@ def plan(args):
                 lacking.append(f"{person['id']:02d} {move}")
                 continue
             one = take(person, move, person['moves'][move], args.sides, args, scales.get((person['id'], move), 1.))
+            one.update(helped=True, aside=person['moves'][move].get('aside', False))
             if not (ROOT / 'Content' / (one['asset'].removeprefix('/Game/') + '.uasset')).is_file():
                 lacking.append(one['asset'])
             else:
-                takes.append(one)
+                takes += [dict(one, helped=False, move=move + '-before')] * args.before + [one]
     if lacking:
         print('Not imported or not made:', ', '.join(lacking))
     return in_order(takes)
@@ -518,6 +521,7 @@ def options(arguments):
     ap.add_argument('--clips', type=Path, default=CLIPS)
     ap.add_argument('--live', action='store_true', help='the game performs: ' + ', '.join(LIVE))
     ap.add_argument('--to', default=GOAL, help='where walkers head for with --live')
+    ap.add_argument('--before', action='store_true', help='every move also without the help of the surfaces, as <Move>-before')
     ap.add_argument('--trial', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--sheets', action='store_true')
@@ -608,7 +612,13 @@ class Player:
 def hold(player, one, clip, frame):
     """The sequence at one frame of the take, on the resident's own mesh."""
     _, part = player.people[one['mesh']]
-    part.set_position((frame % one['frames'] if one['loop'] else min(frame, one['frames'])) / FPS, False)
+    now = frame % one['frames'] if one['loop'] else min(frame, one['frames'])
+    part.set_position(now / FPS, False)
+    # What the game tells the surfaces in a move, see MurimResidentMaterial.h
+    if 'helped' in one:
+        first, last = one['aside'] if isinstance(one['aside'], list) else (0., 1.) if one['aside'] else (2., 2.)
+        part.set_custom_primitive_data_float(3, float(one['id'] * (first <= now / one['frames'] <= last)))
+        part.set_custom_primitive_data_float(10, float(one['helped']))
 
 
 def follow(player, one, view):

@@ -100,6 +100,8 @@ public:
 	}
 	/** Gets up, sets down and takes up whatever stands against walking. True once the feet are free. */
 	bool GetReadyToWalk();
+	/** 0 to 1: how much the surfaces of the body, and of what it holds, keep clothes from coming through each other. */
+	void ShowSurfaceHelp(float Share01);
 	/** Shows or clears the thing that a clip carries apart from the body. */
 	UStaticMeshComponent* GetThing(EMurimResidentThing Thing) const;
 
@@ -153,6 +155,7 @@ private:
 	EMurimResidentMove WantedGait = EMurimResidentMove::Walk;
 	int32 PlayedSerial = 0;
 	uint32 MissingThings = 0;
+	float SurfaceHelp01 = 0.0f;
 	bool bThingsApart = false;
 	bool bHandsOnTheWay = false;
 	bool bLeavesThings = false;

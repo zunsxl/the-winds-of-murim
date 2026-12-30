@@ -116,7 +116,7 @@ class Vertices(unittest.TestCase):
         materials, _ = lab_recipe()
         slots = [res.EXPOSED, res.SHUT, res.GARMENT_LOD, res.ASIDE, *(res.SEAT + k for k in range(len(materials.SEAT_PARTS))), res.SLIM, res.SLIM + 1]
         self.assertEqual(slots, list(range(12)))
-        self.assertEqual((materials.ASIDE, materials.SEAT, materials.SLIM), (None, None, None))
+        self.assertEqual((materials.ASIDE, materials.SEAT, materials.SLIM, materials.STEPS), (None, None, None, None))
 
     def test_the_game_writes_the_same_slots(self):
         header = (ROOT / "Source/MurimGame/Internal/Residents/MurimResidentMaterial.h").read_text(encoding="utf8")
@@ -127,7 +127,8 @@ class Vertices(unittest.TestCase):
 
     @unittest.skipUnless(check_fits.compiler(), "dxc.exe is not here")
     def test_they_compile(self):
-        head = "static int Parameters = 0; float3 TransformLocalVectorToWorld(int p, float3 v) { return v; }\n"
+        head = "#define SHADOW_DEPTH_SHADER 1\n" \
+               "static int Parameters = 0; float3 TransformLocalVectorToWorld(int p, float3 v) { return v; }\n"
         programs = (
             f"float4 f(float3 Rest, float2 Main, float2 Detail, float3 Away, float3 Shift, float Aside) {{{self.LAST.code()}\n}}\n"
             "float4 main(float3 a : A, float2 b : B, float2 c : C, float3 d : D, float3 e : E, float g : G) : SV_Position { return f(a, b, c, d, e, g); }\n",
@@ -135,6 +136,8 @@ class Vertices(unittest.TestCase):
             f"{{{self.LAST.legs_code()}\n}}\n"
             "float4 main(float3 a : A, float3 b : B, float2 c : C, float2 d : D, float3 e : E, float3 g : G, float2 h : H) : SV_Position "
             "{ return float4(f(a, b, c, d, e, g, h.x, h.y), 1); }\n",
+            f"Texture2D Steps : register(t0); float3 f(float3 Rest, float3 Sight, float3 Shift, float Gone, float Strength, float Person) {{{self.LAST.STEPS}\n}}\n"
+            "float4 main(float3 a : A, float3 b : B, float3 c : C, float3 d : D) : SV_Position { return float4(f(a, b, c, d.x, d.y, d.z), 1); }\n",
             "float3 f(float3 World, float3 Shift, float Gone, float SeatTop, float SeatX, float SeatY, float SeatHalfX, float SeatHalfY, float SeatYaw) "
             f"{{{self.LAST.SEAT}\n}}\n"
             "float4 main(float3 a : A, float3 b : B, float c : C, float3 d : D, float3 e : E) : SV_Position { return float4(f(a, b, c, d.x, d.y, d.z, e.x, e.y, e.z), 1); }\n")

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
+#include "Residents/MurimResidentMaterial.h"
 #include "Tests/Runtime/MurimResidentTestFeet.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentGaitsTest, "MurimGame.Runtime.Residents.T_ENG_78_Gaits",
@@ -44,6 +45,11 @@ bool FMurimResidentGaitsTest::RunTest(const FString&)
 					Stage.Run(*Person, Watch, Dt, Dt);
 				}
 				FStage::March(*Person, Watch, Turn == 0.0 ? 350.0 : 260.0, Turn, Dt);
+				const TArray<float>& Slots = Person->GetMesh()->GetCustomPrimitiveData().Data;
+				TestEqual(TEXT("T-ENG-78 only the delivered walk is drawn as it was delivered"),
+				          Slots.IsValidIndex(MurimResidentMaterial::SlimSlot) ? Slots[MurimResidentMaterial::SlimSlot]
+				                                                             : 0.0f,
+				          Gait == EMurimResidentMove::Walk ? 0.0f : 1.0f);
 				Stage.Run(*Person, Watch, 1.2, Dt);
 				Watch.Check(*this, FString::Printf(TEXT("T-ENG-78 %s turning at %.0f"),
 				                                   MurimResidentMoves::NameOf(Gait), Turn));
