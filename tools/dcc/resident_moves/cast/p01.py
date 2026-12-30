@@ -1,12 +1,41 @@
 """01 · Freight porter"""
 from dataclasses import replace
 
+import numpy as np
+
 import moves as m
-from body import HOLD, Reach, X, turn
+from body import HOLD, SIDES, Reach, X, turn
 from keys import Clip, Track, ease
 
 KNEE = {'l': replace(m.ON_KNEE, at=(.02, .185, .12)), 'r': replace(m.ON_KNEE, at=(.02, .185, .14))}      # over trousers this wide
 S = dict(squat=(0.15, 0.04, 57.84, 72.0, 0.04, 0.19), free='l', hang={t: replace(m.HANG, at=(.47, .15, -1.)) for t in 'lr'}, lap={'l': KNEE['l']}, bare_lap=KNEE)
+
+
+
+def moved(b, reach, t, by):
+    """A goal moved by (out, ahead, up) metres with its turn unchanged."""
+    if reach.fixed is not None:
+        way = np.reshape(reach.fixed, (4, 4)).copy()
+        way[:3, 3] += SIDES[t] * by[0], -by[1], by[2]
+        return replace(reach, fixed=tuple(way.ravel()))
+    if reach.at is None:
+        return replace(reach, shift=tuple(np.add(reach.shift, by)))
+    return replace(reach, at=tuple(np.add(reach.at, np.array(by) / (b.arm if reach.space == 'chest' else 1.))))
+
+
+def detour(b, clip, **ways):
+    """A hand leaves its path to pass round clothes. l, r: [(begin, there, leave, end, (out, ahead, up)), ...] in shares of the clip and metres."""
+    inner = clip.pose
+
+    def pose(t):
+        out = inner(t)
+        for t_, rows in ways.items():
+            by = sum(ease((t - a) / (c - a)) * (1. - ease((t - d) / (e - d))) * np.array(way) for a, c, d, e, way in rows)
+            if np.any(by):
+                goals = out.hands[t_]
+                out.hands[t_] = [(w, moved(b, r, t_, by)) for w, r in ([(1., goals)] if isinstance(goals, Reach) else goals)]
+        return out
+    return replace(clip, pose=pose)
 
 
 def tails(clip, share, knot='aux_rust_knot_1', turns=(38., 14.)):
@@ -26,6 +55,19 @@ SitDown, SitDownBare = seated('SitDown', DOWN), seated('SitDownBare', DOWN)
 StandUp, StandUpBare = seated('StandUp', UP), seated('StandUpBare', UP)
 Sit, SitBare, Eat = (seated(n, lambda t: 1.) for n in ('Sit', 'SitBare', 'Eat'))
 LieDown, GetUp = seated('LieDown', UP), seated('GetUp', DOWN)          # flat again on somebody who lies
+
+
+def TakeOff(b, S):
+    """The left arm goes round in front of the crate and then takes it by the rope. The crate swings a hand's breadth clear of his back."""
+    c = detour(b, m.TakeOff(b, S), l=[(.275, .40, .475, .60, (.05, .20, .05)), (.45, .575, .70, .95, (.08, -.02, -.05))])
+    shared = c.things
+
+    def things(b, t):
+        out = shared(b, t)
+        out['ik_hand_gun'] = out['ik_hand_gun'].copy()
+        out['ik_hand_gun'][:3, 3] += ease((t - .33) / .08) * (1. - ease((t - .43) / .12)) * np.array((.04, .08, 0.))
+        return out
+    return replace(c, things=things)
 
 
 def Work(b, S):

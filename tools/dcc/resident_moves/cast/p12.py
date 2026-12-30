@@ -3,13 +3,17 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach
-from cast.p07 import eating, remade, slower
+from cast.p07 import curved, eating, remade, slower, swapped
 from cast.p09 import level
 from keys import Clip, Track
 
 SIDE = replace(m.HANG, at=(.52, .10, -.99))
-S = dict(squat=(0.47, 0.09, 66.0, 51.22, 0.0, 0.15), free='r', lap={'l': HOLD, 'r': HOLD}, hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, rest_at=(.20, .34),
+S = dict(squat=(0.47, 0.09, 66.0, 51.22, 0.0, 0.15), free='r', lap={'l': HOLD, 'r': HOLD}, hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, rest_at=(.30, .42),
          bare_lap={'l': replace(m.ON_KNEE, at=(.02, .15, .20)), 'r': replace(m.ON_KNEE, at=(.02, .18, .20))})
+
+# The counting frame goes round the robe, which stands out in front of a crouch. The idle arm hangs beside it.
+IDLE = Reach(at=(.36, .26, .34), fingers=(-.05, .25, -1.), palm=(-1., -.1, 0.), elbow=(.7, -1., .3), space='floor', grip='easy')
+TakeOff = curved(swapped(m.TakeOff, lambda t, r: IDLE if t == 'r' and r is m.ON_KNEE else r), ('l', .08, .44, (.06, .14, .03)), ('r', .06, .42, (.08, .05, 0.)))
 
 # The long sleeves hang from the wrists, so both hands stay up while the lap rises towards them.
 SitDown, Sit, StandUp, Salute = (level(k) for k in (slower(m.SitDown, 66), m.Sit, slower(m.StandUp, 64), m.Salute))           # old

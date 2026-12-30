@@ -49,6 +49,37 @@ def remade(make, change, space='chest'):
     return Move
 
 
+def swapped(make, new):
+    """A shared move with every hand goal replaced by new(side, goal)."""
+    def Move(b, S):
+        c = make(b, S)
+
+        def pose(t):
+            out = c.pose(t)
+            for k, hand in out.hands.items():
+                out.hands[k] = [(w, new(k, r)) for w, r in ([(1., hand)] if isinstance(hand, Reach) else hand)]
+            return out
+        return replace(c, pose=pose)
+    return Move
+
+
+def curved(make, *bows):
+    """A shared move with a hand led round something, together with what it holds: (side, from, to, (out, ahead, up) metres at the middle)."""
+    def Move(b, S):
+        c = make(b, S)
+
+        def pose(t):
+            out = c.pose(t)
+            for k, a, z, shift in bows:
+                s = float(m.ease(2. * (t - a) / (z - a)) * m.ease(2. * (z - t) / (z - a)))
+                rows = [(1., out.hands[k])] if isinstance(out.hands[k], Reach) else out.hands[k]
+                # The same goal added shifted and taken off unshifted moves the hand and turns nothing.
+                out.hands[k] = [*rows, (s, Reach(space='floor', shift=shift)), (-s, Reach(space='floor'))]
+            return out
+        return replace(c, pose=pose)
+    return Move
+
+
 def eating(elbow, bowl):
     """The shared meal with the bowl moved by (left, ahead, up) arm lengths and the elbow under it held out."""
     def change(t, r):

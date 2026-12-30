@@ -4,9 +4,9 @@ from dataclasses import replace
 import numpy as np
 
 import moves as m
-from cast.p19 import Sweep, late  # noqa: F401  Sweep as wide as his, clear of the trousers
+from cast.p19 import Sweep, late, round_by  # noqa: F401  Sweep as wide as his, clear of the trousers
 from body import HOLD, Reach
-from keys import Clip, Track
+from keys import Clip, Track, ease
 
 # Seated, the ladle points ahead over the knee and not down through both thighs.
 KNEE = {t: replace(m.ON_KNEE, at=(0., .155, .18)) for t in 'lr'}               # on top of the wide trousers
@@ -30,13 +30,31 @@ def TakeOff(b, S):
     """While the right hand lowers the barrel, the ladle comes forward over the knee."""
     c = m.TakeOff(b, S)
     c = late(c, 'l', c.aside[0] / .24)
-    pose, a = c.pose, c.aside[0] / .24
+    a = c.aside[0] / .24
+    c = round_by(c, 'r', .52, .77, replace(m.HANG, at=(.80, .66, -.62), elbow=(1., -.6, 0.)))
+    pose = c.pose
+    b.solve(pose(.66 * a))
+    rest = c.things(b, .66 * a)['ik_hand_gun']
+    load = m.own_points(b, 'Load')[0] @ rest[:3, :3].T + rest[:3, 3]
+    way = load[np.linalg.norm(load - b.palm_at('r'), axis=1).argmin()] - b.palm_at('r')
+    hand = b.world()[b.rig.ids['hand_r']].copy()
+    hand[:3, 3] += way * max(0., 1. - .02 / np.linalg.norm(way))
+    grip = np.linalg.inv(rest) @ hand                       # his hand on the rope of the barrel
+
+    round_ = Reach(at=(.62, .92, -.30), fingers=(-.3, .8, -.4), palm=(-.6, -.2, -.7), elbow=(1., -.2, -.4), grip='hooked')
 
     def forward(t):
         out = pose(t)
         if t < a:
             u = float(np.clip(-out.hips[2] / .25, 0., 1.))
             out.hands['l'] = [(1. - u, HOLD), (u, S['lap']['l'])]
+            b.solve(out)
+            ride = Reach(fixed=tuple((c.things(b, t)['ik_hand_gun'] @ grip).ravel()), elbow=(1., -.4, .1), grip='hooked')
+            rows = [(1., out.hands['r'])] if isinstance(out.hands['r'], Reach) else out.hands['r']
+            on = ease((t / a - .32) / .28) if t < .62 * a else 0.             # from the shoulder on the hand goes with the barrel
+            bow = 3.4 * on * (1. - on)                                        # and gets there in a curve round his chest
+            out.hands['r'] = [(k * (1. - on) * (1. - bow), ride if r.space == 'floor' else replace(r, at=(.02, .50, -.24), elbow=(1., -.1, -.45)) if r.grip == 'hooked' else r)
+                              for k, r in rows] + [(on * (1. - bow), ride), (bow, round_)]                # his vest is thick
         return out
     return replace(c, pose=forward)
 

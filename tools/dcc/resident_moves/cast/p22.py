@@ -4,7 +4,7 @@ from dataclasses import replace
 import numpy as np
 
 import moves as m
-from cast.p19 import Sweep, late  # noqa: F401  Sweep as wide as his, clear of the robe
+from cast.p19 import Sweep, late, round_by  # noqa: F401  Sweep as wide as his, clear of the robe
 from cast.p24 import wide
 from body import HOLD, Reach
 from keys import Clip, Track
@@ -30,11 +30,35 @@ def plumb(c):
 
 
 def Frail(b, S): return plumb(m.Frail(b, S))                    # noqa: E704
-def Snow(b, S): return plumb(m.Snow(b, S))                      # noqa: E704
+def Snow(b, S):
+    """His long pointed shoes roll less over the toes, or the sole would slip."""
+    c = m.Snow(b, S)
+    pose = c.pose
+
+    def low(t):
+        out = pose(t)
+        out.roll = {s: (.9 * pitch, yaw) for s, (pitch, yaw) in out.roll.items()}
+        return out
+    return plumb(replace(c, pose=low))
+
+
 def DoorPush(b, S): return wide(m.DoorPush(b, S))               # noqa: E704
 def DoorPull(b, S): return wide(m.DoorPull(b, S))               # noqa: E704
 def DoorSlide(b, S): return wide(m.DoorSlide(b, S))             # noqa: E704
-def TakeOff(b, S): return late(m.TakeOff(b, S), 'r')            # noqa: E704
+
+
+
+def TakeOff(b, S):
+    """The bell goes down beside the skirt, and the left hand comes up past the incense case."""
+    c = late(m.TakeOff(b, S), 'r')
+    low = c.pose(.46).hands['r']
+    low = low if isinstance(low, Reach) else max(low, key=lambda row: row[0])[1]
+    beside = np.reshape(low.fixed, (4, 4)).copy()
+    beside[:3, 3] += (-.16, -.04, .30)
+    c = round_by(c, 'r', .10, .44, replace(low, fixed=tuple(beside.ravel()), elbow=(1., -.3, .2)))
+    return round_by(c, 'l', .60, 1., replace(m.HANG, at=(.90, .20, -.70), elbow=(.25, -1., 0.)), .5)
+
+
 def SitDown(b, S): return plumb(m.SitDown(b, S))                # noqa: E704
 def Sit(b, S): return plumb(m.Sit(b, S))                        # noqa: E704
 def StandUp(b, S): return plumb(m.StandUp(b, S))                # noqa: E704

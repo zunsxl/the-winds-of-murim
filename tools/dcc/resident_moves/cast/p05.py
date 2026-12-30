@@ -3,12 +3,19 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach
+from cast.p01 import detour
 from cast.p03 import stout
 from keys import Clip, Track
 
 KNEE = {t: replace(m.ON_KNEE, at=(0., .175, .28)) for t in 'lr'}
 S = dict(squat=(0.45, 0.12, 63.18, 72.0, 0.09, 0.14), free='r', free_grip='own', hang={t: replace(m.HANG, at=(.53, .17, -.98)) for t in 'lr'}, bare_lap=KNEE)
 Eat, Sweep, Loaded, PickUp, GestureOut = stout(.12, 'Eat', 'Sweep', 'Loaded', 'PickUp', 'GestureOut')
+
+
+def TakeOff(b, S):
+    """Down and up again the hands pass beside the wide skirt and not through it."""
+    up = .48, .54, .62, .92, (.14, .02, -.05)
+    return detour(b, m.TakeOff(b, S), l=[(.02, .18, .27, .42, (.18, .04, .04)), up], r=[(.02, .18, .27, .42, (.12, .08, .04)), up])
 
 
 def Work(b, S):

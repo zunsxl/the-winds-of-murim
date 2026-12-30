@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import moves as m
 from body import Reach
-from cast.p07 import eating, remade, slower
+from cast.p07 import curved, eating, remade, slower, swapped
 from keys import Clip, Track
 
 SIDE = replace(m.HANG, at=(.66, .10, -.93), elbow=(1., -.9, 0.))
@@ -20,6 +20,8 @@ def round_belly(make, elbow, **shift):
 StandUp, StandUpBare = slower(m.StandUp, 60), slower(m.StandUpBare, 60)           # heavy
 Eat = eating((1., .3, -.3), bowl=(.16, .20, .06))
 Sweep = round_belly(m.Sweep, (1., .3, -.1), l=(.12, .10, .10), r=(.08, .16, 0.))
+# The hand reaches the knot from outside the belly, not through it, and stays by the steamers on their way down.
+TakeOff = curved(swapped(m.TakeOff, lambda t, r: replace(r, at=(.16, .44, -.16), elbow=(1., .2, -.2)) if r.grip == 'hooked' else r), ('l', .14, .36, (.08, -.10, .06)))
 # The bundle rests before the belly, not in it.
 PickUp = remade(m.PickUp, lambda t, r: replace(r, at=(r.at[0] + .02, r.at[1] + .14, r.at[2])) if r is m.ROUND[t] else r)
 GestureOut = remade(m.GestureOut, lambda t, r: replace(r, at=(r.at[0] + .10, r.at[1] + .05, r.at[2]), fingers=(r.fingers[0] - .2, *r.fingers[1:]), elbow=(1., -.1, -.8)))

@@ -80,6 +80,20 @@ def late(c, side, begin=0.):
     return replace(c, pose=after)
 
 
+def round_by(c, side, begin, end, by, much=.8):
+    """Between two times a hand swings out past `by` and comes back, in one curve: round a skirt or a thigh instead of through it."""
+    pose = c.pose
+
+    def led(t):
+        now = pose(t)
+        if begin < t < end:
+            w = much * np.sin(np.pi * (t - begin) / (end - begin)) ** 2
+            rows = [(1., now.hands[side])] if isinstance(now.hands[side], Reach) else now.hands[side]
+            now.hands[side] = [(k * (1. - w), r) for k, r in rows] + [(w, by)]
+        return now
+    return replace(c, pose=led)
+
+
 def TakeOff(b, S):
     """The jar stands on its foot, so the hand comes from beneath it to its side on the way down."""
     c = late(m.TakeOff(b, S), 'r')
@@ -93,12 +107,14 @@ def TakeOff(b, S):
 
     def lowered(t):
         now = pose(t)
-        u, off = ease((t / down - .28) / .72), ease((t - .50) / .08)
-        if t < .58:
-            now.hands['l'] = [(1. - u, HOLD), (u * (1. - off), beside), (off * u, ahead)]
-        for side in 'lr':
-            if isinstance(now.hands[side], list):
-                now.hands[side] = [(k, ahead if r is m.ON_KNEE else r) for k, r in now.hands[side]]
+        u, off = ease((t / down - .28) / .72), ease((t - .50) / .16)
+        if t < down:
+            now.hands['l'] = [(1. - u, HOLD), (u, beside)]
+            return now
+        for side in 'lr':                       # once the things stand, the hands rise in front of him
+            rows = [(1., now.hands[side])] if isinstance(now.hands[side], Reach) else now.hands[side]
+            low = beside if side == 'l' else None
+            now.hands[side] = [(k * (1. - off), low or r) for k, r in rows if r.fixed] + [(k * off, ahead) for k, r in rows if r.fixed] + [(k, r) for k, r in rows if not r.fixed]
         return now
 
     def stands(b, t):
@@ -108,6 +124,8 @@ def TakeOff(b, S):
             level = rest.copy()
             level[:3, 3] += b.palm_at('l') - at_rest
             out['ik_hand_l'] = m.between_motions(hand, level, ease(t / down), points)
+        else:
+            out['ik_hand_l'] = rest
         return out
     b.solve(lowered(down))
     at_rest = b.palm_at('l')
