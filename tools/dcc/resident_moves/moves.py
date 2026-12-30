@@ -500,7 +500,7 @@ def on_bed(b, S, high):
     """From the standing hips to the middle of the bed: the person sat down on its long edge first. The bed is .95 wide."""
     back, _, _ = seat(b, S)
     hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])
-    return 0., -(back + .30) - (b.centre[1] - hip[1]), high
+    return over_feet(b), -(back + .30) - (b.centre[1] - hip[1]), high
 
 
 def LieDown(b, S):
@@ -700,12 +700,16 @@ def at_door(b, S, out, ahead, lean, **kw):
     """A hand on the leaf, out and ahead in arm lengths, and the lean of the back that a nearly straight arm needs to get there."""
     t = S['free']
     grip = 'rest' if S['free_grip'] == 'open' else S['free_grip']
-    while True:
-        hand = Reach(at=(out * b.arm, ahead * b.arm, DOOR), space='floor', grip=grip, **kw)
+    best = np.inf, None, 0.
+    for ahead in np.arange(ahead, .42, -.03):       # nobody leans farther than 22 degrees. The game stands them closer instead
+        hand = Reach(at=(out * b.arm, float(ahead) * b.arm, DOOR), space='floor', grip=grip, **kw)
         for back in np.arange(lean, 24., 2.):
-            if bent(b, Pose(back=(float(back), 0., 0.), hands={t: hand, other(t): keep(S, other(t))}), t, .97) <= 0.:
+            far = bent(b, Pose(back=(float(back), 0., 0.), hands={t: hand, other(t): keep(S, other(t))}), t, .97)
+            if far < best[0]:
+                best = far, hand, float(back)
+            if far <= 0.:
                 return hand, float(back)
-        ahead -= .03                    # nobody leans farther than that. The game stands them closer
+    return best[1:]
 
 
 def DoorPush(b, S):
