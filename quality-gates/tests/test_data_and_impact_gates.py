@@ -834,6 +834,7 @@ class TestImpactGateTests(unittest.TestCase):
             "Content/Data/Residents.json",
             "Content/Data/Footpaths/000.json",
             "Content/Data/Population/Workplaces.json",
+            "Content/Data/Population/Haunts.json",
         ):
             targets = select_impacted_targets(REPO_ROOT, [path], tier="pr", exclude_active=False)
             self.assertIn("tools/shuangjin/navigation/test_footpaths.py", targets, path)

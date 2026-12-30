@@ -6,6 +6,8 @@
 
 namespace MurimResidentTravel
 {
+// Includes aliases for all 44 public stops. The offline census checks the names against the city tables.
+constexpr int32 RequiredNames = 4328;
 
 /** Walk every edge out and back without resetting, including cycles. Each request goes through the public API. */
 struct FSurvey
@@ -150,7 +152,7 @@ bool FMurimResidentEveryPlace::RunTest(const FString&)
 	}
 	const FString Start = TEXT("home/Porter");
 	const int32* First = Places.Find(Start);
-	if (!TestTrue(TEXT("All required places present"), Places.Num() >= 4284 && First) ||
+	if (!TestTrue(TEXT("All required places present"), Places.Num() >= RequiredNames && First) ||
 	    !TestTrue(TEXT("Walk from the porter's actual stance"), City.Travel->WalkToPlace(City.Person, Start)) ||
 	    !City.Arrive(*this, City.Routes->GetPoints()[*First]))
 	{
@@ -208,7 +210,7 @@ bool FMurimResidentNamedTrips::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("T-ENG-70 completed %d consecutive named requests, %.0f m on foot"), Names.Num(),
 	                        City.Metres));
-	return TestTrue(TEXT("All required destinations"), Names.Num() >= 4284);
+	return TestTrue(TEXT("All required destinations"), Names.Num() >= RequiredNames);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentWalkRequests, "MurimGame.Runtime.Residents.T_ENG_71_WalkRequests",

@@ -1,13 +1,14 @@
 """Resolve the authored destinations onto measured, connected floor samples."""
 from __future__ import annotations
 
-import json
 import math
 
 import numpy as np
 
-from tools.shuangjin.common.frame import ROOT, lot_to_plan, ue
-from .survey import residents, rooms
+from tools.shuangjin.common.frame import lot_to_plan, plan, ue
+from tools.shuangjin.survey.geom import line_dist
+from .passages import RADIUS_CM
+from .survey import outdoor_sites, residents, rooms
 
 
 def site(lot, local, height):
@@ -83,7 +84,7 @@ def flights(city, lots):
 
 
 def public_stops(city):
-    """Street, quay, bridge, square and outdoor work positions with a search radius in cm."""
+    """Street, quay, bridge and square positions with a search radius in cm."""
     for street in city["streets"]:
         for i, point in enumerate(sample_line(street["points"])):
             if street["id"] != "ST-47" or i:
@@ -97,12 +98,21 @@ def public_stops(city):
     for yard in city["courts"]:
         middle = ue(yard["e"] + yard["w"] / 2, yard["s"] + yard["d"] / 2, yard["h"])
         yield f"court/{yard['id']}", middle, 300
-    # Indoor work uses the room ID. Outdoors a worker may already stand at the spot or it may
-    # lie between the wheel stones. Find the nearest clear approach on the same level.
-    workplaces = ROOT / "Content/Data/Population/Workplaces.json"
-    for job in json.loads(workplaces.read_bytes())["rows"]:
-        if not job["lot"]:
-            yield f"post/{job['id']}", job["atCm"], 125
+
+
+def outdoor_stops(ground, city):
+    """A named place can lie on the edge of the quay or under the clerk's awning."""
+    quays = [bank["line"] for bank in city["banks"] if bank["kind"] == "quay"]
+    for name, at in outdoor_sites():
+        radius = 125 if name.startswith("post/") else 200
+        rows = ground.around(at, radius, 42)
+        # The D1 quay marker is on the coping, 8 cm from the drop. Keep the full
+        # standing radius on the quay even when a foot could rest on the rim.
+        e, s, _ = plan(*ground.xyz[rows].T)
+        clear = np.ones(len(rows), dtype=bool)
+        for line in quays:
+            clear &= line_dist(line, e, s) * 100 >= RADIUS_CM
+        yield name, at, rows[clear]
 
 
 def destinations(ground, city, links):
@@ -137,6 +147,8 @@ def destinations(ground, city, links):
     record("ST-47/0", boat_landing)
     for name, centre, radius in public_stops(city):
         near(name, centre, radius)
+    for name, centre, rows in outdoor_stops(ground, city):
+        aim(name, centre, rows)
     for name, a, b in flights(city, lots):
         low, high = sorted((np.array(a), np.array(b)), key=lambda p: p[2])
         near(f"stair/{name}/foot", low, 125, 25)

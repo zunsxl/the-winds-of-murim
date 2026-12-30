@@ -157,20 +157,49 @@ class Footpaths(unittest.TestCase):
         for person in residents():
             check(f"home/{person['key']}", person["feetCm"], 165)
 
-    def test_sleeping_rooms_and_workplaces_are_reachable(self):
+    def test_public_routes_do_not_depend_on_a_way_through_a_building(self):
+        # A break in a street can be hidden by cutting through a shop with two doors.
+        # Remove the door links and check the whole public network a second time.
+        outside = np.array([len(link) == 2 or link[2] == "cart" for link in self.links])
+        a, b = self.pairs[outside].T
+        streets = sparse.csr_matrix((self.lengths[outside], (a, b)), shape=self.graph.shape)
+        _, component = sparse.csgraph.connected_components(streets, directed=False)
+        start = component[self.places["bridge/North/0"]]
+        for name, i in self.places.items():
+            if name.startswith(("ST-", "bridge/", "pier/", "court/", "post/", "public/")):
+                self.assertEqual(component[i], start, name)
+
+    def test_sleeping_rooms_workplaces_and_public_stops_are_reachable(self):
         from tools.shuangjin.population.check import load
-        people, jobs, beds, _ = load()
-        self.assertEqual((len(people), len(beds)), (250, 373))
+        people, jobs, beds, stops = load()
+        self.assertEqual((len(people), len(beds), len(stops)), (250, 373, 102))
         for bed in beds:
             self.goal(bed["room"])
         for person in people:
             self.goal(person["room"] or f"post/{person['workplace']}")
-        posts = [job for job in jobs if not job["lot"]]
-        self.assertEqual(len(posts), 28)
-        for job in posts:
-            point = self.goal(f"post/{job['id']}")
-            self.assertLessEqual(math.dist(point[:2], job["atCm"][:2]), 125.01, job["id"])
-            self.assertAlmostEqual(point[2], job["atCm"][2], delta=42.01, msg=job["id"])
+        for stop in stops:
+            if stop["lot"]:
+                self.goal(stop["id"])
+        for table, prefix, expected, radius in ((jobs, "post", 28, 125), (stops, "public", 44, 200)):
+            outdoor = [row for row in table if not row["lot"]]
+            self.assertEqual(len(outdoor), expected)
+            for row in outdoor:
+                point = self.goal(f"{prefix}/{row['id']}")
+                self.assertLessEqual(math.dist(point[:2], row["atCm"][:2]), radius + .01, row["id"])
+                self.assertAlmostEqual(point[2], row["atCm"][2], delta=42.01, msg=row["id"])
+
+    def test_dry_public_stops_leave_room_at_the_quay_edge(self):
+        stops = np.array([self.points[i, :2] for name, i in self.places.items()
+                          if name.startswith(("public/", "post/"))])
+        self.assertEqual(len(stops), 44 + 28)
+        for bank in self.city["banks"]:
+            if bank["kind"] != "quay":
+                continue
+            rim = np.array([ue(x, y)[:2] for x, y, *_ in bank["line"]])
+            for a, b in zip(rim, rim[1:]):
+                t = np.clip((stops - a) @ (b - a) / np.dot(b - a, b - a), 0, 1)
+                gap = np.linalg.norm(stops - (a + t[:, None] * (b - a)), axis=1)
+                self.assertGreaterEqual(gap.min(), 30, bank["id"])
 
     def test_stair_landings_and_intermediate_steps(self):
         routes = list(flights(self.city, self.lots))

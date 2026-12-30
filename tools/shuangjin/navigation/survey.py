@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import math
 
-from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, ue, write_json
+from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, plan, ue, write_json
 
 WORK = ROOT / "Saved/Crossings/Navigation"
 PITCH = 10  # cm, less than half a going on the tightest staircase
@@ -31,6 +31,15 @@ def doors():
 
 def residents():
     return json.loads((ROOT / "Content/Data/Residents.json").read_text(encoding="utf-8"))["residents"]
+
+
+def outdoor_sites():
+    """Static positions only. Indoor destinations already use the room IDs."""
+    folder = ROOT / "Content/Data/Population"
+    for table, prefix in (("Workplaces", "post"), ("Haunts", "public")):
+        for row in json.loads((folder / f"{table}.json").read_bytes())["rows"]:
+            if not row["lot"]:
+                yield f"{prefix}/{row['id']}", row["atCm"]
 
 
 def prepare():
@@ -75,6 +84,15 @@ def prepare():
         outline = lot_rect(lot, [max(2.5, m) for m in lot["pad"]["margin"]])
         draw.polygon([cell(*ue(*p)) for p in outline], fill=1)
         run([door_point(lot), lot["approach"]["to"]], 5)
+    # The timber landing on the D1 quay lies beyond the street survey. Extend the
+    # search to the nearest street. Only connected, supported floor can form a walk.
+    corners = [p for street in city["streets"] for p in street["points"]]
+    for _, at in outdoor_sites():
+        if not mask.getpixel(cell(*at)):
+            spot = plan(*at)
+            corner = min(corners, key=lambda p: math.dist(p, spot))
+            # Leave room to go around the stacks of cargo between the quay and the street.
+            run([spot, corner], max(4, math.dist(spot, corner)))
     for block in rooms():
         lot = lots[block["lot"]]
         for room in block["rooms"]:
