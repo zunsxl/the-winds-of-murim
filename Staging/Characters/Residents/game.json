@@ -86,6 +86,7 @@
  "garmentLodSlot": 2,
  "asideSlot": 3,
  "seatSlot": 4,
+ "slimSlot": 10,
  "textures": {
   "T_SJ2Lab_Cloth_ORM": {
    "size": [

@@ -46,6 +46,7 @@ FILM = dict(Peak=PEAK, Roofed=ROOFED, SkySoft=SKY_SOFT, Overhead=OVERHEAD)      
 SHUT = 1                                        # custom primitive data slot that closes the film with the lids
 GARMENT_LOD = 2                                 # use the surface underneath a missing stitch on the reduced meshes
 ASIDE = 3                                       # holds the resident's number while load and tools are off the body, see resident_fits/aside.py
+SLIM = 10                                       # how far legs are drawn in under a closed skirt, 0 in the stance. The next one says whose
 SEAT = 4                                        # and the five after it: height, middle, half sizes and yaw of the seat or bed, 0 without one
 # Everything that shines mirrors the city's sky, which is twice as bright as the lab's, and its strong lamps. {slot or parent: values}
 TUNE = {
@@ -783,6 +784,7 @@ def lab(trial=None):
     materials.FITS = read_fits()[0]
     last = fit_file(FITS / 'aside.py')
     materials.ASIDE, materials.ASIDE_CODE, materials.SEAT, materials.SEAT_CODE = ASIDE, last.code(), SEAT, last.SEAT
+    materials.SLIM, materials.SLIM_CODE = SLIM, last.legs_code()
     plain, values = core.settings, person_values()
     core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**values.get(i, {}), **(trial or {}).get(str(i), {})}) \
         if domain == 'engine' else plain(i, domain, default)
@@ -829,15 +831,17 @@ def vertex_inputs(master):
 
 
 def check_vertices(materials, need):
-    """Cloth and torn hems can set load and tools aside, by the rules of the files. No other surface may, least of all the hands.
+    """Cloth and torn hems can set load and tools aside, by the rules of the files, and cloth alone draws legs in. No other surface may.
     All that can hang through a seat rests on it, and nothing moves a vertex after that."""
     seat, wanted = {name: SEAT + k for k, name in enumerate(materials.SEAT_PARTS)}, fit_file(FITS / 'aside.py')
-    code = wanted.code()
+    things, legs = wanted.code(), wanted.legs_code()
     for family in materials.BUILDERS:
         slots, last, before = vertex_inputs(materials.master(family))
-        right = {**(seat if family in RAINED else {}), **({'Aside': ASIDE} if family in ('Tile', 'Card') else {})}
+        right = {**(seat if family in RAINED else {}), **({'Aside': ASIDE} if family in ('Tile', 'Card') else {}),
+                 **({'SlimLegs': SLIM, 'Resident': SLIM + 1} if family == 'Tile' else {})}
         need(slots == right, f'{family} moves its vertices by {slots} instead of {right}')
-        need(last == (wanted.SEAT if family in RAINED else None) and (code in before) == (family in ('Tile', 'Card')),
+        need(last == (wanted.SEAT if family in RAINED else None) and (things in before) == (family in ('Tile', 'Card'))
+             and (legs in before) == (family == 'Tile'),
              f'{family} was built from other rules. Build it again with --masters {family}')
 
 
@@ -1218,7 +1222,7 @@ def step_verify(job):
     known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
     sizes = check_pictures(materials, pictures, need)
     old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=weather,
-                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD, asideSlot=ASIDE, seatSlot=SEAT,
+                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD, asideSlot=ASIDE, seatSlot=SEAT, slimSlot=SLIM,
                                    textures={**known, **sizes})), encoding='utf8')
     if faults:
         raise RuntimeError('Verification failed: ' + '; '.join(faults[:20]))

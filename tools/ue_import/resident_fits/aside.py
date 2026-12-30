@@ -1,8 +1,12 @@
-"""The shader side of the everyday movements: which vertices of whom fold away, and what rests on a seat.
+"""The shader side of the everyday movements: which vertices of whom fold away, whose legs are drawn in, and what rests on a seat.
 
 Load and tools: a clip shows them as a mesh of their own, so they leave the body.
 The rules in aside.json are written and proved by tools/dcc/resident_moves/things_surface.py. The primitive data slot `Aside` holds
 the resident's number while the things are off the body, and 0 at all other times. At 0 the surface returns what it did before.
+
+The legs: under a long closed skirt trousers go in towards the middle of the leg while a move plays, or they come through it in a
+crouch. It is the rule of tools/dcc/resident_moves/slim.py, with the numbers of legs.json, which things_surface.py writes and proves.
+Bare skin needs none, because it ends below the hem on all eight.
 
 The seat: no joint moves the back of a coat, so while somebody sits or lies, every vertex under the top and over its footprint is
 raised onto it. It is the rule of tools/dcc/resident_moves/settle.py, except that the depth below the top is squeezed into the last
@@ -12,6 +16,7 @@ import json
 from pathlib import Path
 
 RULES = Path(__file__).with_name('aside.json')
+LEGS = Path(__file__).with_name('legs.json')
 NEAR = .001             # the same as in things_surface.py
 
 
@@ -52,6 +57,35 @@ def code(found=None):
         float3 tuck = 0;
         {cases}
         return gone ? float4(Away, 1) : float4(Shift + TransformLocalVectorToWorld(Parameters, tuck), 0);'''
+
+
+def legs_code():
+    """The body of the node. `Strength` is 0 in the stance and 1 in a move, `Person` the resident's number. Both legs have a chart
+    of their own, the same on several people. Distances in cm of the bind pose."""
+    data = json.loads(LEGS.read_text(encoding='utf8'))
+    cases = []
+    for i, leg in data['residents'].items():
+        point = lambda name: f'left ? float3({numbers(leg[name][0])}) : float3({numbers(leg[name][1])})'
+        worn = ' || '.join(f'all(abs(chart - float2({numbers(c)})) < {NEAR})' for c in leg['charts'])
+        cases.append(f'''[branch] if (who == {i}) {{      // {leg["key"]}
+            legs = {worn};
+            hem = {leg["hem"]:g}; hip = {point("hip")}; knee = {point("knee")}; ankle = {point("ankle")};
+        }}''')
+    return f'''
+        [branch] if (Strength <= 0) return Shift;
+        int who = (int)round(Person);
+        float2 chart = Detail - Main;
+        bool legs = false, left = Rest.x > 0;
+        float hem = 0;
+        float3 hip = 0, knee = 0, ankle = 0;
+        {"""
+        else """.join(cases)}
+        [branch] if (!legs) return Shift;
+        float2 middle = Rest.z > knee.z ? lerp(knee.xy, hip.xy, clamp((Rest.z - knee.z) / (hip.z - knee.z), 0, 1.2))
+                                        : lerp(ankle.xy, knee.xy, saturate((Rest.z - ankle.z) / (knee.z - ankle.z)));
+        float fade = saturate((Rest.z - hem - 2) / 8) * saturate((hip.z - 8 - Rest.z) / 15);
+        float deep = {data["share"]:g} * saturate(Strength) * fade * max(0, dot(Rest.xy - middle, Out.xy));
+        return Shift - normalize(Normal) * deep;'''
 
 
 GAP, LEAST, SOFT = .1, .02, 6.          # cm above the top for what just touches it and for what hung deepest, and the depth that tells them apart

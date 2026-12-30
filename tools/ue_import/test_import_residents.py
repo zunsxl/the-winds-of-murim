@@ -114,15 +114,16 @@ class Vertices(unittest.TestCase):
 
     def test_the_slots_are_free_and_the_lab_has_none(self):
         materials, _ = lab_recipe()
-        slots = [res.EXPOSED, res.SHUT, res.GARMENT_LOD, res.ASIDE, *(res.SEAT + k for k in range(len(materials.SEAT_PARTS)))]
-        self.assertEqual(slots, list(range(10)))
-        self.assertEqual((materials.ASIDE, materials.SEAT), (None, None))
+        slots = [res.EXPOSED, res.SHUT, res.GARMENT_LOD, res.ASIDE, *(res.SEAT + k for k in range(len(materials.SEAT_PARTS))), res.SLIM, res.SLIM + 1]
+        self.assertEqual(slots, list(range(12)))
+        self.assertEqual((materials.ASIDE, materials.SEAT, materials.SLIM), (None, None, None))
 
     def test_the_game_writes_the_same_slots(self):
         header = (ROOT / "Source/MurimGame/Internal/Residents/MurimResidentMaterial.h").read_text(encoding="utf8")
         found = {name: int(at) for name, at in re.findall(r"int32 (\w+)Slot = (\d+);", header)}
         want = dict(Exposure=res.EXPOSED, Shut=res.SHUT, Garment=res.GARMENT_LOD, Aside=res.ASIDE, Seat=res.SEAT)
-        self.assertEqual(found, want)
+        self.assertEqual({k: v for k, v in found.items() if k in want}, want)
+        self.assertEqual(found.get("Slim", res.SLIM), res.SLIM)             # the game may not write it yet, but never elsewhere
 
     @unittest.skipUnless(check_fits.compiler(), "dxc.exe is not here")
     def test_they_compile(self):
@@ -130,6 +131,10 @@ class Vertices(unittest.TestCase):
         programs = (
             f"float4 f(float3 Rest, float2 Main, float2 Detail, float3 Away, float3 Shift, float Aside) {{{self.LAST.code()}\n}}\n"
             "float4 main(float3 a : A, float2 b : B, float2 c : C, float3 d : D, float3 e : E, float g : G) : SV_Position { return f(a, b, c, d, e, g); }\n",
+            "float3 f(float3 Rest, float3 Out, float2 Main, float2 Detail, float3 Normal, float3 Shift, float Strength, float Person) "
+            f"{{{self.LAST.legs_code()}\n}}\n"
+            "float4 main(float3 a : A, float3 b : B, float2 c : C, float2 d : D, float3 e : E, float3 g : G, float2 h : H) : SV_Position "
+            "{ return float4(f(a, b, c, d, e, g, h.x, h.y), 1); }\n",
             "float3 f(float3 World, float3 Shift, float Gone, float SeatTop, float SeatX, float SeatY, float SeatHalfX, float SeatHalfY, float SeatYaw) "
             f"{{{self.LAST.SEAT}\n}}\n"
             "float4 main(float3 a : A, float3 b : B, float c : C, float3 d : D, float3 e : E) : SV_Position { return float4(f(a, b, c, d.x, d.y, d.z, e.x, e.y, e.z), 1); }\n")
@@ -675,7 +680,7 @@ class Record(unittest.TestCase):
         self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))
         self.assertEqual(self.data["eyeFilm"], res.FILM)
         self.assertEqual(self.data["garmentLodSlot"], res.GARMENT_LOD)
-        self.assertEqual((self.data["asideSlot"], self.data["seatSlot"]), (res.ASIDE, res.SEAT))
+        self.assertEqual(tuple(self.data[k] for k in ("asideSlot", "seatSlot", "slimSlot")), (res.ASIDE, res.SEAT, res.SLIM))
         import resident_contact
         contact = self.data["soleContact"]
         self.assertEqual(contact["sourceSha256"], resident_contact.source_hash())

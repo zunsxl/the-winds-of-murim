@@ -605,6 +605,8 @@ ASIDE = None          # primitive data slot with the number of a resident whose 
 ASIDE_CODE = ''       # resident_fits/aside.py: the HLSL that knows them
 SEAT = None           # the first of six primitive data slots with the seat or bed under a resident, only in the city
 SEAT_CODE = ''        # resident_fits/aside.py: raises what hangs through it
+SLIM = None           # primitive data slot with how far legs are drawn in under a skirt, then the resident's number, only in the city
+SLIM_CODE = ''        # resident_fits/aside.py: whose legs and how
 SEAT_PARTS = 'SeatTop', 'SeatX', 'SeatY', 'SeatHalfX', 'SeatHalfY', 'SeatYaw'       # world cm and degrees
 MEND_ROWS = None      # import_residents.stitch_rows(), for the game's Tile parent only
 
@@ -689,7 +691,7 @@ def cloth_clearance(g):
         return normalize(float3(.46, -.84, -.25)) * (Inset * across * hem);''',
                     Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
                     LapelCm=g.scalar('LapelCm', 0.), Inset=g.scalar('CuffInsetCm', 0.))
-    vertices(g, local_clearance(g, moved(g, 'Tile', offset)), things=True)
+    vertices(g, local_clearance(g, moved(g, 'Tile', offset)), things=True, legs=True)
 
 
 def moved(g, family, offset):
@@ -698,14 +700,21 @@ def moved(g, family, offset):
     return g.code('Both moves', 3, 'return A + B;', A=offset, B=more) if more else offset
 
 
-def vertices(g, shift=None, things=False):
-    """The last word on where a vertex goes: what the surface shifts anyway, then load and tools set aside, then the seat."""
+def vertices(g, shift=None, things=False, legs=False):
+    """The last word on where a vertex goes: what the surface shifts anyway, then slimmer legs, then load and tools set aside,
+    then the seat."""
     if ASIDE is None:
         if shift:
             g.out(shift, 'WORLD_POSITION_OFFSET')
         return
     shift = shift or g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.))
     gone = g.node_wire('Constant', r=0.)
+    if legs:
+        own = dict(use_custom_primitive_data=True)
+        shift = g.code('Legs drawn in under a skirt', 3, SLIM_CODE, Rest=g.node_wire('PreSkinnedPosition'), Out=g.node_wire('PreSkinnedNormal'),
+                       Main=g.uv(0), Detail=g.uv(1), Normal=g.up(), Shift=shift,
+                       Strength=g.scalar('SlimLegs', 0., 'Look', primitive_data_index=SLIM, **own),
+                       Person=g.scalar('Resident', 0., 'Look', primitive_data_index=SLIM + 1, **own))
     if things:
         both = set_aside(g, shift)
         shift, gone = (g.code(note, width, f'return Both.{part};', Both=both) for note, width, part in (('Where to', 3, 'xyz'), ('Set aside', 1, 'w')))
