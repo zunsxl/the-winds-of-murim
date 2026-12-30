@@ -24,7 +24,7 @@ CAST = frame.ROOT / "Content/Data/Residents.json"
 DISTRICTS = ("D1", "D2", "D3", "D4", "D5", "D6")
 RESIDENTS, VISITORS, FIRST = 250, 60, 24
 NEAR, SHARE = 100., .9        # m on foot, and how many live that close
-COPIES = 20.                  # m between two spots of work that share a model at the same hours
+COPIES = 20.                  # m between two spots of work that share a model on one shift, days.py looks at each part
 STAND = 15.                   # m between a first resident's workplace and the place where they stand today
 MAX_BYTES = 64 * 1024
 # The kinds and their models from "How people treat the hero". Kind and costume always agree.

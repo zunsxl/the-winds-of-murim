@@ -31,9 +31,10 @@ FRAME = {
     "Day": {"dawn": ("Home", False), "morning": ("Work", False), "afternoon": ("Work", False), "night": ("Bed", True)},
     "Late": {"dawn": ("Bed", True), "morning": ("Home", False), "afternoon": ("Work", False), "dusk": ("Work", False),
              "evening": ("Work", False), "night": ("Bed", True)},
-    "Night": {"morning": ("Bed", True), "midday": ("Bed", True), "afternoon": ("Home", False), "evening": ("Work", False),
-              "night": ("Work", True)},
+    "Night": {"morning": ("Bed", True), "midday": ("Bed", True), "afternoon": ("Home", False), "night": ("Work", True)},
 }
+# Parts at work, and how many of them may have an alternative. The post stays the place to find somebody.
+STEADY = {"Day": (("morning", "afternoon"), 1), "Late": (("afternoon", "dusk", "evening"), 2), "Night": ((), 0)}
 INDOORS = {"id": str, "name": str, "district": str, "lot": str, "open": list, "does": str}
 OUTDOORS = {**INDOORS, "atCm": list}
 SPOT, DOES = re.compile(r"D[1-6]-\w{1,61}"), re.compile(r"[A-Z][^.\n]{8,118}[^.\s]")
@@ -60,9 +61,9 @@ def close(a, b):
     return a.house == b.house or not (a.private or b.private) and math.dist(a.node.at, b.node.at) < COPIES
 
 
-def limit(part):
-    """Metres that somebody can walk into this part."""
-    return (SECONDS[part] - SLACK) * PACE
+def limit(part, away=False):
+    """Metres that somebody can walk into this part. An evening out ends no further from bed than a midday would."""
+    return (SECONDS["midday" if away and part == "night" else part] - SLACK) * PACE
 
 
 def after(part):
@@ -165,6 +166,11 @@ def entries(row, stops, people, listed):
         out += [f"resident {row['id']}: {text}" for text in own]
     if (n := sum(len(v) > 1 for v in day.values())) < CHANGES:
         out.append(f"resident {row['id']}: {n} parts have an alternative, at least {CHANGES} need one")
+    shift, most = STEADY[row["shift"]]
+    if sum(len(day[p]) > 1 for p in shift) > most:
+        out.append(f"resident {row['id']}: of {', '.join(shift)} at most {most} may have an alternative")
+    if row["shift"] == "Day" and "Home" not in (day["dusk"][0], day["evening"][0]):
+        out.append(f"resident {row['id']}: is usually out at dusk and in the evening, one of the two starts with Home")
     return out
 
 
@@ -178,7 +184,7 @@ def visit(row, part, host):
 
 
 def hours(rows, haunts):
-    """Haunts are used, only while they are open, and a room at somebody's work is open only while someone works there."""
+    """Haunts are used, only while they are open, and a room at somebody's work is open only while someone is sure to be there."""
     out, used, staff = [], set(), defaultdict(list)
     for row in rows:
         staff[row["workplace"]].append(row.get("day"))
@@ -190,8 +196,8 @@ def hours(rows, haunts):
     for name, haunt in haunts.items():
         crew = staff.get(haunt["lot"], [])
         if crew and all(map(readable, crew)):  # a missing day has its own line and could be the one that opens the door
-            out += [f"haunt {name}: nobody who works in {haunt['lot']} is there at {part}" for part in haunt["open"]
-                    if not any(day[part][0] == "Work" for day in crew)]
+            out += [f"haunt {name}: nobody who works in {haunt['lot']} is sure to be there at {part}" for part in haunt["open"]
+                    if not any(day[part] == ["Work"] for day in crew)]
         if name not in used:
             out.append(f"haunt {name}: nobody goes there")
     return out
@@ -210,8 +216,8 @@ def habitual(rows, plans):
 
 def walks(rows, plans):
     """Everybody gets to the next stop in time, and nine in ten of the habitual walks are short."""
-    out = [f"resident {row['id']}: {part} {a.entry} to {then} {b.entry} is {far:.0f} m, the limit is {limit(then):.0f} m"
-           for row in rows if row["id"] in plans for part, a, then, b, far in ways(row, plans[row["id"]]) if far > limit(then)]
+    out = [f"resident {row['id']}: {part} {a.entry} to {then} {b.entry} is {far:.0f} m, the limit is {limit(then, a.away):.0f} m"
+           for row in rows if row["id"] in plans for part, a, then, b, far in ways(row, plans[row["id"]]) if far > limit(then, a.away)]
     usual = habitual(rows, plans)
     long = Counter(who for who, far in usual if far > NEAR)
     if (close := len(usual) - sum(long.values())) < SHARE * len(usual):
@@ -221,7 +227,8 @@ def walks(rows, plans):
 
 
 def copies(rows, plans):
-    """Two people with one model stay COPIES apart on haunts and visits, even while one leaves and the other arrives."""
+    """Two people with one model stay COPIES apart all day. On haunts and visits also while one leaves and the other arrives:
+    only at home and at work may a copy follow the other, as when one constable relieves the next."""
     out, by = [], defaultdict(list)
     for row in rows:
         if row["id"] in plans:
@@ -232,7 +239,7 @@ def copies(rows, plans):
                 out += [f"residents {one} and {two} share model {model} and can meet: "
                         f"{part} {a.entry} and {then} {b.entry}, {math.dist(a.node.at, b.node.at):.0f} m apart"
                         for part in PARTS for then in PARTS if part == then or part == after(then) or then == after(part)
-                        for a in plans[one][part] for b in plans[two][then] if (a.away or b.away) and close(a, b)]
+                        for a in plans[one][part] for b in plans[two][then] if (part == then or a.away or b.away) and close(a, b)]
     return out
 
 
@@ -261,7 +268,7 @@ def reach(row, there, stops):
     for i, part in enumerate(PARTS):
         fixed = FRAME[row["shift"]].get(part, ("", False))[1]
         out[part] = None if fixed else all(metres(s, there) <= limit(part) for s in stops[PARTS[i - 1]]) and \
-            all(metres(there, s) <= limit(after(part)) for s in stops[after(part)])
+            all(metres(there, s) <= limit(after(part), there.away) for s in stops[after(part)])
     return out
 
 

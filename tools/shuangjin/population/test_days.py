@@ -13,14 +13,14 @@ ROWS, SITES, _, HAUNTS = check.load()
 PLACES = {p["id"]: p for p in SITES}
 LANDING, PORCH, SHOP = "D4-TeahouseLanding", "D4-06_R1", "D4-07_R1"
 MADE = {
-    83: (["Home", LANDING], ["Work"], ["Home", "@86"], ["Work", SHOP], ["Home", PORCH], ["Home"], ["Bed"]),
+    83: (["Home", LANDING], ["Work"], ["Home", LANDING], ["Work", SHOP], ["Home", PORCH], ["Home"], ["Bed"]),
     85: (["Home", LANDING], ["Bed"], ["Bed"], ["Home", SHOP], ["Home", PORCH], ["Work", "Home"], ["Work"]),
-    86: (["Bed"], ["Home", SHOP], ["Home"], ["Work", SHOP], ["Work", LANDING], ["Work", "Home"], ["Bed"]),
+    86: (["Bed"], ["Home", SHOP], ["Home", LANDING], ["Work", SHOP], ["Work"], ["Work", "@83"], ["Bed"]),
 }
 SPOTS = [
     {"id": LANDING, "name": "Teahouse landing", "district": "D4", "lot": "", "atCm": PLACES[LANDING]["atCm"],
-     "open": ["dawn", "dusk"], "does": "Watches the first boats from the steps"},
-    {"id": PORCH, "name": "Dumpling porch", "district": "D4", "lot": "D4-06", "open": ["afternoon", "dusk", "evening"],
+     "open": ["dawn", "midday"], "does": "Watches the first boats from the steps"},
+    {"id": PORCH, "name": "Dumpling porch", "district": "D4", "lot": "D4-06", "open": ["dusk"],
      "does": "Eats dumplings off the rail"},
     {"id": SHOP, "name": "Shop porch", "district": "D4", "lot": "D4-07", "open": ["morning", "afternoon"],
      "does": "Reads the notices by the door"},
@@ -84,9 +84,8 @@ class Lists(Made):
         self.assertOnly(f"resident 83: dusk: {PORCH} is there twice")
 
     def test_two_entries_for_one_place(self):
-        self.by[86]["room"] = PORCH
-        self.by[86]["day"]["dusk"].append(PORCH)
-        self.assertOnly(f"resident 86: dusk: {PORCH} is there twice")
+        self.by[86]["room"] = SHOP
+        self.assertOnly(f"resident 86: afternoon: {SHOP} is there twice")
 
     def test_three_alternatives_are_too_few(self):
         self.by[83]["day"]["afternoon"].pop()
@@ -97,7 +96,7 @@ class Shifts(Made):
     def test_the_habit_each_shift_starts_with(self):
         for who, part, first in ((83, "dawn", "Home"), (83, "morning", "Work"), (83, "afternoon", "Work"), (86, "morning", "Home"),
                                  (86, "afternoon", "Work"), (86, "dusk", "Work"), (86, "evening", "Work"),
-                                 (85, "afternoon", "Home"), (85, "evening", "Work")):
+                                 (85, "afternoon", "Home")):
             with self.subTest(f"{who} {part}"):
                 self.setUp()
                 self.by[who]["day"][part] = ["Home" if first == "Work" else "Work", first]
@@ -111,6 +110,20 @@ class Shifts(Made):
                 self.by[who]["day"][part].append("Home")
                 self.assertOnly(f"resident {who}: {part} Home: on the")
 
+    def test_the_post_is_not_deserted(self):
+        self.by[83]["day"]["morning"].append("Home")
+        self.assertOnly("resident 83: of morning, afternoon at most 1 may have an alternative")
+        self.setUp()
+        self.by[86]["day"]["dusk"].append("Home")
+        self.assertFault("resident 86: of afternoon, dusk, evening at most 2 may have an alternative")
+
+    def test_day_workers_usually_come_home(self):
+        self.by[83]["day"].update(dusk=[PORCH, "Home"])
+        self.assertEqual(self.found(), [])
+        self.by[86]["day"]["evening"][1] = "Home"
+        self.by[83]["day"]["evening"] = ["Work", "Home"]
+        self.assertOnly("resident 83: is usually out at dusk and in the evening")
+
     def test_nobody_sleeps_at_another_time(self):
         for who, part in ((83, "evening"), (86, "morning"), (85, "dawn")):
             with self.subTest(f"{who} {part}"):
@@ -121,19 +134,16 @@ class Shifts(Made):
 
 class Spots(Made):
     def test_a_haunt_that_is_shut(self):
-        self.spot[LANDING]["open"] = ["dawn"]
-        self.assertOnly(f"resident 86: dusk {LANDING}: is open only at dawn")
+        self.spot[SHOP]["open"] = ["afternoon"]
+        self.assertOnly(f"resident 86: morning {SHOP}: is open only at afternoon")
 
     def test_an_empty_shop(self):
         self.spot[PORCH]["open"].insert(0, "midday")
-        self.assertOnly(f"haunt {PORCH}: nobody who works in D4-06 is there at midday")
+        self.assertOnly(f"haunt {PORCH}: nobody who works in D4-06 is sure to be there at midday")
 
     def test_a_worker_who_is_there_only_now_and_then(self):
-        self.by[83]["day"]["dusk"] = ["Home", LANDING]
-        self.by[85]["day"]["dusk"] = ["Home", LANDING]
-        self.by[86]["day"]["morning"].append("Work")
-        self.spot[PORCH]["open"] = ["morning"]
-        self.assertFault(f"haunt {PORCH}: nobody who works in D4-06 is there at morning")
+        self.by[86]["day"].update(afternoon=["Work"], dusk=["Work", "Home"])
+        self.assertOnly(f"haunt {PORCH}: nobody who works in D4-06 is sure to be there at dusk")
 
     def test_a_haunt_nobody_visits(self):
         self.haunts.append({**self.spot[SHOP], "id": "D4-07_R2"})
@@ -177,13 +187,13 @@ class Spots(Made):
 
 class Visits(Made):
     def test_only_friends(self):
-        self.by[83]["ties"][0]["type"] = "Quarrel"
-        self.assertOnly("resident 83: midday @86: is no friend")
+        next(t for t in self.by[86]["ties"] if t["to"] == 83)["type"] = "Quarrel"
+        self.assertOnly("resident 86: evening @83: is no friend")
 
     def test_a_friend_who_may_be_out(self):
-        self.by[86]["day"]["midday"].append(LANDING)
-        self.spot[LANDING]["open"].insert(1, "midday")
-        self.assertOnly(f"resident 83: midday @86: may be out, their midday is Home, {LANDING}")
+        self.by[83]["day"]["evening"].append(LANDING)
+        self.spot[LANDING]["open"].append("evening")
+        self.assertOnly(f"resident 86: evening @83: may be out, their evening is Home, {LANDING}")
 
     def test_a_friend_at_work(self):
         self.by[83]["day"]["dusk"].append("@86")
@@ -205,9 +215,17 @@ class Walks(Made):
         """184 m is short enough for a morning or an afternoon, and too long for the midday and the dusk that follow."""
         self.far("D3-27_R1")
         found = self.found()
-        self.assertEqual(sum("afternoon D3-27_R1 to dusk" in f and "the limit is 168 m" in f for f in found), 6, found)
-        self.assertEqual(sum("morning D3-27_R1 to midday Home" in f for f in found), 1, found)
+        self.assertEqual(sum("afternoon D3-27_R1 to dusk" in f and "the limit is 168 m" in f for f in found), 5, found)
+        self.assertEqual(sum("morning D3-27_R1 to midday" in f for f in found), 2, found)
         self.assertEqual(len(found), 7, found)
+
+    def test_an_evening_out_ends_near_the_bed(self):
+        """184 m again. Work may lie further away than an evening out."""
+        self.assertEqual([round(days.limit("night", away)) for away in (False, True)], [546, 168])
+        self.haunts.append({**self.spot[SHOP], "id": "D3-27_R1", "lot": "D3-27", "district": "D3", "open": ["evening"]})
+        self.by[83]["day"]["evening"].append("D3-27_R1")
+        self.by[86]["day"]["evening"][1] = "Home"
+        self.assertOnly("resident 83: evening D3-27_R1 to night Bed is 184 m, the limit is 168 m")
 
     def test_the_night_leads_into_the_next_dawn(self):
         self.haunts.append({**self.spot[LANDING], "id": "D4-14_R1", "lot": "D4-14", "open": ["dawn"]})
@@ -227,7 +245,7 @@ class Walks(Made):
 class Copies(Made):
     def test_a_visit_to_a_copy(self):
         self.by[83]["model"] = self.by[86]["model"]
-        self.assertFault("residents 83 and 86 share model 8 and can meet: midday @86 and midday Home")
+        self.assertFault("residents 83 and 86 share model 8 and can meet: evening Home and evening @83")
 
     def test_a_copy_at_work_beside_the_haunt(self):
         self.by[83]["model"] = self.by[86]["model"]
@@ -240,7 +258,7 @@ class Copies(Made):
             with self.subTest(part):
                 for who, when in ((83, "dawn"), (85, part)):
                     self.by[who]["day"] = {p: [LANDING if p == when else "Work"] for p in days.PARTS}
-                meet = [f for f in self.found() if "can meet" in f]
+                meet = [f for f in self.found() if "can meet" in f and LANDING in f]
                 text = f"residents 83 and 85 share model 14 and can meet: dawn {LANDING} and {part} {LANDING}, 0 m apart"
                 self.assertEqual(meet, [text] if part in ("night", "dawn", "morning") else [])
 
@@ -253,11 +271,19 @@ class Copies(Made):
                 there = here._replace(entry=private or "D4-Elsewhere", house="D4-Elsewhere", node=here.node._replace(at=(x + east, *rest)))
                 self.assertEqual(days.close(here, there), close)
 
-    def test_home_and_work_have_their_own_rules(self):
+    def test_two_shifts_at_one_post(self):
+        """Late and Night can share an evening. Relieving each other at the end of a part is fine."""
+        self.by[86].update(model=self.by[85]["model"], workplace="D4-05", room=self.by[85]["room"])
+        meet = "residents 85 and 86 share model 14 and can meet: evening Work and evening Work, 0 m apart"
+        self.assertFault(meet)
+        self.by[85]["day"]["evening"] = [SHOP]
+        text = " | ".join(self.found())
+        self.assertNotIn("evening Work and evening Work", text)
+        self.assertNotIn("night Work and evening Work", text)
+
+    def test_a_copy_at_work_in_the_house_of_the_other(self):
         self.by[83]["model"] = self.by[85]["model"]
-        for who in (83, 85):
-            self.by[who]["day"] = {p: ["Work", "Home"] for p in days.PARTS}
-        self.assertNotIn("can meet", " | ".join(self.found()))
+        self.assertFault("residents 83 and 85 share model 14 and can meet: afternoon Work and afternoon Home")
 
 
 class Near(Made):
@@ -268,14 +294,15 @@ class Near(Made):
         text = self.table(83)
         self.assertIn("83 Luo Suwen, innkeeper, Day shift, model 5", text[0])
         self.assertIn("Friend @86", text[2])
-        self.assertIn("sure to be at home: midday", text[2])
+        self.assertIn("sure to be at home: never", text[2])
+        self.assertTrue(any("@83" in line and line.endswith("sure to be at home: evening") for line in self.table(86)))
         self.assertEqual([line.split()[9] for line in text[-3:]], [PORCH, SHOP, LANDING])
-        self.assertEqual(text[-3].split()[2:9], ["(ok)", "(ok)", "(ok)", "ok", "ok", "ok", "."])
+        self.assertEqual(text[-3].split()[2:9], ["(ok)", "(ok)", "(ok)", "(ok)", "ok", "(ok)", "."])
 
     def test_without_a_day(self):
         del self.by[85]["day"]
         self.assertIn("there is no day yet", " ".join(self.table(85)))
-        self.assertEqual(self.table(85)[-1].split()[2:9], ["ok", ".", ".", "(ok)", "ok", "(ok)", "."])
+        self.assertEqual(self.table(85)[-1].split()[2:9], ["ok", ".", ".", "(ok)", "(ok)", "(ok)", "."])
 
 
 if __name__ == "__main__":

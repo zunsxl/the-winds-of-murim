@@ -34,11 +34,11 @@ FRoutineRow ReadRoutineRow(const FJsonObject& From)
 	};
 	FString Workplace;
 	Need(MurimResidentJson::ReadWhole(From, TEXT("id"), Routine.ResidentId), TEXT("id"));
-	Need(From.TryGetStringField(TEXT("name"), Routine.Name), TEXT("name"));
-	Need(From.TryGetStringField(TEXT("household"), Out.Household), TEXT("household"));
-	Need(From.TryGetStringField(TEXT("bed"), Out.Bed), TEXT("bed"));
-	Need(From.TryGetStringField(TEXT("workplace"), Workplace), TEXT("workplace"));
-	Need(From.TryGetStringField(TEXT("room"), Out.Post), TEXT("room"));
+	Need(MurimResidentJson::ReadString(From, TEXT("name"), Routine.Name), TEXT("name"));
+	Need(MurimResidentJson::ReadString(From, TEXT("household"), Out.Household), TEXT("household"));
+	Need(MurimResidentJson::ReadString(From, TEXT("bed"), Out.Bed), TEXT("bed"));
+	Need(MurimResidentJson::ReadString(From, TEXT("workplace"), Workplace), TEXT("workplace"));
+	Need(MurimResidentJson::ReadString(From, TEXT("room"), Out.Post), TEXT("room"));
 	Out.Post = Out.Post.IsEmpty() ? Workplace : Out.Post;
 
 	const TSharedPtr<FJsonObject>* Day = nullptr;
@@ -46,67 +46,95 @@ FRoutineRow ReadRoutineRow(const FJsonObject& From)
 	Need(bDay, TEXT("day"));
 	for (int32 Part = 0; bDay && Part < MurimDayParts; ++Part)
 	{
-		Need((*Day)->TryGetStringArrayField(DayFields[Part], Routine.Places[Part]), DayFields[Part]);
+		Need(MurimResidentJson::ReadStrings(**Day, DayFields[Part], Routine.Places[Part]), DayFields[Part]);
 	}
 	return Out;
 }
 
-bool ReadDistrict(const FString& Path, const FString& File, TArray<FRoutineRow>& InOutRows, FString& OutFault)
+/** Adds the rows of one file, or says in one warning why the file as a whole is no good. */
+bool ReadRows(const FString& Folder, const FString& File, TArray<TSharedPtr<FJsonValue>>& InOutRows)
 {
 	TSharedPtr<FJsonObject> Root;
-	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(Path, File, Root, OutFault))
-	{
-		return false;
-	}
+	FString Fault;
 	int32 Schema = 0;
 	const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
-	if (!MurimResidentJson::ReadWhole(*Root, TEXT("schemaVersion"), Schema) || Schema != 1)
+	if (UMurimConfigFileLoader::LoadBoundedJsonFromDisk(Folder / File, File, Root, Fault))
 	{
-		OutFault = TEXT("invalid or missing schemaVersion");
+		if (!MurimResidentJson::ReadWhole(*Root, TEXT("schemaVersion"), Schema) || Schema != 1)
+		{
+			Fault = TEXT("invalid or missing schemaVersion");
+		}
+		else if (!Root->TryGetArrayField(TEXT("rows"), Rows) || !Rows || Rows->Num() > MurimResidentJson::MostRows)
+		{
+			Fault = TEXT("invalid or missing rows");
+		}
+	}
+	if (!Fault.IsEmpty())
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Config '%s' failed validation (%s); no resident has a day."), *File,
+		       *Fault);
 		return false;
 	}
-	if (!Root->TryGetArrayField(TEXT("rows"), Rows) || !Rows || Rows->Num() > MurimResidentJson::MostRows)
-	{
-		OutFault = TEXT("invalid or missing rows");
-		return false;
-	}
-	for (const TSharedPtr<FJsonValue>& Row : *Rows)
-	{
-		const TSharedPtr<FJsonObject>* Object = nullptr;
-		InOutRows.Add(Row.IsValid() && Row->TryGetObject(Object) ? ReadRoutineRow(**Object) : FRoutineRow{});
-	}
+	InOutRows.Append(*Rows);
 	return true;
 }
 
-/** Turns the entries into place ids. Homes knows every household as "@" and the number of somebody who lives there. */
-void ResolvePlaces(FRoutineRow& Row, const TMap<FString, FString>& Homes)
+/** Where the entries that are not a person's own lead to. */
+struct FKnownPlaces
 {
-	for (TArray<FString>& Places : Row.Routine.Places)
+	TMap<FString, FString> Homes; // Every household by "@" and the number of somebody who lives there
+	TSet<FString> Haunts;
+};
+
+/** The place id of an entry, empty if it leads nowhere. */
+FString ResolvePlace(const FString& Entry, const FRoutineRow& Row, const FKnownPlaces& Known)
+{
+	if (Entry == TEXT("Bed"))
 	{
-		for (FString& Place : Places)
+		return Row.Bed;
+	}
+	if (Entry == TEXT("Home"))
+	{
+		return Row.Household;
+	}
+	if (Entry == TEXT("Work"))
+	{
+		return Row.Post;
+	}
+	if (Entry.StartsWith(TEXT("@")))
+	{
+		return Known.Homes.FindRef(Entry);
+	}
+	const FString* const Haunt = Known.Haunts.Find(Entry);
+	return Haunt ? *Haunt : FString();
+}
+
+/** Turns the entries into place ids. An alternative that leads nowhere is dropped, a habit costs the person the day. */
+void ResolvePlaces(FRoutineRow& Row, const FKnownPlaces& Known, TArray<FString>& OutWarnings)
+{
+	FMurimResidentRoutine& Routine = Row.Routine;
+	for (int32 Part = 0; Part < MurimDayParts && Routine.Unreadable.IsEmpty(); ++Part)
+	{
+		TArray<FString> Places;
+		for (const FString& Entry : Routine.Places[Part])
 		{
-			if (Place.StartsWith(TEXT("@")))
+			const FString Place = ResolvePlace(Entry, Row, Known);
+			if (!Place.IsEmpty())
 			{
-				const FString* const Home = Homes.Find(Place);
-				if (!Home && Row.Routine.Unreadable.IsEmpty())
-				{
-					Row.Routine.Unreadable = Place + TEXT(" is nobody");
-				}
-				Place = Home ? *Home : FString();
+				Places.Add(Place);
+				continue;
 			}
-			else if (Place == TEXT("Bed"))
+			const FString Fault = FString::Printf(TEXT("%s, %s is %s"), DayFields[Part], *Entry,
+			                                      Entry.StartsWith(TEXT("@")) ? TEXT("nobody") : TEXT("no place"));
+			if (Places.IsEmpty())
 			{
-				Place = Row.Bed;
+				Routine.Unreadable = Fault;
+				break;
 			}
-			else if (Place == TEXT("Home"))
-			{
-				Place = Row.Household;
-			}
-			else if (Place == TEXT("Work"))
-			{
-				Place = Row.Post;
-			}
+			OutWarnings.Add(
+			    FString::Printf(TEXT("%02d %s: %s and is dropped"), Routine.ResidentId, *Routine.Name, *Fault));
 		}
+		Routine.Places[Part] = MoveTemp(Places);
 	}
 }
 } // namespace
@@ -118,34 +146,60 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
 	const FString Folder = OverrideFolder.IsEmpty()
 	                           ? UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::PopulationFolder)
 	                           : OverrideFolder;
-	TArray<FRoutineRow> Rows;
+	TArray<TSharedPtr<FJsonValue>> ResidentRows;
+	TArray<TSharedPtr<FJsonValue>> HauntRows;
 	for (int32 District = 1; District <= Districts; ++District)
 	{
-		const FString File = FString::Printf(TEXT("Residents_D%d.json"), District);
-		FString Fault;
-		if (!ReadDistrict(Folder / File, File, Rows, Fault))
+		if (!ReadRows(Folder, FString::Printf(TEXT("Residents_D%d.json"), District), ResidentRows))
 		{
-			UE_LOG(LogMurimGame, Warning, TEXT("Config '%s' failed validation (%s); no resident has a day."), *File,
-			       *Fault);
 			return false;
 		}
 	}
-	TMap<FString, FString> Homes;
-	for (const FRoutineRow& Row : Rows)
+	if (!ReadRows(Folder, TEXT("Haunts.json"), HauntRows))
 	{
-		Homes.Add(FString::Printf(TEXT("@%d"), Row.Routine.ResidentId), Row.Household);
+		return false;
+	}
+
+	FKnownPlaces Known;
+	for (const TSharedPtr<FJsonValue>& Value : HauntRows)
+	{
+		const TSharedPtr<FJsonObject>* Object = nullptr;
+		FString Id;
+		if (Value.IsValid() && Value->TryGetObject(Object) && MurimResidentJson::ReadString(**Object, TEXT("id"), Id))
+		{
+			Known.Haunts.Add(Id);
+		}
+	}
+	TArray<FRoutineRow> Rows;
+	for (const TSharedPtr<FJsonValue>& Value : ResidentRows)
+	{
+		const TSharedPtr<FJsonObject>* Object = nullptr;
+		const FRoutineRow& Row =
+		    Rows.Add_GetRef(Value.IsValid() && Value->TryGetObject(Object) ? ReadRoutineRow(**Object) : FRoutineRow{});
+		const FString Visit = FString::Printf(TEXT("@%d"), Row.Routine.ResidentId);
+		// The first one counts, as in the validator
+		if (Row.Routine.ResidentId >= 1 && !Row.Household.IsEmpty() && !Known.Homes.Contains(Visit))
+		{
+			Known.Homes.Add(Visit, Row.Household);
+		}
+	}
+
+	TArray<FString> Warnings;
+	if (Rows.IsEmpty())
+	{
+		Warnings.Add(TEXT("the files hold no rows"));
 	}
 	for (FRoutineRow& Row : Rows)
 	{
-		ResolvePlaces(Row, Homes);
+		ResolvePlaces(Row, Known, Warnings);
 		OutRoutines.Add(MoveTemp(Row.Routine));
 	}
 	const FMurimConfigValidationResult Checked = MurimResidentRoutineValidator::ValidateRoutines(OutRoutines, Clock);
-	if (!Checked.Warnings.IsEmpty())
+	Warnings.Append(Checked.Warnings);
+	if (!Warnings.IsEmpty())
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("Config '%s': %d of %d residents have a day. %s"),
-		       MurimDataFiles::PopulationFolder, OutRoutines.Num(), Rows.Num(),
-		       *FString::Join(Checked.Warnings, TEXT("; ")));
+		       MurimDataFiles::PopulationFolder, OutRoutines.Num(), Rows.Num(), *FString::Join(Warnings, TEXT("; ")));
 	}
 	return Checked.bValid;
 }

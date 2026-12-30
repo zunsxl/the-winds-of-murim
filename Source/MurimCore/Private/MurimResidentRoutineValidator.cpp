@@ -8,6 +8,20 @@ constexpr int32 MostPlaces = 4;
 constexpr int32 MostPlaceIdChars = 64;
 constexpr int32 LeastVaryingParts = 4; // With fewer, the habit is no longer the usual place
 
+/** Why no day can be planned by this clock, or nullptr. */
+const TCHAR* FindFault(const FMurimClockConfig& Clock)
+{
+	if (Clock.TicksPerGameHour <= 0 || Clock.DaysPerSeason <= 0 || Clock.SeasonsPerYear <= 0)
+	{
+		return TEXT("the clock has an hour, season or year without length");
+	}
+	if (Clock.TicksPerGameDay != int64{24} * Clock.TicksPerGameHour)
+	{
+		return TEXT("the clock's day is not 24 of its hours long");
+	}
+	return nullptr;
+}
+
 /** What is wrong with the places of one part, or nullptr. */
 const TCHAR* FindFault(const TArray<FString>& Places)
 {
@@ -37,6 +51,11 @@ const TCHAR* FindFault(const TArray<FString>& Places)
 bool MurimResidentRoutineValidator::IsValidRoutine(const FMurimResidentRoutine& Routine, const FMurimClockConfig& Clock,
                                                    FString& OutFault)
 {
+	if (const TCHAR* Fault = FindFault(Clock))
+	{
+		OutFault = Fault;
+		return false;
+	}
 	if (!Routine.Unreadable.IsEmpty() || Routine.ResidentId < 1)
 	{
 		OutFault = Routine.Unreadable.IsEmpty() ? TEXT("id") : Routine.Unreadable;
@@ -66,10 +85,10 @@ MurimResidentRoutineValidator::ValidateRoutines(TArray<FMurimResidentRoutine>& I
                                                 const FMurimClockConfig& Clock)
 {
 	FMurimConfigValidationResult Result;
-	if (Clock.TicksPerGameDay != 24 * Clock.TicksPerGameHour)
+	if (const TCHAR* Fault = FindFault(Clock))
 	{
 		Result.bValid = false;
-		Result.Warnings.Add(TEXT("the clock's day is not 24 of its hours long"));
+		Result.Warnings.Add(Fault);
 		InOutRoutines.Reset();
 		return Result;
 	}

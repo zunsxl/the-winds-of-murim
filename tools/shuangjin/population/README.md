@@ -54,7 +54,7 @@ Every rule and number is in [`check.py`](check.py), and in [`days.py`](days.py) 
 
 - Every resident has a real bed of their own, a workplace that exists and a way on foot to work and to everyone they know.
 - Nine in ten live within 100 m of work. [`walk.py`](walk.py) measures from the bed to the spot of work, through rooms, stairs, streets and bridges, and errs on the long side.
-- No household has a model twice. No workplace has a model twice at the same hours, and copies at work are at least 20 m apart.
+- No household has a model twice. No workplace has a model twice on one shift, and copies at work are at least 20 m apart. Where a late shift and a night shift share an evening, the rule for the days below keeps copies apart.
 - The pilot, the temple attendant and the watchman serve four times each, every other model at most 14 times.
 - Only the watch, constables, signal keepers, inns and the den work at night.
 - Frail people, and only they, show a stick, a bent back or a slow step in their habit.
@@ -64,11 +64,13 @@ For the days:
 
 - The shift sets the frame. Whoever works by day starts at home, works in the morning and the afternoon and sleeps at night. Late and Night have their own frame, and nobody is in bed at any other time.
 - At least four parts of a day have an alternative, and no part names one place twice.
-- A haunt is a real room or a spot outdoors that can be reached. Somebody goes there, and only while it is open. A room at somebody's work is open only in parts that one of the people there usually spends at work.
-- People visit friends only, and only in a part that the friend always spends at home.
-- Every possible walk from one part into the next, the night into the dawn included, ends in time. The limit is the real time of the part less a minute, at 1.4 m/s: 168 m into dawn, midday and dusk, 420 m into morning and evening, 546 m into afternoon and night.
+- The post is not deserted. Whoever works by day may be elsewhere in the morning or in the afternoon, never in both, and a late worker in at most two of afternoon, dusk and evening.
+- Whoever works by day is usually at home at dusk, in the evening or both.
+- A haunt is a real room or a spot outdoors that can be reached. Somebody goes there, and only while it is open. A room at somebody's work is open only in parts that at least one of the people there always spends at work. Around the hour, while shifts change, it can still be empty for up to 20 game minutes and the way there.
+- People visit friends only, and only in a part that the friend always spends at home. A guest can be up to 20 game minutes early, too.
+- Every possible walk from one part into the next, the night into the dawn included, ends in time. The limit is the real time of the part less a minute, at 1.4 m/s: 168 m into dawn, midday and dusk, 420 m into morning and evening, 546 m into afternoon and night. An evening out ends at most 168 m from bed. Only the way home from work may be longer.
 - Nine in ten walks from habit to habit are at most 100 m. Staying where one is counts as a walk of 0 m.
-- Two people with one model are never in one building, nor within 20 m of each other, in the same or the next part, if one of them is on a haunt or a visit. Homes next door do not count for the 20 m. On the way from one place to the next copies can still pass each other.
+- Two people with one model are never in one building, nor within 20 m of each other, in the same part. If one of them is on a haunt or a visit, that holds for the next part as well. At home and at work a copy may follow the other, as when one constable relieves the next. Homes next door do not count for the 20 m. On the way from one place to the next copies can still pass each other.
 
 Whoever is at home, or visits somebody, is measured at the bed. That is the far end of the house.
 

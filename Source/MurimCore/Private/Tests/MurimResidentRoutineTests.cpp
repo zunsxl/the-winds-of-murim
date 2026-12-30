@@ -434,6 +434,28 @@ bool FMurimRoutineValidatorTest::RunTest(const FString&)
 	Clock = FMurimClockConfig{};
 	Clock.TicksPerGameDay += 1;
 	TestEqual(TEXT("T-CORE-48 a clock without 24 even hours is refused"), CountValid(Clock, 7), 0);
+
+	// Hour, day, season and year. The last hour is so long that 24 of them only make 8 ticks in 32 bits.
+	const int32 BadClocks[][4] = {{0, 0, 6, 4},         {-1800, -43200, 6, 4}, {1800, 43200, 0, 4},
+	                              {1800, 43200, -6, 4}, {1800, 43200, 6, 0},   {1800, 43200, 6, -4},
+	                              {1800, 43201, 6, 4},  {1800, 0, 6, 4},       {178956971, 8, 6, 4}};
+	for (const int32(&Bad)[4] : BadClocks)
+	{
+		Clock = FMurimClockConfig{};
+		Clock.TicksPerGameHour = Bad[0];
+		Clock.TicksPerGameDay = Bad[1];
+		Clock.DaysPerSeason = Bad[2];
+		Clock.SeasonsPerYear = Bad[3];
+		const FString Which = FString::Printf(TEXT("T-CORE-48 clock %d %d %d %d "), Bad[0], Bad[1], Bad[2], Bad[3]);
+		FString Fault;
+		TestFalse(Which + TEXT("plans nobody's day"),
+		          MurimResidentRoutineValidator::IsValidRoutine(MakeRoutine(1, 7), Clock, Fault));
+		TestTrue(Which + TEXT("is what is at fault"), Fault.StartsWith(TEXT("the clock")));
+		TArray<FMurimResidentRoutine> People = {MakeRoutine(1, 7), MakeRoutine(2, 7)};
+		const FMurimConfigValidationResult Result = MurimResidentRoutineValidator::ValidateRoutines(People, Clock);
+		TestTrue(Which + TEXT("leaves nobody"), !Result.bValid && People.IsEmpty());
+		TestEqual(Which + TEXT("is the only warning"), FString::Join(Result.Warnings, TEXT("; ")), Fault);
+	}
 	return !HasAnyErrors();
 }
 
