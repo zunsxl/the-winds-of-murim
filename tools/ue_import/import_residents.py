@@ -841,7 +841,7 @@ def check_vertices(materials, need):
     seat, legs, things = {name: SEAT + k for k, name in enumerate(materials.SEAT_PARTS)}, wanted.legs_code(), wanted.code()
     for family in materials.BUILDERS:
         slots, last, before = vertex_inputs(materials.master(family))
-        right = {'SlimLegs': SLIM, 'Resident': SLIM + 1, **(seat if family in RAINED else {}), **({'Aside': ASIDE} if family in ('Tile', 'Card') else {})}
+        right = {'SlimLegs': SLIM, 'Resident': SLIM + 1, **seat, **({'Aside': ASIDE} if family in ('Tile', 'Card') else {})}
         need(slots == right, f'{family} moves its vertices by {slots} instead of {right}')
         need(last == wanted.STEPS and [code in before for code in (wanted.SEAT, things, legs)] == [family in RAINED, family in ('Tile', 'Card'), family == 'Tile'],
              f'{family} was built from other rules. Build it again with --masters {family}')

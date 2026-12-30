@@ -67,7 +67,7 @@ LIVE = {
     'Stumble': dict(length=360, orders=tuple((90 * k, f'Stumble {side}') for k, side in enumerate(('front', 'back', 'left', 'right')))),
     'Work': dict(length=190, orders=((0, 'Work'), (140, 'Rest'))),
     'Sweep': dict(bare=True, length=190, orders=((0, 'Sweep'), (140, 'Rest'))),
-    'PickUp': dict(bare=True, length=200, orders=((0, 'PickUp'), (100, 'PutDown'))),
+    'PickUp': dict(bare=True, length=300, orders=((0, 'PickUp'), (100, 'PutDown'), (190, '?PutOn'))),
     'TakeOff': dict(bare=True, length=120, orders=((0, 'TakeOff'), (20, 'PutOn'))),
     'Salute': dict(length=90, orders=((0, 'Salute'),)),
     'GestureOut': dict(length=190, orders=((0, 'GestureOut'), (140, 'Rest'))),
