@@ -16,19 +16,19 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 9645,
+   "instructions": 9889,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 2801,
+   "instructions": 2804,
    "samplers": 3,
    "wet": true
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1484,
+   "instructions": 1502,
    "samplers": 3,
    "wet": true
   },
@@ -40,7 +40,7 @@
   },
   "Card": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Card",
-   "instructions": 1160,
+   "instructions": 1164,
    "samplers": 3,
    "wet": true
   },
@@ -102,12 +102,12 @@
    "16": "LookModel"
   },
   "parents": {
-   "Body": "247828209448c281a9fb3d5f6d4f0c0d21b1354dac3e101b5efd87e1b3b8df76",
-   "Tile": "0c8acc964eaaa4b2942b4ebde8fd7a0009a44d233e6fdcb76f3c6df4076eef3d",
-   "Lock": "247828209448c281a9fb3d5f6d4f0c0d21b1354dac3e101b5efd87e1b3b8df76",
-   "Card": "247828209448c281a9fb3d5f6d4f0c0d21b1354dac3e101b5efd87e1b3b8df76"
+   "Body": "3d3b4cd7382bdd08aa21440f8fd5b91384aa40edd1dc32d3a79d23f24e943b1f",
+   "Tile": "bc8c621971911a026b4068e1abf97b9523d263b67887dc24b950e6b719536f47",
+   "Lock": "3d3b4cd7382bdd08aa21440f8fd5b91384aa40edd1dc32d3a79d23f24e943b1f",
+   "Card": "0a79e4c086e19b15c218239c99c91f4eab208892c672726ba1aab153ea3fa0cc"
   },
-  "charts": "2ab0fefe7030633762a6c3e915b51b5df48f3f09c6b57ae2167f326fcb958499",
+  "charts": "4638f60608364eee3bcbcb10eaa888fddcb5cf374845dfa0e0d76890ecfeb80d",
   "masks": {
    "Porter": "30ff3d90421be1d9ad109b3885ed081a13d21d716acb94414577b090b2500483",
    "Pilot": "e0c91736dcbf2514b7c063cb0b081eaabd962e29360b64cddfc9c63537bf2922",
@@ -126,7 +126,7 @@
    "Instructor": "1ef74fd4a112df7257f00f3d91e5553126209599df293b105394debf2891f5bc",
    "Escort": "b339cd5e166c46185d637290cfd74d8b06a32e33871d58bf55b4f992a70a038d",
    "Orchard": "08413960e83ac94cfccb867cfa2252046d336fce01b36e774c83f8da750c9f59",
-   "Weaver": "ce5ac016af38df4652ea2ed78171f97f41251467aac3ebaaef2dfafed079acf9",
+   "Weaver": "a11d6c57fc303403ad01671bb7fc3e872b7fafb62d4caec96d0930b25cd37d20",
    "Mender": "45bf89c67e13b7dbf0510b91f5cb1fb9e52f27287a35b6d6c4fcede8b4966bbd",
    "WaterCarrier": "ba4963f8b102e97f6c94f4100559b70c3ae1fe8c655dc458e9c894ac1d613e8e",
    "Florist": "b0f4c09e835ffee3feb0034f5ce189bb8beb94b2a5c5d659c06f17b679561f7a",

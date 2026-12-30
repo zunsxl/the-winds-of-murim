@@ -167,9 +167,9 @@ def check_colours(rows):
             if field < MIN_MAIN or pair < MIN_PAIR:
                 raise ValueError(f"looks {other} and {who} on model {model} are too close "
                                  f"(main {field:.2f}, main and layer {pair:.2f})")
-            # On long coats, trousers and linings barely show. Preserve
+            # Long coats and work aprons can hide the second cloth. Preserve
             # contrast at the chest even when the lower panels also change.
-            if model in (9, 11, 12) and other > check.FIRST:
+            if model in (3, 7, 8, 9, 11, 12, 15, 20) and other > check.FIRST:
                 if not contrasts_at_night(row, rows[other - 1]):
                     raise ValueError(f"looks {other} and {who} lose contrast in lantern light")
             closest_main, closest_pair = min(closest_main, field), min(closest_pair, pair)

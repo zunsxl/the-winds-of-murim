@@ -2,12 +2,14 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "RenderingThread.h"
@@ -49,6 +51,16 @@ const FAutoConsoleCommandWithWorldAndArgs
                         TEXT("Walk to a surveyed destination. Example: murim.Residents.Walk 1 D4-02_Training"),
                         FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RequestResidentWalk), ECVF_Cheat);
 
+// A wardrobe preview swaps colour, silhouette and scale instantly. Reprojecting the
+// last frame can leave the previous person's load floating against their replacement.
+void CutLookPreview(UWorld* World)
+{
+	if (APlayerController* Viewer = World->GetFirstPlayerController(); Viewer && Viewer->PlayerCameraManager)
+	{
+		Viewer->PlayerCameraManager->SetGameCameraCutThisFrame();
+	}
+}
+
 void PreviewResidentLook(const TArray<FString>& Args, UWorld* World)
 {
 	auto* People = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
@@ -57,11 +69,12 @@ void PreviewResidentLook(const TArray<FString>& Args, UWorld* World)
 		if (Args[0] == TEXT("reset"))
 		{
 			People->ResetLooks();
+			CutLookPreview(World);
 			return;
 		}
 		int32 Id = 0;
 		if (Args[0].IsNumeric() && LexTryParseString(Id, *Args[0]) && FString::FromInt(Id) == Args[0] &&
-		    People->ApplyLook(Id))
+		    MurimResidentDev::SetLook(World, Id) != INDEX_NONE)
 		{
 			return;
 		}
@@ -145,6 +158,7 @@ int32 MurimResidentDev::SetLook(UWorld* World, int32 LookId)
 	auto* People = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
 	if (People && LookId >= 1 && LookId <= FMurimResidentLooks::Count && People->ApplyLook(LookId))
 	{
+		CutLookPreview(World);
 		for (const AMurimResidentActor* Person : People->GetResidents())
 		{
 			if (IsValid(Person) && Person->GetLookId() == LookId)

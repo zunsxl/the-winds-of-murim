@@ -863,7 +863,7 @@ def lock():
     da, hrt, flow = (g.texture(tag, flat(tag), uv) for tag in ('DA', 'HRT', 'FLOW'))
     dye, wet, raw = Dye(g), wetness(g), g.node('VertexColor')
     share, ashen = Wire(raw, 'A'), g.scalar('Ashen', 0.)
-    variant = WARDROBE.LOCK_SPAN + WARDROBE.LOCK if WARDROBE else ''
+    variant = WARDROBE.resident_hair.LOCK_SPAN + WARDROBE.resident_hair.LOCK if WARDROBE else ''
     inputs = dict(Mode=WARDROBE.channel(g, 12), Model=WARDROBE.channel(g, 16)) if WARDROBE else {}
     # The dye's alpha is the share of grey strands. A strand is grey when its ID falls below it.
     # The first few are only part grey, or they would flash white on black. Same recipe as hair.py uses in Blender.

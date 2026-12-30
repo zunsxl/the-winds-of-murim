@@ -36,6 +36,7 @@ RESERVED = {
     15: ("sleeve end",),
     16: ("neckband", "throat cloth"),
     17: ("cuff hem",),
+    18: ("ash collar",),
     20: ("cuff hem",),
     21: ("flax collar", "sleeve turn"),
     24: ("neckband",),
@@ -47,6 +48,11 @@ def role(model, piece):
     name = piece.lower()
     if any(word in name for word in RESERVED.get(model, ())):
         return "keep"
+    if model == 14 and name in ("trouser leg_l", "trouser leg_r"):
+        # Keep the long apron distinct from the coat and both woven legs.
+        return "main"
+    if model == 14 and name in ("coat skirt back left", "coat skirt back right"):
+        return "layer"
     if model == 11:
         # Each of these six skirt panels joins the padded chest under
         # the belt. Only the red vent lining shows between them.

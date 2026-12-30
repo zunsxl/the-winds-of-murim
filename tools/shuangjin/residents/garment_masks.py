@@ -63,7 +63,7 @@ GARMENTS = {
     "Instructor": ("coat collar", "shirt trousers", "sash"),
     "Escort": ("tunic", "shirt arm_wraps under_coat trousers", "facing scarf sash"),
     "Orchard": ("jacket", "shirt apron trousers", "sash"),
-    "Weaver": ("jacket", "apron skirt", "collar cuffs sash band"),
+    "Weaver": ("jacket", "apron skirt", "cuffs sash band"),  # r18.EDGE keeps the painted ash collar
     "Mender": ("jacket", "shirt skirt trousers", "cuffs collar ties sash"),
     "WaterCarrier": ("shirt", "trousers", "sash"),
     "Florist": ("jacket", "apron skirt", "collar under_sash sash"),

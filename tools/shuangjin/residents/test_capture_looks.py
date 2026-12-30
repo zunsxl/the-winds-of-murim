@@ -122,10 +122,11 @@ class LookCaptures(unittest.TestCase):
             args, _, digest, details = looks.request(["--details", "--check"])
         self.assertTrue(args.check)
         self.assertEqual(digest, self.digest)
-        self.assertEqual(len(details), 360 + 30)
+        self.assertEqual(len(details), 360 + 2 * len(looks.outfits.OPTIONAL_LOAD_MODELS))
         self.assertEqual(len({looks.picture(s) for s in details}), len(details))
         items = [s for s in details if s["view"] == "load"]
-        self.assertEqual(len(items), 30)
+        self.assertEqual(len(items), 28)
+        self.assertFalse(any(s["id"] == 17 for s in items))
         self.assertEqual({s["id"] for s in items}, looks.outfits.OPTIONAL_LOAD_MODELS)
         for model, _, light, full in looks.samples(self.rows):
             if model not in looks.LOAD_CAMERAS:

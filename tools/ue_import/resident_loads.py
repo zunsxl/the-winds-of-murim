@@ -4,7 +4,8 @@ resident_wardrobe.tile evaluates this on Tile vertices. All three corners of a
 triangle must agree at every LOD. VertexInterpolator then passes that constant
 to the opacity mask (1 - Removed) in both the camera and shadow passes.
 The stock actor and unsupported models always keep the delivered equipment.
-In particular, leave 06 loaded. Its LOD1 creel lining has only two faces.
+Keep the creel on 06 and the harvest on 17. The former loses its lining
+at LOD1 and the latter has a solid surface just under the fruit.
 """
 
 DESCRIPTIONS = {
@@ -18,7 +19,6 @@ DESCRIPTIONS = {
     12: "Broker without the account book and tally at the right hip. Keep the abacus.",
     13: "Tea host returning with an empty tray. Keep the lacquer tray and brass rim.",
     14: "Lantern maker without the tool pouch and its contents. Keep the cross-belt, lantern and brush.",
-    17: "Grower with a cleared hamper. Keep the fruit in hand and the load ropes.",
     18: "Weaver without the hanging mending kit. Keep the shuttle and thread in hand.",
     19: "Mender without the belt roll and its tools. Keep the jar and drill.",
     21: "Florist with an empty basket. Keep the peony in hand.",
@@ -45,8 +45,6 @@ def code() -> str:
     // In bind the entire tea service rides the extended right hand. The tray and
     // its rim are Lacquer and Bronze. The nearest sleeve ends before x = -60.
     if (Model == 13) return x < -65 && (cloth || timber || Slot == 13);
-    // Fruit, calyces, leaves and cut spurs. The highest timber rim is at 110.05.
-    if (Model == 17) return y < -5 && z > 98 && (leather || (timber && z > 111));
 
     // Equipment retained the old material widths in surface.py (OLD_METRES).
     // After undoing the UE V flip, those UVs scale from the origin. Garments

@@ -52,8 +52,8 @@ CORNERS = (
     (14, 1, 7, -16.0526, 17.1712, 96.2749, 8.2506, 2.1224, 9.1582, 2.2458),  # Tool sheath
     (14, 1, 11, -12.7487, 20.732, 101.8494, 0.0, 1.0, 0.0, 1.0),  # Scissor bow
     (14, 0, 12, -15.6811, 4.098, 107.2114, 0.1221, 0.6701, 3.7861, -0.9092),  # Hip ring
-    (17, 1, 7, 8.512, -20.5975, 112.6097, 0.7509, -1.1968, 0.8335, -1.4384),  # Fruit
-    (17, 1, 10, 3.0224, -13.3138, 113.2723, 0.8906, 0.8518, 1.71, 0.7155),  # Cut spur
+    (17, 0, 7, 8.512, -20.5975, 112.6097, 0.7509, -1.1968, 0.8335, -1.4384),  # Fruit covers the solid top
+    (17, 0, 10, 3.0224, -13.3138, 113.2723, 0.8906, 0.8518, 1.71, 0.7155),  # Cut spur
     (17, 0, 7, -61.5014, 13.5944, 103.4289, -0.1691, -0.8901, -0.1877, -1.098),  # Offered fruit
     (17, 0, 10, -12.592, -21.7583, 110.041, 0.2211, -0.9229, 0.4245, -2.692),  # Upper rim, LOD2
     (18, 1, 4, -17.5805, 13.38, 95.0323, -1.1886, 1.9119, -1.8066, 2.386),  # belt_r/Spun yarn
@@ -75,8 +75,8 @@ CORNERS = (
 class ResidentLoads(unittest.TestCase):
     def test_each_load_has_examples_on_both_sides(self):
         self.assertEqual(loads.MODELS, tuple(sorted(loads.DESCRIPTIONS)))
-        for want in (0, 1):
-            self.assertEqual({m for m, hit, *_ in CORNERS if hit == want}, set(loads.MODELS))
+        self.assertEqual({m for m, hit, *_ in CORNERS if hit}, set(loads.MODELS))
+        self.assertEqual({m for m, hit, *_ in CORNERS if not hit}, set(loads.MODELS) | {17})
         self.assertTrue(all(loads.DESCRIPTIONS.values()))
 
     @unittest.skipUnless(check_fits.compiler(), "Windows SDK shader compiler unavailable")

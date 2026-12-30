@@ -49,7 +49,6 @@ LOAD_CAMERAS = {
     12: ((10, 10, 105), 60, 20, 180),     # book and tally clear of the sleeve
     13: ((45, 2, 124), 75, 35, 185),      # service on the tray
     14: ((20, 8, 93), 60, 0, 175),        # tool pouch
-    17: ((-9, -3, 116), -130, 50, 180),   # over the hamper rim
     18: ((17, 16, 93), 65, -5, 175),      # loop and kit
     19: ((21, 17, 90), 55, 12, 175),      # belt roll
     21: ((19, -22, 120), -110, 55, 200),  # over the basket rim

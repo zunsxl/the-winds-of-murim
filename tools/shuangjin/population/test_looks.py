@@ -141,6 +141,13 @@ class Broken(unittest.TestCase):
         self.assertTrue(looks.contrasts_at_night(first, dict(main="53748b", trim="ad9e8b")))
         self.assertFalse(looks.contrasts_at_night(first, dict(main="53748b", trim="323b4e")))
 
+    def test_work_aprons_and_long_tunics_need_lantern_contrast(self):
+        for first, other, coat, edge in ((126, 255, "505a34", "a38480"), (43, 164, "235f63", "25282d"),
+                                         (51, 63, "83687b", "36385b"), (82, 139, "6f4b68", "733b36"),
+                                         (61, 73, "794847", "595050")):
+            with self.subTest(look=first):
+                self.reject(f"{first} and {other} .*lantern", first, main=coat, trim=edge)
+
     def test_other_coats_rejected_in_the_city(self):
         for main, trim, other, edge in (("926367", "ad9e8b", "83687b", "9a9991"),   # rose and mauve
                                         ("45564b", "733b36", "3a3d22", "59282a"),   # smoke and olive
