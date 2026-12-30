@@ -1,0 +1,497 @@
+{
+ "reviewRevision": "20e141cd99fd33dc898538faa1a7c0f67d47e192",
+ "recordsSha256": {
+  "D-blind.md": "61802a72514e227f81f13672a9e03338d50c971dd54855732a7ecf8a0583b221",
+  "D-final.md": "becdb98c9b323a4a56819f024b3ff30f68befd1807554858f1259ef35db5ecc8",
+  "R-blind.md": "14dc76abcc19935f54c592bf56d6dd415cfde2e6fc9b439e1fe70ad6f5548392",
+  "R-final.md": "9c1717f38bd311c4a1253140376707ecd5d58a5ae5d8ebf85e3edc2352c10815"
+ },
+ "passBoth": [
+  2,
+  4,
+  5,
+  10,
+  11,
+  12,
+  13,
+  16,
+  18,
+  19,
+  21,
+  23,
+  24
+ ],
+ "passOne": [
+  3,
+  7,
+  8
+ ],
+ "passNeither": [
+  1,
+  6,
+  9,
+  14,
+  15,
+  17,
+  20,
+  22
+ ],
+ "people": [
+  {
+   "id": 1,
+   "aliases": {
+    "D": "D06",
+    "R": "R11"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 2,
+   "aliases": {
+    "D": "D24",
+    "R": "R15"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 3,
+   "aliases": {
+    "D": "D01",
+    "R": "R23"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 4,
+   "aliases": {
+    "D": "D17",
+    "R": "R09"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 5,
+   "aliases": {
+    "D": "D03",
+    "R": "R20"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 6,
+   "aliases": {
+    "D": "D21",
+    "R": "R19"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 7,
+   "aliases": {
+    "D": "D08",
+    "R": "R16"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 8,
+   "aliases": {
+    "D": "D05",
+    "R": "R04"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 9,
+   "aliases": {
+    "D": "D18",
+    "R": "R14"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 10,
+   "aliases": {
+    "D": "D23",
+    "R": "R21"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 11,
+   "aliases": {
+    "D": "D16",
+    "R": "R03"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 12,
+   "aliases": {
+    "D": "D09",
+    "R": "R13"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 13,
+   "aliases": {
+    "D": "D19",
+    "R": "R18"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 14,
+   "aliases": {
+    "D": "D15",
+    "R": "R01"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 15,
+   "aliases": {
+    "D": "D11",
+    "R": "R02"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 16,
+   "aliases": {
+    "D": "D04",
+    "R": "R07"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 17,
+   "aliases": {
+    "D": "D12",
+    "R": "R10"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 18,
+   "aliases": {
+    "D": "D02",
+    "R": "R12"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 19,
+   "aliases": {
+    "D": "D14",
+    "R": "R06"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 20,
+   "aliases": {
+    "D": "D07",
+    "R": "R05"
+   },
+   "blind": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 21,
+   "aliases": {
+    "D": "D13",
+    "R": "R24"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 22,
+   "aliases": {
+    "D": "D10",
+    "R": "R08"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "FAIL"
+   },
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 23,
+   "aliases": {
+    "D": "D22",
+    "R": "R22"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  },
+  {
+   "id": 24,
+   "aliases": {
+    "D": "D20",
+    "R": "R17"
+   },
+   "blind": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   }
+  }
+ ]
+}
