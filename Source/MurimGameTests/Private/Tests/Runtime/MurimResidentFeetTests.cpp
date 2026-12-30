@@ -1,0 +1,95 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
+#include "Tests/Runtime/MurimResidentTestFeet.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentGaitsTest, "MurimGame.Runtime.Residents.T_ENG_78_Gaits",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentGaitsTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FStage Stage;
+	if (!Stage.Start(*this))
+	{
+		return false;
+	}
+	{
+		// The measure itself: a drawn body that is pushed half a centimetre has to show as a slide of just that.
+		AMurimResidentActor* First = Stage.Cast->FindResident(1);
+		FFeetWatch Pushed(*First);
+		FStage::Pose(*First, Pushed, 1.0 / 60.0);
+		First->SetActorLocation(First->GetActorLocation() + FVector(0.3, 0.4, 0.0));
+		Pushed.Sample(1.0 / 60.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-78 the measure sees a slide of %.4f cm"), Pushed.SlideCm),
+		         FMath::IsNearlyEqual(Pushed.SlideCm, 0.5, 0.01));
+		FStage::Pose(*First, Pushed, 1.0 / 60.0);
+	}
+	double Worst = 0.0;
+	for (AMurimResidentActor* Person : Stage.Cast->GetResidents())
+	{
+		for (const EMurimResidentMove Gait : {EMurimResidentMove::Walk, EMurimResidentMove::Loaded,
+		                                      EMurimResidentMove::Frail, EMurimResidentMove::Snow})
+		{
+			if (!Person->CanDo(Gait))
+			{
+				continue; // T-ENG-83 lists what is missing
+			}
+			Person->SetGait(Gait);
+			for (const double Turn : {0.0, 45.0, -45.0})
+			{
+				FFeetWatch Watch(*Person);
+				const double Dt = Turn == 0.0 ? 1.0 / 60.0 : 1.0 / 30.0;
+				// Whoever carries the bundle picks it up before the first step.
+				for (int32 Frame = 0; Frame < 400 && !Person->GetReadyToWalk(); ++Frame)
+				{
+					Stage.Run(*Person, Watch, Dt, Dt);
+				}
+				FStage::March(*Person, Watch, Turn == 0.0 ? 350.0 : 260.0, Turn, Dt);
+				Stage.Run(*Person, Watch, 1.2, Dt);
+				Watch.Check(*this, FString::Printf(TEXT("T-ENG-78 %s turning at %.0f"),
+				                                   MurimResidentMoves::NameOf(Gait), Turn));
+				TestTrue(FString::Printf(TEXT("T-ENG-78 enough steps to judge, %d"), Watch.Plants), Watch.Plants >= 6);
+				TestTrue(TEXT("T-ENG-78 both feet settle after the stop"),
+				         Person->GetAnim()->GetPlayer().GetSteps().IsSettled());
+				Worst = FMath::Max(Worst, Watch.SlideCm);
+			}
+		}
+		Person->SetGait(EMurimResidentMove::Walk);
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-78 worst slide of any planted sole in any gait %.4f cm"), Worst));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentTurnsTest, "MurimGame.Runtime.Residents.T_ENG_79_Turns",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentTurnsTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FStage Stage;
+	if (!Stage.Start(*this))
+	{
+		return false;
+	}
+	double Worst = 0.0;
+	for (AMurimResidentActor* Person : Stage.Cast->GetResidents())
+	{
+		for (const double Angle : {15.0, -45.0, 90.0, -135.0, 179.0})
+		{
+			for (const double Dt : {1.0 / 60.0, 1.0 / 25.0})
+			{
+				FFeetWatch Watch(*Person);
+				const double Goal = Person->GetActorRotation().Yaw + Angle;
+				TestTrue(TEXT("T-ENG-79 turn accepted"), Stage.Bodies->FaceYaw(Person, Goal));
+				Stage.Run(*Person, Watch, 3.2, Dt);
+				Watch.Check(*this, FString::Printf(TEXT("T-ENG-79 turn by %.0f"), Angle));
+				TestTrue(TEXT("T-ENG-79 faces the new way in the stance"),
+				         FMath::Abs(FMath::FindDeltaAngleDegrees(Person->GetActorRotation().Yaw, Goal)) < 0.05 &&
+				             Person->GetAnim()->IsStanding() && Watch.NoFoot == 0);
+				Worst = FMath::Max(Worst, Watch.SlideCm);
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-79 worst slide in a turn on the spot %.4f cm"), Worst));
+	return !HasAnyErrors();
+}
+
+#endif

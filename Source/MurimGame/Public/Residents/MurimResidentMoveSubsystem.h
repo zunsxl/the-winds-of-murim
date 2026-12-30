@@ -1,0 +1,146 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "MurimResidentMoveTypes.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "MurimResidentMoveSubsystem.generated.h"
+
+class AMurimDoorActor;
+class AMurimResidentActor;
+
+/** Which way somebody is thrown or makes room, seen from themselves. */
+enum class EMurimResidentSide : uint8
+{
+	Front,
+	Back,
+	Left,
+	Right
+};
+
+/**
+ * Everyday movements on request (v0.4.0): turn, make room, stumble, sit, eat, sleep, work, answer. The caller decides
+ * when. Routes belong to UMurimResidentNavigationSubsystem, and whoever is on one stays with it. Every call says at
+ * once whether it was accepted, and a refusal changes nothing.
+ */
+UCLASS()
+class MURIMGAME_API UMurimResidentMoveSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	/** Only passes the time that the world did not already pass before its actors moved. */
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** One frame for bodies, turns and short ways. Navigation runs right after it. Tests call it themselves. */
+	void Step(double DeltaSeconds);
+
+	bool SetGait(AMurimResidentActor* Person, EMurimResidentMove Gait) const;
+	/** Turns on the spot, on stepping feet. */
+	bool FaceYaw(AMurimResidentActor* Person, double WorldYawDeg);
+	/** About 65 cm to one side. Loaded, official and frail people hold their line, and so does whoever has no room. */
+	bool StepAside(AMurimResidentActor* Person, EMurimResidentSide Side, double Cm = 65.0);
+	/** Thrown up to 45 cm that way and caught by the next steps. Never into a wall and never down. */
+	bool Stumble(AMurimResidentActor* Person, EMurimResidentSide Side);
+	/**
+	 * Seat is the floor below the middle of the seat, and its +X is the way the person will face. TopCm is the height
+	 * of the seat from 37 to 50. Walk up to the seat first: the last 2 m go straight.
+	 */
+	bool SitAt(AMurimResidentActor* Person, const FTransform& Seat, double TopCm = 47.0);
+	bool Eat(AMurimResidentActor* Person);
+	/**
+	 * Bed is the floor below the middle of a bed of 200 by 95 cm. +X points out over the long edge where the person
+	 * gets in. The head comes to lie to the right of that, so +X is the local -Y of the city's beds with the bolster at
+	 * -X. TopCm is 47.5 for planks and 9 for a pallet.
+	 */
+	bool LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm = 47.5);
+	/** Off a seat or out of bed. */
+	bool GetUp(AMurimResidentActor* Person);
+	bool Work(AMurimResidentActor* Person);
+	bool Sweep(AMurimResidentActor* Person);
+	bool PickUp(AMurimResidentActor* Person);
+	bool PutDown(AMurimResidentActor* Person);
+	bool TakeOff(AMurimResidentActor* Person);
+	bool PutOn(AMurimResidentActor* Person);
+	/** Turns so that the open hand points there. */
+	bool GestureOut(AMurimResidentActor* Person, const FVector& TowardsCm);
+	/** In the manner of this person. Householders draw back half a step. */
+	bool Salute(AMurimResidentActor* Person);
+	/** Ends work, a meal or a gesture and keeps the posture. */
+	bool Rest(AMurimResidentActor* Person);
+
+	/** The hand on a leaf that is about to open. Returns how long the leaf has to wait for it, 0 without a hand. */
+	double UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door);
+	/** Everybody is back in their stance at their place. For a new session. */
+	void ForgetAll();
+	/** Turns or walks a short way by itself at the moment. */
+	bool IsOnTheMove(const AMurimResidentActor* Person) const;
+
+	/** Somebody who sits or lies gets up and steps clear first. True once the way is free. From is where it begins. */
+	bool GetClear(AMurimResidentActor& Person);
+	FVector ClearPlace(const AMurimResidentActor& Person) const;
+
+private:
+	struct FSeat
+	{
+		FVector MiddleCm = FVector::ZeroVector; // Of the top
+		FVector2D HalfCm = FVector2D::ZeroVector;
+		double YawDeg = 0.0;
+		double TopCm = 47.0; // Over the floor
+		FVector CameFromCm = FVector::ZeroVector;
+	};
+
+	struct FErrand
+	{
+		TOptional<double> FaceYawDeg;
+		TOptional<FVector> GoCm;
+		TOptional<EMurimResidentMove> Then; // Once there and turned
+		TOptional<FSeat> Seat;
+		FVector SwayCm = FVector::ZeroVector;
+		TWeakObjectPtr<AMurimDoorActor> Door;
+		double PaceCmPerSec = 70.0;
+		double SpeedCmPerSec = 0.0;
+		double YawSpeed = 0.0;
+		double StuckSec = 0.0;
+		double SettleSec = 0.0;
+		double SeatLiftCm = 0.0;
+		double SwaySec = 0.0; // Until the body comes back over its feet
+		double DoorSec = 0.0;
+		double HandWeight = 0.0;
+		double ReachSec = 0.0;
+		double HandUpCm = 105.0;
+		double LeanCm = 0.0;
+		bool bLeftHand = false;
+		bool bOnSeat = false;
+	};
+
+	bool CanAct(const AMurimResidentActor* Person) const;
+	bool IsWalking(AMurimResidentActor* Person) const;
+	bool DoStanding(AMurimResidentActor* Person, EMurimResidentMove Move);
+	struct FSettle
+	{
+		FTransform Place;
+		FVector MiddleInBody;
+		FVector2D HalfCm;
+		double TopCm = 47.0;
+		EMurimResidentMove Then;
+	};
+	bool SettleAt(AMurimResidentActor& Person, const FSettle& Settle);
+	/** How far the body can go that way over clear floor, and where that is. */
+	static double RoomTowards(const AMurimResidentActor& Person, const FVector& Way, double Cm, FVector& OutFeet);
+	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);
+	void StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const;
+	static bool StepTurn(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static bool StepWay(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static void StepSway(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static void LeanIn(const AMurimResidentActor& Person, FErrand& Errand, const FVector& Palm, const FVector& Ahead);
+	static void StepHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static void StepSeat(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+
+	TMap<TWeakObjectPtr<AMurimResidentActor>, FErrand> Errands;
+	FDelegateHandle PreTick;
+	bool bSteppedAhead = false; // This frame's time is already spent
+};

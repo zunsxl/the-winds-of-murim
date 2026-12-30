@@ -83,6 +83,7 @@ inline constexpr const TCHAR* HeroMovement = TEXT("HeroMovement.json");
 inline constexpr const TCHAR* HeroCamera = TEXT("HeroCamera.json");
 inline constexpr const TCHAR* HeroAnimation = TEXT("HeroAnimation.json");
 inline constexpr const TCHAR* Residents = TEXT("Residents.json");
+inline constexpr const TCHAR* ResidentMoves = TEXT("ResidentMoves.json");
 inline constexpr const TCHAR* Cultivation = TEXT("Cultivation.json");
 inline constexpr const TCHAR* CrossingsFolder = TEXT("Crossings");
 inline constexpr const TCHAR* PopulationFolder = TEXT("Population");

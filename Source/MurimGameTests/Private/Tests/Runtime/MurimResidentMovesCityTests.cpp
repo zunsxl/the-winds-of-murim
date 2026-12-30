@@ -1,0 +1,338 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
+#include "Tests/Runtime/MurimResidentTestFeet.h"
+#include "Tests/Runtime/MurimResidentTestWalk.h"
+
+namespace MurimResidentFeet
+{
+/** The furnished city with one person whose pose is made in every frame. */
+struct FCityFeet
+{
+	MurimResidentTravel::FCityWalk City;
+	UMurimResidentMoveSubsystem* Bodies = nullptr;
+
+	bool Start(FAutomationTestBase& Test)
+	{
+		const bool bCity = City.Start();
+		Bodies = bCity ? City.World->GetSubsystem<UMurimResidentMoveSubsystem>() : nullptr;
+		return Test.TestTrue(TEXT("City, cast and bodies"), bCity && Bodies);
+	}
+
+	/** In the order of a real frame: bodies, routes, poses, doors. */
+	void Frame(FFeetWatch& Watch, double Dt) const
+	{
+		Bodies->Step(Dt);
+		City.Travel->PassTime(static_cast<float>(Dt));
+		FStage::Pose(*City.Person, Watch, Dt);
+		City.Doors->StepAllDoors(static_cast<float>(Dt), false);
+	}
+
+	bool Go(FAutomationTestBase& Test, FFeetWatch& Watch, const FString& Place, double Dt) const
+	{
+		if (!Test.TestTrue(TEXT("Walk to ") + Place, City.Travel->WalkToPlace(City.Person, Place)))
+		{
+			return false;
+		}
+		for (int32 Count = 0; Count < 8000 && City.Travel->GetState(City.Person) != EMurimWalkState::Arrived; ++Count)
+		{
+			Frame(Watch, Dt);
+			if (City.Travel->GetState(City.Person) == EMurimWalkState::Blocked)
+			{
+				break;
+			}
+		}
+		for (int32 Count = 0; Count < FMath::CeilToInt32(1.2 / Dt); ++Count)
+		{
+			Frame(Watch, Dt);
+		}
+		return Test.TestTrue(TEXT("Arrives at ") + Place,
+		                     City.Travel->GetState(City.Person) == EMurimWalkState::Arrived);
+	}
+
+	/** Puts somebody at a surveyed place, as the older tests do. */
+	void Put(int32 Id, const FString& Place)
+	{
+		if (City.Person)
+		{
+			City.Person->SetActorLocation(FVector(0.0, 0.0, 50000.0 + 500.0 * City.Person->GetResident().Id));
+		}
+		City.Person = City.Cast->FindResident(Id);
+		City.Person->ResetMoves();
+		City.Person->SetActorLocation(City.Target(Place));
+	}
+};
+} // namespace MurimResidentFeet
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentStairsTest, "MurimGame.Runtime.Residents.T_ENG_80_Stairs",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentStairsTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FCityFeet Feet;
+	if (!Feet.Start(*this))
+	{
+		return false;
+	}
+	double Worst = 0.0;
+	double Gap = 0.0;
+	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
+	{
+		Feet.Put(Id, TEXT("stair/ST-47-F1/foot"));
+		FFeetWatch Watch(*Feet.City.Person);
+		if (!Feet.Go(*this, Watch, TEXT("stair/ST-47-F1/head"), 1.0 / 30.0) ||
+		    !Feet.Go(*this, Watch, TEXT("stair/ST-47-F1/foot"), 1.0 / 30.0))
+		{
+			return false;
+		}
+		// On top of the way ahead a foot has two risers to climb.
+		Watch.Check(*this, TEXT("T-ENG-80 up and down a stair"), 10.0);
+		Worst = FMath::Max(Worst, Watch.SlideCm);
+		Gap = FMath::Max(Gap, Watch.GapCm);
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-80 worst slide on a stair %.4f cm, worst gap %.4f cm"), Worst, Gap));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentRoomTest, "MurimGame.Runtime.Residents.T_ENG_81_RoomAndStumble",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentRoomTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FCityFeet Feet;
+	if (!Feet.Start(*this))
+	{
+		return false;
+	}
+	const FString Yard = TEXT("D4-02_Training");
+	double Worst = 0.0;
+	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
+	{
+		Feet.Put(Id, Yard);
+		AMurimResidentActor& Person = *Feet.City.Person;
+		const bool bHolds = Person.HasOwnLoad() || MurimResidentMoves::KindOf(Id) == EMurimResidentKind::Official;
+		for (const EMurimResidentSide Side :
+		     {EMurimResidentSide::Front, EMurimResidentSide::Back, EMurimResidentSide::Left, EMurimResidentSide::Right})
+		{
+			FFeetWatch Watch(Person);
+			for (int32 Count = 0; Count < 10; ++Count)
+			{
+				Feet.Frame(Watch, 1.0 / 60.0);
+			}
+			const FVector Start = Person.GetActorLocation();
+			TestEqual(FString::Printf(TEXT("T-ENG-81 %d makes room only with free hands"), Id),
+			          Feet.Bodies->StepAside(&Person, Side), !bHolds);
+			for (int32 Count = 0; Count < 150; ++Count)
+			{
+				Feet.Frame(Watch, 1.0 / 60.0);
+			}
+			const double Cm = FVector::Dist2D(Start, Person.GetActorLocation());
+			TestTrue(FString::Printf(TEXT("T-ENG-81 %d goes %.1f cm aside"), Id, Cm),
+			         bHolds ? Cm == 0.0 : Cm >= 35.0 && Cm < 65.1);
+			TestTrue(TEXT("T-ENG-81 stands again"), Person.GetAnim()->IsStanding());
+			Watch.Check(*this, FString::Printf(TEXT("T-ENG-81 aside, way %d"), int32(Side)), 9.0);
+
+			FFeetWatch Falls(Person);
+			TestTrue(TEXT("T-ENG-81 stumbles"), Feet.Bodies->Stumble(&Person, Side));
+			double Most = 0.0;
+			for (int32 Count = 0; Count < 200; ++Count)
+			{
+				Feet.Frame(Falls, 1.0 / 60.0);
+				Most = FMath::Max(Most, Person.GetAnim()->GetSway().Size2D());
+			}
+			TestTrue(FString::Printf(TEXT("T-ENG-81 %d is thrown %.1f cm and stands again"), Id, Most),
+			         Most > 25.0 && Most < 45.5 && Person.GetAnim()->IsStanding());
+			Falls.Check(*this, FString::Printf(TEXT("T-ENG-81 stumble, way %d"), int32(Side)), 12.0);
+			TestTrue(TEXT("T-ENG-81 catches the body with steps"), Falls.Plants >= 4);
+			Worst = FMath::Max3(Worst, Watch.SlideCm, Falls.SlideCm);
+			Person.SetActorLocation(Start);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-81 worst slide aside or in a stumble %.4f cm"), Worst));
+	return !HasAnyErrors();
+}
+
+namespace MurimResidentFeet
+{
+/** The nearest that a leaf in motion comes to the middle of the body, seen from above. Its planks are 4 to 6 cm thick.
+ */
+double LeafToBody(const AMurimDoorActor& Door, const AMurimResidentActor& Person)
+{
+	const bool bPair = Door.GetDoorVariant() == EMurimDoorVariant::DoubleHinged ||
+	                   Door.GetDoorVariant() == EMurimDoorVariant::CourtyardGate;
+	const bool bSlides = Door.GetDoorVariant() == EMurimDoorVariant::SlidingLattice;
+	const double Width = Door.GetClearOpeningCm() * (bPair ? 0.5 : 1.0);
+	double Least = 1.0e9;
+	for (const USceneComponent* Pivot : {Door.GetPrimaryLeafPivot(), Door.GetSecondaryLeafPivot()})
+	{
+		if (Pivot == Door.GetSecondaryLeafPivot() && !bPair)
+		{
+			continue;
+		}
+		FVector From =
+		    Pivot->GetComponentTransform().TransformPosition(FVector(bSlides ? -0.5 * Width : 0.0, 0.0, 0.0));
+		FVector To = Pivot->GetComponentTransform().TransformPosition(FVector(bSlides ? 0.5 * Width : Width, 0.0, 0.0));
+		From.Z = To.Z = 0.0;
+		for (const TCHAR* const Name : {TEXT("pelvis"), TEXT("spine_03"), TEXT("spine_05"), TEXT("head")})
+		{
+			FVector Joint = Person.GetMesh()->GetBoneLocation(Name);
+			Joint.Z = 0.0;
+			Least = FMath::Min(Least, FMath::PointDistToSegment(Joint, From, To));
+		}
+	}
+	return Least;
+}
+} // namespace MurimResidentFeet
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentHandTest, "MurimGame.Runtime.Residents.T_ENG_82_HandOnTheDoor",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentHandTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FCityFeet Feet;
+	if (!Feet.Start(*this))
+	{
+		return false;
+	}
+	TMap<FString, TArray<AMurimDoorActor*>> ByKind;
+	for (AMurimDoorActor* Door : Feet.City.Doors->GetRegisteredDoors())
+	{
+		ByKind.FindOrAdd(FString::FromInt(int32(Door->GetDoorVariant()))).Add(Door);
+	}
+	constexpr double Dt = 1.0 / 60.0;
+	int32 Checked = 0;
+	int32 ByHand = 0;
+	double Closest = 1.0e9;
+	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
+	{
+		for (const auto& Kind : ByKind)
+		{
+			AMurimDoorActor* Door = Kind.Value[Id % Kind.Value.Num()];
+			for (const TCHAR* const Ends : {TEXT("/in /out"), TEXT("/out /in")})
+			{
+				FString From, To;
+				FString(Ends).Split(TEXT(" "), &From, &To);
+				Feet.Put(Id, Door->GetDoorId() + From);
+				AMurimResidentActor& Person = *Feet.City.Person;
+				if (!Person.CanDo(EMurimResidentMove::DoorPush))
+				{
+					continue;
+				}
+				FFeetWatch Watch(Person);
+				if (!TestTrue(TEXT("T-ENG-82 the way through"),
+				              Feet.City.Travel->WalkToPlace(&Person, Door->GetDoorId() + To)))
+				{
+					continue;
+				}
+				const FVector Stood = Person.GetActorLocation();
+				double Nearest = 1.0e9;
+				FString Hands;
+				FString Aim;
+				double Body = 1.0e9;
+				double Face = 1.0e9; // From the nearest joint of the hand to the surface of the leaf
+				bool bHand = false;
+				bool bAsked = false;
+				for (int32 Count = 0; Count < 900 && Feet.City.Travel->GetState(&Person) != EMurimWalkState::Arrived;
+				     ++Count)
+				{
+					const bool bShut = Door->GetDoorModel().GetOpenAmount01() == 0.0;
+					Feet.Frame(Watch, Dt);
+					if (Door->GetDoorModel().IsMoving() &&
+					    Door->GetDoorModel().GetTargetState() == EMurimDoorTargetState::Open)
+					{
+						Body = FMath::Min(Body, LeafToBody(*Door, Person));
+					}
+					const EMurimResidentMove Move = Person.GetMoves().GetMove();
+					bAsked |= Move == EMurimResidentMove::DoorPush || Move == EMurimResidentMove::DoorPull ||
+					          Move == EMurimResidentMove::DoorSlide;
+					if (bShut && Door->GetDoorModel().GetOpenAmount01() > 0.0)
+					{
+						// The very frame in which the leaf begins to move.
+						double Turned = 0.0;
+						const bool bLeft = Person.GetAnim()->GetReach().bLeft;
+						{
+							const FName Hand(bLeft ? TEXT("middle_01_l") : TEXT("middle_01_r"));
+							// About 1.05 m up, and higher for tall people, whose arms do not go down that far.
+							const double Up = FMath::Clamp(Person.GetMesh()->GetBoneLocation(Hand).Z -
+							                                   Person.GetActorLocation().Z - 2.0,
+							                               103.0, 130.0);
+							const FVector Leaf = Door->PalmOnLeaf(Person.GetActorLocation(), bLeft, Up, 0.0, Turned);
+							const double Cm = FVector::Dist(Person.GetMesh()->GetBoneLocation(Hand), Leaf);
+							if (Cm < Nearest)
+							{
+								const FVector Arm =
+								    Person.GetMesh()->GetBoneLocation(bLeft ? TEXT("upperarm_l") : TEXT("upperarm_r"));
+								const FTransform& Stands = Person.GetActorTransform();
+								Hands = FString::Printf(
+								    TEXT("%.1f cm, left %d, move %s, leaf from body %s, shoulder %s, knuckle %s, sway "
+								         "%.1f, door sign %d"),
+								    Cm, bLeft, MurimResidentMoves::NameOf(Move),
+								    *Stands.InverseTransformPosition(Leaf).ToString(),
+								    *Stands.InverseTransformPosition(Arm).ToString(),
+								    *Stands.InverseTransformPosition(Person.GetMesh()->GetBoneLocation(Hand))
+								         .ToString(),
+								    Person.GetAnim()->GetSway().Size(), Door->GetHingeSign());
+								const FMurimResidentReach& Reach = Person.GetAnim()->GetReach();
+								const FTransform& Mesh = Person.GetMesh()->GetComponentTransform();
+								const auto At = [&](const TCHAR* Name)
+								{
+									return Person.GetMesh()->GetBoneLocation(
+									    FName(FString(Name) + (bLeft ? TEXT("_l") : TEXT("_r"))));
+								};
+								const FVector Goal = Mesh.TransformPosition(Reach.PalmCm);
+								const FVector Off = Mesh.TransformVectorNoScale(Reach.Normal);
+								const FVector Wrist = At(TEXT("hand"));
+								Aim = FString::Printf(TEXT(", AIM weight %.2f left %d, goal off the leaf %.1f, wrist "
+								                           "%.1f knuckle %.1f tip %.1f off the goal, arm %.1f of %.1f"),
+								                      Reach.Weight, Reach.bLeft, (Goal - Leaf) | Off,
+								                      (Wrist - Goal) | Off, (At(TEXT("middle_01")) - Goal) | Off,
+								                      (At(TEXT("middle_03")) - Goal) | Off,
+								                      FVector::Dist(At(TEXT("upperarm")), Wrist),
+								                      FVector::Dist(At(TEXT("upperarm")), At(TEXT("lowerarm"))) +
+								                          FVector::Dist(At(TEXT("lowerarm")), Wrist));
+								Nearest = Cm;
+								Face = 1.0e9;
+								for (const TCHAR* const Joint : {TEXT("hand_"), TEXT("middle_01_"), TEXT("middle_03_")})
+								{
+									const FName Bone(FString(Joint) + (bLeft ? TEXT("l") : TEXT("r")));
+									Face = FMath::Min(Face,
+									                  (Person.GetMesh()->GetBoneLocation(Bone) - Leaf) |
+									                      Door->LeafNormal(Person.GetActorLocation(), bLeft, Turned));
+								}
+							}
+						}
+						bHand = true;
+					}
+				}
+				if (bAsked && !(bHand && Nearest < 6.0 && Face > -1.0 && Face < 2.0))
+				{
+					AddInfo(
+					    FString::Printf(TEXT("WORST hand %d %s face %.1f, "), Id, *(Door->GetDoorId() + From), Face) +
+					    Hands + Aim);
+				}
+				// Beyond one step and an arm's length nobody could believe in a hand.
+				const bool bFar = FMath::Abs(Door->GetActorTransform().InverseTransformPosition(Stood).Y) > 104.0;
+				TestTrue(
+				    FString::Printf(TEXT("T-ENG-82 %d at %s%s has a hand %.1f cm from its place, %.1f off the leaf"),
+				                    Id, *Door->GetDoorId(), *From, Nearest, Face),
+				    bAsked ? bHand && Nearest < 6.0 && Face > -1.0 && Face < 2.0 : bFar);
+				ByHand += bAsked ? 1 : 0;
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s keeps the opening leaf %.1f cm off the spine"), Id,
+				                         *Door->GetDoorId(), *From, Body),
+				         Body > 14.0);
+				Closest = FMath::Min(Closest, Body);
+				Watch.Check(*this, TEXT("T-ENG-82 through ") + Door->GetDoorId(),
+				            11.0); // Up a sill, and back out of the swing
+				for (int32 Count = 0; Count < 150 && !Door->GetDoorModel().IsFullyClosed(); ++Count)
+				{
+					Feet.Frame(Watch, Dt);
+				}
+				++Checked;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-82 %d of %d doors opened by hand, a leaf at least %.1f cm off the spine"),
+	                        ByHand, Checked, Closest));
+	return !HasAnyErrors();
+}
+
+#endif

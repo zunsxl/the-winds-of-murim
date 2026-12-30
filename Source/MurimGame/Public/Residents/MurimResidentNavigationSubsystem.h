@@ -27,7 +27,12 @@ class MURIMGAME_API UMurimResidentNavigationSubsystem : public UTickableWorldSub
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Deinitialize() override;
+	/** Only passes the time that did not already pass before the actors moved. */
 	virtual void Tick(float DeltaTime) override;
+	/** One frame of every walk. */
+	void PassTime(float DeltaTime);
+	/** The same ahead of all actors, so that poses see where the bodies stand. The next Tick then has nothing to do. */
+	void PassAhead(float DeltaTime);
 	virtual TStatId GetStatId() const override;
 
 	/** Named rooms, streets, stair landings, bridge decks and door approaches. */
@@ -64,6 +69,10 @@ private:
 		double WaitSec = 0.0;
 		double LastOpenAmount = 0.0;
 		double SinceShelterCm = 0.0;
+		double SpeedCmPerSec = 0.0;
+		double YawSpeed = 0.0;
+		double HandSec = 0.0; // Until the hand lies on the leaf
+		bool bHandAsked = false;
 		EMurimWalkState State = EMurimWalkState::Walking;
 		bool bCrossing = false;
 		bool bStopWhenClear = false;
@@ -79,6 +88,14 @@ private:
 	int32 FindJoin(const FMurimFooting& Footing, const FVector& Feet, bool bDeparting) const;
 	bool Request(AMurimResidentActor& Walker, int32 Goal, const FVector& Destination);
 	bool Plan(const FMurimFooting& Footing, const FVector& Start, FWalk& Walk) const;
+	/** The hand comes to a closed leaf before it moves. False as soon as the door may open. */
+	bool ReachesForDoor(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
+	bool IsShared(const AMurimResidentActor& Walker, int32 Link) const;
+	FVector HeadingOf(const FVector& Feet, const FWalk& Walk) const;
+	bool OpensLater(const FLeg& Leg) const;
+	/** The speed that still allows for the corners and stops ahead. OutStopCm is where they stand, below 0 if far off.
+	 */
+	double SpeedAhead(const FWalk& Walk, double LeftCm, double PaceCmPerSec, double& OutStopCm) const;
 	bool PrepareRun(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
 	static bool SweepStep(const FMurimFooting& Footing, const FWalk& Walk, double End, bool bLastStep, FVector& Feet);
 	bool ClearPassage(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
@@ -87,6 +104,15 @@ private:
 	bool TryPass(AMurimResidentActor& Walker, FWalk& Walk);
 	bool ClearOpenLeaf(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
 	void Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
+	struct FPace
+	{
+		FRotator Facing;
+		double TurnLeftDeg = 0.0;
+		double Share = 1.0; // Of the full pace, as far as the turn allows
+		double Seconds = 0.0;
+	};
+	static bool IsOnStairs(const FWalk& Walk);
+	void TakeStep(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, const FPace& Frame);
 	void ReachWaypoint(AMurimResidentActor& Walker, FWalk& Walk);
 	void Wait(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, double Seconds);
 	void Finish(AMurimResidentActor& Walker, FWalk& Walk, EMurimWalkState State);
@@ -95,4 +121,5 @@ private:
 	TMap<TWeakObjectPtr<AMurimResidentActor>, FWalk> Walks;
 	FMurimFootpaths Footpaths;
 	bool bTriedLoading = false;
+	bool bPassedAhead = false; // This frame's time is already spent
 };

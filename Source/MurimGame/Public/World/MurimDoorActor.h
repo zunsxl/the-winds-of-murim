@@ -43,6 +43,11 @@ public:
 	void ToggleDoor(AMurimGhostCamera* RequestingCamera = nullptr);
 	/** Hold the door for a crossing. Repeated requests are safe. Wait for IsFullyOpen before entering. */
 	void BeginPassage(AActor* Walker);
+	/** Somebody draws the leaves towards themselves. They start slowly, until that person has stepped back. */
+	void PullGently()
+	{
+		bPulled = true;
+	}
 	/** Release on exit or cancellation. The last walker shuts even a door the hero left open. */
 	void EndPassage(AActor* Walker);
 	void ResetDoorToClosed();
@@ -63,6 +68,15 @@ public:
 	bool AreLeavesBlockingPawns() const { return bLeavesBlockPawns; }
 	/** A bystander already in the swing can step out. Other walkers wait outside until the leaf passes. */
 	bool EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const;
+	/**
+	 * Where a palm meets a leaf at this height over Feet, on the face towards Feet, once the leaf has opened for another
+	 * AheadSec. bLeftLeaf picks between two leaves as Feet sees them. Turned is how far the leaf has gone, 0 to 1.
+	 */
+	FVector PalmOnLeaf(const FVector& Feet, bool bLeftLeaf, double HeightCm, double AheadSec, double& Turned) const;
+	/** Off the face that PalmOnLeaf speaks of, for a leaf that has gone this far. */
+	FVector LeafNormal(const FVector& Feet, bool bLeftLeaf, double Turned) const;
+	/** The leaf opens towards this place. A sliding one opens towards nobody. */
+	bool OpensTowards(const FVector& Feet) const;
 	bool NeedsStep() const
 	{
 		return DoorModel.IsMoving() || !bLeavesBlockPawns || !PassageWalkers.IsEmpty();
@@ -85,6 +99,8 @@ private:
 	bool IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyTouching) const;
 	bool TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm);
 	bool IsPaired() const;
+	/** Of the usual speed. */
+	double GetPaceShare() const;
 	double GetSpanCm() const;
 	/** True if the body stands where a leaf still has to pass, or if bOnlyTouching, where a leaf is now. */
 	bool IsBodyInLeafPath(const FMurimDoorBody& Body, bool bOnlyTouching) const;
@@ -137,5 +153,6 @@ private:
 	TArray<TWeakObjectPtr<AActor>> PassageWalkers;
 	bool bNudgeAttemptedThisClose = false;
 	bool bLeavesBlockPawns = true;
+	bool bPulled = false;
 	bool bLeafTransformsSynced = false;
 };

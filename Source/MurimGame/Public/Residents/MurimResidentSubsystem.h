@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "MurimResidentAttentionModel.h"
+#include "MurimResidentMoveTypes.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MurimResidentSubsystem.generated.h"
 
@@ -97,6 +98,7 @@ private:
 	TArray<TObjectPtr<AMurimResidentActor>> NotYetSolid;
 
 	TArray<FMurimResidentSpec> Expected; // Not yet standing
+	FMurimResidentMovesConfig Moves;
 	TArray<FString> Missing;
 	TSharedPtr<FStreamableHandle> Loading;
 	FMurimResidentAttentionModel Attention;

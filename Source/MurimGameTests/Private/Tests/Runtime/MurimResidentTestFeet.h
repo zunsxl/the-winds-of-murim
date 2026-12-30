@@ -1,0 +1,264 @@
+#pragma once
+
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Misc/AutomationTest.h"
+#include "Residents/MurimResidentActor.h"
+#include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentData.h"
+#include "Residents/MurimResidentMoveData.h"
+#include "Residents/MurimResidentMoveSubsystem.h"
+#include "Residents/MurimResidentPlayer.h"
+#include "Residents/MurimResidentSubsystem.h"
+#include "Tests/Runtime/MurimTestWorldHelper.h"
+
+/** Reads finished poses. What a sole does is measured on the bones that will be drawn, not taken from the step model.
+ */
+namespace MurimResidentFeet
+{
+constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                       EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+constexpr double MostSlideCm = 0.2;
+constexpr double MostGapCm = 0.3;
+
+/**
+ * The coordinator sets this once every person has every clip. Until then a missing clip is only listed, and the ones
+ * that exist are held to the full measure.
+ */
+inline constexpr bool bAllClipsRequired = false;
+
+struct FFeetWatch
+{
+	const AMurimResidentActor& Person;
+	FMurimResidentRig Rig;
+	FVector Held[2];
+	FQuat Turned[2];
+	bool bHeld[2] = {};
+	double SlideCm = 0.0;
+	double TwistDeg = 0.0;
+	double GapCm = 0.0;    // Between a planted sole and the ground it was given
+	double PopCm = 0.0;    // Most that a foot moves in one frame, at 60 a second
+	double KneeCm = 1.0e9; // How far the knee stays ahead of the line from hip to ankle
+	int32 Plants = 0;
+	int32 NoFoot = 0;
+	FVector WasAnkle[2];
+	bool bRan = false;
+	FString Worst; // What the leg was doing at the worst slide or gap
+	double WorstCm = 0.1;
+	FString Fastest;
+
+	explicit FFeetWatch(const AMurimResidentActor& InPerson) : Person(InPerson)
+	{
+		const FMurimResidentSpec& Who = Person.GetResident();
+		const UAnimSequence* Stance = LoadObject<UAnimSequence>(nullptr, *FMurimResidentData::StancePath(Who));
+		const UAnimSequence* Walk = LoadObject<UAnimSequence>(nullptr, *FMurimResidentData::WalkPath(Who));
+		const USkeletalMesh* Mesh = Person.GetMesh()->GetSkeletalMeshAsset();
+		if (Stance && Walk && Mesh && Rig.Read(*Mesh, *Stance, Who.Id))
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const int32 Foot =
+				    Walk->GetSkeleton()->GetReferenceSkeleton().FindBoneIndex(Side ? TEXT("foot_r") : TEXT("foot_l"));
+				Rig.FitHeel(Side,
+				            FMurimResidentRig::SampleJoint(*Walk, Foot, Side ? 0.5 * Walk->GetPlayLength() : 0.0));
+			}
+		}
+	}
+
+	FTransform Bone(int32 Side, FMurimResidentRig::EJoint Joint) const
+	{
+		return Person.GetMesh()->GetBoneTransform(Rig.JointOf(Side, Joint), FTransform::Identity);
+	}
+
+	/** The joint as it would stand on level ground, so that a sole flat on a slope does not count as toes in the air.
+	 */
+	FTransform Level(int32 Side, const FMurimResidentFootPose& Asked, const FTransform& Joint) const
+	{
+		const FTransform& Component = Person.GetMesh()->GetComponentTransform();
+		const FVector Ground = Component.InverseTransformPosition(Asked.Print.PlaceCm);
+		const FVector Ahead = Component.InverseTransformVector(
+		    FRotator(0.0, Asked.Print.YawDeg + Rig.GetShoe(Side).AheadDeg, 0.0).Vector());
+		const FQuat Back(FVector::ZAxisVector ^ Ahead, FMath::DegreesToRadians(Asked.SlopeDeg));
+		return FTransform(Back * Joint.GetRotation(), Ground + Back.RotateVector(Joint.GetLocation() - Ground));
+	}
+
+	void Sample(double Dt)
+	{
+		const FTransform& Component = Person.GetMesh()->GetComponentTransform();
+		const FMurimResidentPlayer& Player = Person.GetAnim()->GetPlayer();
+		int32 Down = 0;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FMurimResidentFootPose& Asked = Player.GetSteps().GetFoot(Side);
+			const FTransform Foot = Level(Side, Asked, Bone(Side, FMurimResidentRig::Foot));
+			const FTransform Ball = Level(Side, Asked, Bone(Side, FMurimResidentRig::Ball));
+			const FMurimResidentSole Sole = Rig.ReadSole(Side, Foot, Ball);
+			const FVector Body(-Sole.Print.PlaceCm.Y, Sole.Print.PlaceCm.X, 0.0); // Back to the mesh's own axes
+			const FVector World = Component.TransformPosition(Body);
+			const FQuat Turn = FRotator(0.0, Component.Rotator().Yaw + Sole.Print.YawDeg, 0.0).Quaternion();
+			const bool bPlanted = Asked.bPlanted && Asked.Weight >= 1.0;
+			Down += bPlanted ? 1 : 0;
+			if (bPlanted && bHeld[Side])
+			{
+				SlideCm = FMath::Max(SlideCm, FVector::Dist2D(World, Held[Side]));
+				TwistDeg = FMath::Max(TwistDeg, FMath::RadiansToDegrees(Turn.AngularDistance(Turned[Side])));
+			}
+			else if (bPlanted)
+			{
+				Held[Side] = World;
+				Turned[Side] = Turn;
+				++Plants;
+			}
+			bHeld[Side] = bPlanted;
+			if (bPlanted && FMath::Abs(Asked.LiftCm) < 0.01)
+			{
+				GapCm = FMath::Max(GapCm, FMath::Abs(Component.GetLocation().Z + Sole.LiftCm - Asked.Print.PlaceCm.Z));
+			}
+			const double Bad =
+			    bPlanted ? FMath::Max(FVector::Dist2D(World, Held[Side]),
+			                          FMath::Abs(Component.GetLocation().Z + Sole.LiftCm - Asked.Print.PlaceCm.Z))
+			             : 0.0;
+			if (Bad > WorstCm)
+			{
+				WorstCm = Bad;
+				Describe(Side, Foot, Sole);
+			}
+			const FVector Ankle = Component.TransformPosition(Foot.GetLocation());
+			if (bRan)
+			{
+				const double Pop = FVector::Dist(Ankle, WasAnkle[Side]) / (60.0 * Dt);
+				if (Pop > FMath::Max(PopCm, 9.0))
+				{
+					Describe(Side, Foot, Sole);
+					Fastest = FString::Printf(TEXT("%.1f in %s at share %.2f by %s, planted %d, "), Pop,
+					                          MurimResidentMoves::NameOf(Player.GetMove()), Player.GetGaitShare(),
+					                          *(Ankle - WasAnkle[Side]).ToString(), bPlanted) +
+					          Worst;
+				}
+				PopCm = FMath::Max(PopCm, Pop);
+			}
+			WasAnkle[Side] = Ankle;
+			WatchKnee(Side, Bone(Side, FMurimResidentRig::Foot), Sole, Asked);
+		}
+		NoFoot += Down == 0 ? 1 : 0;
+		bRan = true;
+	}
+
+	void Describe(int32 Side, const FTransform& Foot, const FMurimResidentSole& Sole)
+	{
+		const FMurimResidentStepModel& Steps = Person.GetAnim()->GetPlayer().GetSteps();
+		const FMurimResidentFootPose& Asked = Steps.GetFoot(Side);
+		const FVector Hip = Bone(Side, FMurimResidentRig::Thigh).GetLocation();
+		Worst = FString::Printf(
+		    TEXT("side %d bad %.2f, asked z %.2f slope %.1f pitch %.1f lift %.2f, body z %.2f, drawn lift %.2f "
+		         "pitch %.1f, hip to ankle %.2f of %.2f, shift %s, other z %.2f"),
+		    Side, WorstCm, Asked.Print.PlaceCm.Z, Asked.SlopeDeg, Asked.PitchDeg, Asked.LiftCm,
+		    Person.GetActorLocation().Z, Sole.LiftCm, Sole.PitchDeg, FVector::Dist(Hip, Foot.GetLocation()),
+		    Rig.GetShoe(Side).LegCm, *Steps.GetBodyShiftCm().ToString(), Steps.GetFoot(1 - Side).Print.PlaceCm.Z);
+	}
+
+	void WatchKnee(int32 Side, const FTransform& Foot, const FMurimResidentSole& Sole,
+	               const FMurimResidentFootPose& Asked)
+	{
+		if (Asked.Weight < 1.0)
+		{
+			return;
+		}
+		const FVector Hip = Bone(Side, FMurimResidentRig::Thigh).GetLocation();
+		const FVector Knee = Bone(Side, FMurimResidentRig::Calf).GetLocation();
+		const FVector Line = Foot.GetLocation() - Hip;
+		const FVector Off = Knee - Hip - Line * (((Knee - Hip) | Line) / Line.SizeSquared());
+		const FVector Toe = Bone(Side, FMurimResidentRig::Ball).GetLocation() - Foot.GetLocation();
+		const double Ahead = Off | FVector(Toe.X, Toe.Y, 0.0).GetSafeNormal();
+		if (Ahead < FMath::Min(KneeCm, -0.3))
+		{
+			Describe(Side, Foot, Sole);
+			Worst = FString::Printf(TEXT("KNEE %.2f in %s, "), Ahead,
+			                        MurimResidentMoves::NameOf(Person.GetAnim()->GetMove())) +
+			        Worst;
+		}
+		KneeCm = FMath::Min(KneeCm, Ahead);
+	}
+
+	void Check(FAutomationTestBase& Test, const FString& What, double MostPopCm = 9.0) const
+	{
+		if (!Worst.IsEmpty() && (SlideCm > MostSlideCm || GapCm > MostGapCm || KneeCm < -0.3))
+		{
+			Test.AddInfo(TEXT("WORST ") + What + TEXT(" ") + Worst);
+		}
+		const FString Who = FMurimResidentsConfig::NameOf(Person.GetResident().Id) + TEXT(" ") + What;
+		Test.TestTrue(
+		    FString::Printf(TEXT("%s: %d plants slide %.4f cm and twist %.4f deg"), *Who, Plants, SlideCm, TwistDeg),
+		    bRan && Rig.IsReady() && SlideCm <= MostSlideCm && TwistDeg <= 0.2);
+		Test.TestTrue(FString::Printf(TEXT("%s: planted soles are %.3f cm off the ground"), *Who, GapCm),
+		              GapCm <= MostGapCm);
+		Test.TestTrue(FString::Printf(TEXT("%s: a knee bends %.2f cm to the back"), *Who, -KneeCm), KneeCm > -0.3);
+		if (PopCm > MostPopCm)
+		{
+			Test.AddInfo(TEXT("WORST FAST ") + What + TEXT(" ") + Fastest);
+		}
+		Test.TestTrue(FString::Printf(TEXT("%s: a foot jumps %.2f cm"), *Who, PopCm), PopCm <= MostPopCm);
+	}
+};
+
+/** Everybody in an empty world, one after the other. */
+struct FStage
+{
+	FMurimScopedTestWorld Street;
+	UMurimResidentSubsystem* Cast = nullptr;
+	UMurimResidentMoveSubsystem* Bodies = nullptr;
+
+	bool Start(FAutomationTestBase& Test)
+	{
+		Cast = Street.World ? Street.World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
+		Bodies = Street.World ? Street.World->GetSubsystem<UMurimResidentMoveSubsystem>() : nullptr;
+		if (!Test.TestTrue(TEXT("Subsystems"), Cast && Bodies))
+		{
+			return false;
+		}
+		Cast->SummonCast();
+		Cast->FinishCast();
+		return Test.TestEqual(TEXT("All imported residents"), Cast->CountResidents(), FMurimResidentsConfig::CastSize);
+	}
+
+	/** One frame of one person as the game has it: the body moves, then the pose sees where it stands. */
+	static void Pose(AMurimResidentActor& Person, FFeetWatch& Watch, double Dt)
+	{
+		Person.GetMesh()->TickAnimation(static_cast<float>(Dt), false);
+		Person.GetMesh()->RefreshBoneTransforms();
+		Watch.Sample(Dt);
+	}
+
+	void Run(AMurimResidentActor& Person, FFeetWatch& Watch, double Seconds, double Dt) const
+	{
+		for (int32 Frame = 0; Frame < FMath::CeilToInt32(Seconds / Dt); ++Frame)
+		{
+			Bodies->Step(Dt);
+			Pose(Person, Watch, Dt);
+		}
+	}
+
+	/** Starts, goes on and stops, on a line or with a turn rate, easing as the walks in the city do. */
+	static void March(AMurimResidentActor& Person, FFeetWatch& Watch, double Cm, double TurnDegPerSec, double Dt)
+	{
+		constexpr double Ease = 280.0;
+		const double Pace = Person.GetPaceCmPerSec(false);
+		double Speed = 0.0;
+		double Left = Cm;
+		while (Left > 0.0)
+		{
+			Speed = FMath::Max(10.0, FMath::Min3(Speed + Ease * Dt, Pace, FMath::Sqrt(2.0 * Ease * Left)));
+			const double By = FMath::Min(Left, Speed * Dt);
+			Left -= By;
+			Person.SetActorRotation(FRotator(0.0, Person.GetActorRotation().Yaw + TurnDegPerSec * Dt, 0.0));
+			Person.SetActorLocation(Person.GetActorLocation() + Person.GetActorForwardVector() * By);
+			Person.SetWalkingSpeed(By / Dt);
+			Person.SetWayAhead(Left < 160.0 ? Left : -1.0, 0.0);
+			Pose(Person, Watch, Dt);
+		}
+		Person.SetWalkingSpeed(0.0);
+		Person.SetWayAhead(0.0, 0.0);
+	}
+};
+} // namespace MurimResidentFeet

@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
@@ -537,6 +538,7 @@ void AMurimDoorActor::ReleaseWalkers(AActor* Leaving)
 	{
 		DoorModel.SetTargetState(EMurimDoorTargetState::Closed);
 		bNudgeAttemptedThisClose = false;
+		bPulled = false;
 	}
 }
 
@@ -549,6 +551,7 @@ void AMurimDoorActor::ResetDoorToClosed()
 	                            FMath::IsNearlyZero(DoorModel.GetCurrentSlideOffsetCm(), 1e-4);
 	DoorModel.ResetToClosed();
 	bNudgeAttemptedThisClose = false;
+	bPulled = false;
 	if (!bAlreadyClosed)
 	{
 		ApplyLeafTransforms();
@@ -585,7 +588,8 @@ void AMurimDoorActor::StepPassage(float DeltaSeconds, const FMurimDoorBody* Hero
 		{
 			return;
 		}
-		DoorModel.Step(DeltaSeconds, false);
+		DoorModel.Step(DeltaSeconds * GetPaceShare(), false);
+		bPulled &= !DoorModel.IsFullyOpen();
 		ApplyLeafTransforms();
 	}
 	if (!bLeavesBlockPawns && !DoorModel.IsMoving() && !IsAnyoneInLeafPath(Hero, true))
@@ -598,6 +602,57 @@ bool AMurimDoorActor::EntersClosingSweep(const FVector& From, const FMurimDoorBo
 {
 	return DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && DoorModel.IsMoving() &&
 	       IsBodyInLeafPath(Next, false) && !IsBodyInLeafPath({From, Next.RadiusCm, Next.HeightCm}, false);
+}
+
+bool AMurimDoorActor::OpensTowards(const FVector& Feet) const
+{
+	return DoorVariant != EMurimDoorVariant::SlidingLattice &&
+	       GetActorTransform().InverseTransformPosition(Feet).Y * static_cast<double>(HingeSign) > 0.0;
+}
+
+FVector AMurimDoorActor::LeafNormal(const FVector& Feet, bool bLeftLeaf, double Turned) const
+{
+	const double Face = GetActorTransform().InverseTransformPosition(Feet).Y > 0.0 ? 1.0 : -1.0;
+	const bool bSlides = DoorVariant == EMurimDoorVariant::SlidingLattice;
+	const FMurimDoorVariantConfig& Variant = DoorConfig.Variants[FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3)];
+	const double Yaw = bSlides ? 0.0 : Turned * Variant.OpenAngleDeg * static_cast<double>(HingeSign);
+	FVector Local = FRotator(0.0, Yaw, 0.0).RotateVector(FVector(0.0, Face, 0.0));
+	Local.X *= IsPaired() && bLeftLeaf != (Face > 0.0) ? -1.0 : 1.0;
+	return GetActorTransform().TransformVectorNoScale(Local);
+}
+
+FVector AMurimDoorActor::PalmOnLeaf(const FVector& Feet, bool bLeftLeaf, double HeightCm, double AheadSec,
+                                    double& Turned) const
+{
+	constexpr double PalmCm = 2.0;
+	constexpr double EdgeCm = 12.0; // The palm lies this far in from the free edge
+	const FMurimDoorVariantConfig& Variant = DoorConfig.Variants[FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3)];
+	const FVector From = GetActorTransform().InverseTransformPosition(Feet);
+	// Whoever asks ahead of time is about to open it, and slowly if they pull.
+	const double Share = GetPaceShare();
+	const double Goal = AheadSec > 0.0 || DoorModel.GetTargetState() == EMurimDoorTargetState::Open ? 1.0 : 0.0;
+	Turned = FMath::FInterpConstantTo(DoorModel.GetOpenAmount01(), Goal, AheadSec * Share,
+	                                  1.0 / FMath::Max(0.05, Variant.DurationSec));
+	const UStaticMesh* Shape = PrimaryLeafMesh ? PrimaryLeafMesh->GetStaticMesh() : nullptr;
+	const double Half = Shape ? FMath::Min(8.0, Shape->GetBounds().BoxExtent.Y) : 4.0;
+	const double Face = (From.Y > 0.0 ? 1.0 : -1.0) * (Half + PalmCm);
+	const double Sign = static_cast<double>(HingeSign);
+	const double Span = GetSpanCm();
+	if (DoorVariant == EMurimDoorVariant::SlidingLattice)
+	{
+		const double Along = FMath::Clamp(From.X, EdgeCm - 0.5 * Span, 0.5 * Span - EdgeCm);
+		return GetActorTransform().TransformPosition(
+		    FVector(Along + Turned * Variant.SlideDistanceCm * Sign, Face, From.Z + HeightCm));
+	}
+	const FRotator Swing(0.0, Turned * Variant.OpenAngleDeg * Sign, 0.0);
+	const double Leaf = IsPaired() ? 0.5 * Span : Span;
+	FVector Local = Swing.RotateVector(FVector(Leaf - EdgeCm, Face, 0.0));
+	// Seen from +Y the first leaf is the left one, from -Y the right one.
+	if (IsPaired() && bLeftLeaf != (From.Y > 0.0))
+	{
+		Local.X = Span - Local.X;
+	}
+	return GetActorTransform().TransformPosition(FVector(Local.X, Local.Y, From.Z + HeightCm));
 }
 
 bool AMurimDoorActor::IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyTouching) const
@@ -628,6 +683,13 @@ bool AMurimDoorActor::IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyT
 		}
 	}
 	return false;
+}
+
+double AMurimDoorActor::GetPaceShare() const
+{
+	constexpr double SlowUntil = 0.35;
+	constexpr double SlowShare = 0.40;
+	return bPulled && DoorModel.GetOpenAmount01() < SlowUntil ? SlowShare : 1.0;
 }
 
 bool AMurimDoorActor::IsPaired() const

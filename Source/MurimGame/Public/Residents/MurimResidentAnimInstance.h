@@ -7,29 +7,66 @@
 #include "MurimResidentAnimInstance.generated.h"
 
 class AMurimHeroCharacter;
+class FMurimResidentPlayer;
 class UAnimSequence;
+enum class EMurimResidentMove : uint8;
+struct FMurimResidentClipSpec;
+struct FMurimResidentReach;
 
-/** Blends the stance and walk beneath the head turn, eyes and lids. No Blueprint graph. */
+/** Plays the body, keeps the soles where they stand and turns head, eyes and lids on top. No Blueprint graph. */
 UCLASS(Transient)
 class MURIMGAME_API UMurimResidentAnimInstance : public UAnimInstance
 {
 	GENERATED_BODY()
 
 public:
+	UMurimResidentAnimInstance();
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
 	/** Gives this body its person. Two seeds never blink or breathe together. */
 	void Configure(const FMurimResidentEyes& Eyes, uint64 Seed, UAnimSequence* InStance, UAnimSequence* InWalk);
+	/** One more move for this body. A clip for another skeleton is refused. */
+	bool AddClip(const FMurimResidentClipSpec& Spec, UAnimSequence* Clip);
+	/** What two steps of this gait cover, or 0 without a usable clip. */
+	double GetCycleCm(EMurimResidentMove Gait) const;
+	/** The hand that reaches furthest ahead in the middle of a move, and where it points from the way ahead. */
+	bool LeadsWithLeft(EMurimResidentMove Move) const;
+	/**
+	 * How far ahead of the body that wrist can come, from where the clip has the shoulder. Wrist says how far to the
+	 * right and how high it has to be, and comes back higher for somebody whose arm does not go down that far.
+	 */
+	double GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01, FVector& WristCm) const;
+	double GetPointingYawDeg(EMurimResidentMove Move) const;
+	/** 0 when the person has no such clip. */
+	double GetLengthSec(EMurimResidentMove Move) const;
 	double GetWalkCycleCm() const
 	{
 		return WalkCycleCm;
 	}
+	/** Blends over to this clip. The feet step wherever it has them elsewhere. */
+	void Play(EMurimResidentMove Move, double Seconds = 0.0);
+	EMurimResidentMove GetMove() const;
+	void SkipTo(double Seconds);
+	/** The present clip has not taken over the whole body yet. */
+	bool IsBlending() const;
+	/** Of the ground below a gait. The clip runs by distance, not by time. */
 	void SetWalkingSpeed(double SpeedCmPerSec);
+	/** What the pose needs to know ahead of time: where the body stops, or below 0, and how far it still turns. */
+	void SetWayAhead(double StopInCm, double YawLeftDeg);
+	void SetStepSeconds(double Seconds);
+	void SetSeatLift(double Cm);
+	void SetSway(const FVector& GoalCm, double Seconds);
+	FVector GetSway() const;
+	void SetReach(const FMurimResidentReach& Reach);
+	const FMurimResidentReach& GetReach() const;
 	/** Restore the stance at a session boundary even if the pose is no longer ticking. */
 	void ResetWalk();
-	bool IsStanding() const
+	/** In the stance with both soles down and settled. */
+	bool IsStanding() const;
+	/** The feet as they were last placed, for tests and captures. */
+	const FMurimResidentPlayer& GetPlayer() const
 	{
-		return CyclesPerSec == 0.0 && WalkBlend == 0.0;
+		return *Player;
 	}
 	/** A place in the world that stays where it is. */
 	void LookAt(const FVector& PlaceCm);
@@ -55,15 +92,22 @@ private:
 	FMurimResidentGazeInput ReadInput(const FMurimResidentFace& Face, const TOptional<FVector>& PlaceCm) const;
 	void LeaveHero();
 
-	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequence> Stance = nullptr;
+	void StepFace(float DeltaSeconds);
+	void ShowSlim(double Share01);
+	/** Both hands in body space. */
+	bool ReadHands(EMurimResidentMove Move, double Share01, FVector (&OutCm)[2]) const;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequence> Walk = nullptr;
+	TArray<TObjectPtr<UAnimSequence>> Clips; // The player holds plain pointers to these
 
+	TSharedPtr<FMurimResidentPlayer> Player;
 	double WalkCycleCm = 0.0;
-	double CyclesPerSec = 0.0;
-	double WalkBlend = 0.0;
+	double StopInCm = -1.0;
+	double YawLeftDeg = 0.0;
+	double StepSec = 0.30;
+	double SeatLiftCm = 0.0;
+	double Asleep01 = 0.0;
+	double Slim01 = 0.0;
 	FMurimResidentGazeModel Model;
 	TOptional<FVector> Target;
 	TWeakObjectPtr<const AMurimHeroCharacter> Hero;

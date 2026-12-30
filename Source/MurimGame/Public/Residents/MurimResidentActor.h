@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "MurimResidentMoveModel.h"
 #include "MurimResidentTypes.h"
 #include "MurimResidentActor.generated.h"
 
@@ -10,6 +11,7 @@ class UCapsuleComponent;
 class UMurimResidentAnimInstance;
 class USkeletalMesh;
 class USkeletalMeshComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 class UMurimTimeWeatherSubsystem;
 
@@ -44,6 +46,63 @@ public:
 
 	/** Whether this body stops the hero and the free camera. */
 	void SetSolid(bool bSolid);
+	/** A lower body for somebody who sits or lies, and the full one again with 0. */
+	void SetBodyHeight(double Cm);
+
+	/** The top of a seat or bed that cloth rests on: middle in the world, half sizes along and across YawDeg. */
+	void SetSeatTop(const FVector& MiddleCm, const FVector2D& HalfCm, double YawDeg);
+	const FVector& GetThingsPlaceCm() const
+	{
+		return ThingsStandCm;
+	}
+	double GetThingsYawDeg() const
+	{
+		return ThingsYawDeg;
+	}
+
+	/** The moves of the file with their clips. What is missing is left out and logged once. */
+	void LearnMoves(const FMurimResidentMoves& InMoves);
+	const FMurimResidentMoves& GetMoveFacts() const
+	{
+		return Facts;
+	}
+	const FMurimResidentMoveModel& GetMoves() const
+	{
+		return Moves;
+	}
+	bool CanDo(EMurimResidentMove Move) const;
+	/** Through whatever the present posture needs first. False when the person has no such clip. */
+	bool Do(EMurimResidentMove Move, bool bLeaveThings = false);
+	bool Stumble(EMurimResidentMove Way);
+	/** The present clip goes on from this moment. */
+	void SkipTo(double Seconds);
+	/** Ends work or a meal without getting up. */
+	void Rest();
+	/** The time that clips and postures go by. Frame by frame while no menu is open. */
+	void StepMoves(double DeltaSeconds);
+	bool IsHeld() const;
+	/** Back to the stance at once with everything on the body. */
+	void ResetMoves();
+	/** Where the body stops, or below 0, and how much of a turn is left. The feet land accordingly. */
+	void SetWayAhead(double StopInCm, double YawLeftDeg);
+
+	/** How they walk from now on. Somebody without that clip takes the delivered walk. */
+	void SetGait(EMurimResidentMove Gait);
+	/** The gait that will really be played. */
+	EMurimResidentMove GetGait() const;
+	/** As fast as this gait goes with this person's stride. */
+	double GetPaceCmPerSec(bool bSnow) const;
+	bool HasOwnLoad() const;
+	/** Whether load and tools on the ground stay behind when this person walks off. */
+	void SetLeavesThings(bool bLeaves)
+	{
+		bLeavesThings = bLeaves;
+	}
+	/** Gets up, sets down and takes up whatever stands against walking. True once the feet are free. */
+	bool GetReadyToWalk();
+	/** Shows or clears the thing that a clip carries apart from the body. */
+	UStaticMeshComponent* GetThing(EMurimResidentThing Thing) const;
+
 	/** Ground covered by two steps. Zero if the resident has no usable walk. */
 	double GetWalkCycleCm() const;
 	/** After moving, give the pose the actual horizontal speed. Use zero on stopping or turning in place. */
@@ -63,6 +122,14 @@ public:
 
 private:
 	bool IsCovered(const FVector& HeadCm, const UMurimTimeWeatherSubsystem* Weather) const;
+	void SyncMove();
+	void ShowThings(const FMurimResidentClipSpec* Clip);
+	bool AreThingsApart(const FMurimResidentClipSpec* Clip) const;
+	bool AreHandsOnTheWay() const;
+	bool IsInHand(EMurimResidentThing Thing) const;
+	void LetGo(EMurimResidentThing Thing);
+	UStaticMeshComponent* FetchThing(EMurimResidentThing Thing);
+	void HoldThing(EMurimResidentThing Thing, EMurimResidentCarrier Carrier);
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Resident")
 	TObjectPtr<USceneComponent> Ground = nullptr;
@@ -76,6 +143,20 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> SoleContact = nullptr;
 
+	/** By thing. Made when a clip first needs them. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Things;
+
 	FMurimResidentSpec Resident;
+	FMurimResidentMoves Facts;
+	FMurimResidentMoveModel Moves;
+	EMurimResidentMove WantedGait = EMurimResidentMove::Walk;
+	int32 PlayedSerial = 0;
+	uint32 MissingThings = 0;
+	bool bThingsApart = false;
+	bool bHandsOnTheWay = false;
+	bool bLeavesThings = false;
+	FVector ThingsStandCm = FVector::ZeroVector; // Where the person stood when setting them down
+	double ThingsYawDeg = 0.0;
 	float Exposure = -1.0f;
 };

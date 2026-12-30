@@ -81,10 +81,12 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 	Resident = InResident;
 	Mesh->SetCastContactShadow(Resident.bContactShadow);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, 1.0f);
+	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::PersonSlot, static_cast<float>(Resident.Id));
 	Mesh->SetSkeletalMeshAsset(Shape);
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
 		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance, Walk);
+		LearnMoves(FMurimResidentMoves{});
 		// Seen for the first time, they already stand in their stance.
 		// After a tick of no length the engine hands on the face before the pose exists, so this one has a length.
 		Mesh->TickAnimation(FirstTickSec, false);
@@ -111,6 +113,14 @@ FVector AMurimResidentActor::GetEyesCm() const
 	return Mesh->GetComponentTransform().TransformPosition(0.5 * (Face.LeftEyeCm + Face.RightEyeCm));
 }
 
+void AMurimResidentActor::SetBodyHeight(double Cm)
+{
+	const float Half =
+	    Cm > 0.0 ? FMath::Clamp(static_cast<float>(0.5 * Cm), BodyRadiusCm, BodyHalfHeightCm) : BodyHalfHeightCm;
+	Body->SetCapsuleHalfHeight(Half);
+	Body->SetRelativeLocation(FVector(0.0, 0.0, Half));
+}
+
 void AMurimResidentActor::SetSolid(bool bSolid)
 {
 	Body->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
@@ -120,15 +130,6 @@ double AMurimResidentActor::GetWalkCycleCm() const
 {
 	const UMurimResidentAnimInstance* Anim = GetAnim();
 	return Anim ? Anim->GetWalkCycleCm() : 0.0;
-}
-
-void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
-{
-	if (UMurimResidentAnimInstance* Anim = GetAnim())
-	{
-		Anim->SetWalkingSpeed(SpeedCmPerSec);
-		RefreshSoleContact(); // Also after a turn or a move back to the starting place
-	}
 }
 
 void AMurimResidentActor::SetSoleContact(UStaticMeshComponent& Contact)
@@ -199,4 +200,11 @@ void AMurimResidentActor::ReadShelter(const UMurimTimeWeatherSubsystem* Weather)
 	}
 	Exposure = static_cast<float>(Open) / UE_ARRAY_COUNT(Around);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
+	for (UStaticMeshComponent* Thing : Things)
+	{
+		if (Thing)
+		{
+			Thing->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
+		}
+	}
 }

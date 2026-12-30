@@ -13,6 +13,7 @@
 
 namespace MurimFooting
 {
+constexpr float SoleProbeCm = 1.5f;
 // Raise the underside over the next nosing while keeping the head at full height.
 constexpr float ToeCm = 22.0f;
 constexpr float HalfCm = FMurimFooting::HalfHeightCm - ToeCm * 0.5f;
@@ -87,6 +88,20 @@ bool FMurimFooting::MeetsParkedHero(const FVector& From, const FVector& To, doub
 	return FMath::PointDistToSegmentSquared(FVector(ParkedFeet.X, ParkedFeet.Y, 0.0), FVector(From.X, From.Y, 0.0),
 	                                        FVector(To.X, To.Y, 0.0)) <
 	       FMath::Square(ParkedRadius + RadiusCm + MarginCm);
+}
+
+bool FMurimFooting::SoleMeets(const FVector& At, double UpCm, double DownCm, double& FloorCm) const
+{
+	FHitResult Foot;
+	if (!World.SweepSingleByChannel(Foot, At + FVector(0.0, 0.0, UpCm), At - FVector(0.0, 0.0, DownCm), FQuat::Identity,
+	                                ECC_Pawn, FCollisionShape::MakeSphere(MurimFooting::SoleProbeCm), Query,
+	                                Response) ||
+	    Foot.bStartPenetrating || Foot.ImpactNormal.Z < 0.63 || !MurimFooting::SupportsFeet(Foot.GetComponent()))
+	{
+		return false;
+	}
+	FloorCm = Foot.Location.Z - MurimFooting::SoleProbeCm;
+	return true;
 }
 
 bool FMurimFooting::Contact(const FVector& At, double& FloorCm) const

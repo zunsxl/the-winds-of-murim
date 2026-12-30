@@ -1,4 +1,5 @@
 #include "Residents/MurimResidentAnimProxy.h"
+#include "Animation/AnimInstance.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
@@ -10,6 +11,9 @@
 namespace
 {
 const TCHAR* const NeckChain[] = {TEXT("neck_01"), TEXT("neck_02"), TEXT("head")};
+// Nothing is weighted to these. They carry things, so half of one clip and half of another would let a thing float.
+const TCHAR* const SpareNames[] = {TEXT("ik_hand_root"), TEXT("ik_hand_gun"), TEXT("ik_hand_l"), TEXT("ik_hand_r"),
+                                   TEXT("interaction")};
 constexpr double NeckShares[] = {0.26, 0.30, 0.44}; // As in the acting clips, without the chest
 
 /**
@@ -75,11 +79,8 @@ void ShowShut(USkeletalMeshComponent& Mesh, double Blink)
 }
 } // namespace
 
-bool FMurimResidentAnimProxy::Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes,
-                                      const UAnimSequence* InStance, const UAnimSequence* InWalk)
+bool FMurimResidentAnimProxy::Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes)
 {
-	Stance = InStance;
-	Walk = InWalk;
 	Limits = InEyes.Look;
 	LeftBindCm = FVector(InEyes.LeftCm.X, InEyes.LeftCm.Y, InEyes.LeftCm.Z);
 	RightBindCm = FVector(InEyes.RightCm.X, InEyes.RightCm.Y, InEyes.RightCm.Z);
@@ -88,6 +89,10 @@ bool FMurimResidentAnimProxy::Prepare(const USkeletalMesh& Mesh, const FMurimRes
 	for (int32 Link = 0; Link < ChainLength; ++Link)
 	{
 		Chain[Link] = Joints.FindBoneIndex(NeckChain[Link]);
+	}
+	for (int32 Index = 0; Index < SpareCount; ++Index)
+	{
+		Spares[Index] = Joints.FindBoneIndex(SpareNames[Index]);
 	}
 	const int32 Head = Chain[ChainLength - 1];
 	if (Head == INDEX_NONE)
@@ -108,17 +113,6 @@ void FMurimResidentAnimProxy::KeepShapesInUse(USkeletalMeshComponent& Mesh)
 {
 	ShowEye(Mesh, LeftShapes, FMurimResidentLookWeights{}, 0.0);
 	ShowEye(Mesh, RightShapes, FMurimResidentLookWeights{}, 0.0);
-}
-
-FTransform FMurimResidentAnimProxy::ComponentOf(const FCompactPose& Pose, FCompactPoseBoneIndex Bone) const
-{
-	FTransform Out = Pose[Bone];
-	const FBoneContainer& Bones = Pose.GetBoneContainer();
-	for (FCompactPoseBoneIndex Up = Bones.GetParentBoneIndex(Bone); Up.IsValid(); Up = Bones.GetParentBoneIndex(Up))
-	{
-		Out = Out * Pose[Up];
-	}
-	return Out;
 }
 
 FQuat FMurimResidentAnimProxy::TurnFor(double StanceYawDeg, double StancePitchDeg, const FMurimResidentGazePose& Gaze)
@@ -156,7 +150,8 @@ void FMurimResidentAnimProxy::TurnHead(FCompactPose& Pose) const
 			continue;
 		}
 		const FCompactPoseBoneIndex Below = Bones.GetParentBoneIndex(Bone);
-		const FQuat Under = Below.IsValid() ? ComponentOf(Pose, Below).GetRotation() : FQuat::Identity;
+		const FQuat Under =
+		    Below.IsValid() ? FMurimResidentRig::ComponentOf(Pose, Below).GetRotation() : FQuat::Identity;
 		const FQuat Turn = FQuat::Slerp(FQuat::Identity, Whole, Share);
 		Pose[Bone].SetRotation((Under.Inverse() * Turn * Under * Pose[Bone].GetRotation()).GetNormalized());
 		Share = 0.0;
@@ -186,27 +181,81 @@ void FMurimResidentAnimProxy::AimEyes(const FTransform& Head)
 	Face.bPosed = true;
 }
 
+void FMurimResidentAnimProxy::TakeSpares(FCompactPose& Pose, const FCompactPose& Top) const
+{
+	const FBoneContainer& Bones = Pose.GetBoneContainer();
+	for (const int32 Joint : Spares)
+	{
+		const FCompactPoseBoneIndex Bone = Joint == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE)
+		                                                       : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Joint));
+		if (Bone.IsValid())
+		{
+			Pose[Bone] = Top[Bone];
+		}
+	}
+}
+
+/** Every layer lies over the ones before it. */
+void FMurimResidentAnimProxy::PoseBody(FPoseContext& Output) const
+{
+	int32 First = Body.Layers.Num() - 1;
+	while (First > 0 && Body.Layers[First].Weight < 1.0)
+	{
+		--First;
+	}
+	for (int32 Index = FMath::Max(0, First); Index < Body.Layers.Num(); ++Index)
+	{
+		const FMurimResidentPlayer::FLayer& Layer = Body.Layers[Index];
+		if (Index == First)
+		{
+			SampleBody(Output, *Layer.Sequence, Layer.Sec);
+			continue;
+		}
+		FPoseContext Over(Output);
+		Over.ResetToRefPose();
+		SampleBody(Over, *Layer.Sequence, Layer.Sec);
+		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			Output.Pose[Bone].BlendWith(Over.Pose[Bone], Layer.Weight);
+		}
+		TakeSpares(Output.Pose, Over.Pose);
+	}
+}
+
+/** The whole body shifts first, then each leg reaches for the place where its sole stands. */
+void FMurimResidentAnimProxy::PlaceFeet(FCompactPose& Pose) const
+{
+	if (!Body.bFeet)
+	{
+		return;
+	}
+	FTransform& Root = Pose[FCompactPoseBoneIndex(0)];
+	Root.AddToTranslation(Component.InverseTransformVector(Body.ShiftCm));
+	// The step model knows the hips from the clips. Between two clips the drawn ones can lie a little elsewhere.
+	FVector More = FVector::ZeroVector;
+	for (int32 Pass = 0; Pass < 8; ++Pass)
+	{
+		const FVector Before = More;
+		More += Rig.Lacks(Pose, 0, Body.Feet[0], Component, More);
+		More += Rig.Lacks(Pose, 1, Body.Feet[1], Component, More);
+		if (More.Equals(Before, 0.001))
+		{
+			break;
+		}
+	}
+	Root.AddToTranslation(More);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Rig.SolveLeg(Pose, Side, Body.Feet[Side], Component);
+	}
+	Rig.SolveArm(Pose, Reach);
+}
+
 bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
 {
 	Output.ResetToRefPose();
-	if (Walk && WalkWeight == 1.0)
-	{
-		SampleBody(Output, *Walk, WalkPhase * Walk->GetPlayLength());
-	}
-	else if (Stance)
-	{
-		SampleBody(Output, *Stance, StanceSec);
-		if (Walk && WalkWeight > 0.0)
-		{
-			FPoseContext Step(Output);
-			Step.ResetToRefPose();
-			SampleBody(Step, *Walk, WalkPhase * Walk->GetPlayLength());
-			for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
-			{
-				Output.Pose[Bone].BlendWith(Step.Pose[Bone], WalkWeight);
-			}
-		}
-	}
+	PoseBody(Output);
+	PlaceFeet(Output.Pose);
 	const int32 HeadJoint = Chain[ChainLength - 1];
 	const FCompactPoseBoneIndex Head =
 	    HeadJoint == INDEX_NONE
@@ -214,9 +263,9 @@ bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
 	        : Output.Pose.GetBoneContainer().MakeCompactPoseIndex(FMeshPoseBoneIndex(HeadJoint));
 	if (Head.IsValid())
 	{
-		ReadStance(ComponentOf(Output.Pose, Head));
+		ReadStance(FMurimResidentRig::ComponentOf(Output.Pose, Head));
 		TurnHead(Output.Pose);
-		AimEyes(ComponentOf(Output.Pose, Head));
+		AimEyes(FMurimResidentRig::ComponentOf(Output.Pose, Head));
 	}
 	return true;
 }
