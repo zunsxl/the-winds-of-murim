@@ -42,7 +42,7 @@ Assets: `/Game/Characters/Residents/<Key>/A_SJ2_<NN>_<Key>_<Move>`, 30 frames a 
 
 | `Rest` `WalkBare` `SitDownBare` `SitBare` `StandUpBare` | As their namesakes | With load and tools put away, so both arms are free |
 
-Eating, lying down, sweeping, lifting and the bundle walk begin and end with load and tools put away. `TakeOff` leads there and `PutOn` back. The three people with a wide straw hat (2, 6, 17) cannot lie on their side and sleep sitting on the bed's edge.
+Eating, lying down, sweeping, lifting and the bundle walk begin and end with load and tools put away. `TakeOff` leads there and `PutOn` back. Four people sleep sitting on the bed's edge (`doze`): 2, 6 and 17 wear a wide straw hat that cannot come off, and the armour skirts of 24 would open over his legs.
 
 While somebody sits or lies, the surfaces raise whatever is under the seat or bed top onto it (`settle.py`). Coat backs and wide sleeves hang on no joint of their own.
 
@@ -79,7 +79,28 @@ Nothing is weighted to `ik_hand_l`, `ik_hand_r`, `ik_hand_gun` and `interaction`
 
 `plant` lists the shares of the clip in which a sole stays put. `aside` says that own load and tools are off the body. `carry` maps a spare joint to `Bowl`, `Chopsticks`, `Broom`, `Bundle`, `Left`, `Right` or `Load`.
 
-The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64 KiB, checked like the other data files).
+The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64 KiB, checked like the other data files). It is a compact form with the usual value left out, because 24 people with 30 moves would not fit otherwise:
+
+```json
+{"schemaVersion": 1, "people": [
+  {"id": 1, "seatBackCm": 44.41, "feetCm": [-2.436, -0.696], "bedCm": [-75.41, 8], "doze": true, "moves": {
+    "Loaded": {"frames": 36, "cycleCm": 66.125, "l": [0, 0.64], "r": [0.5, 1.14]},
+    "SitDown": {"frames": 54, "l": [0.12, 1], "r": [0, 0.1, 0.22, 1]},
+    "Sleep": {"frames": 150, "l": [], "r": [], "aside": true},
+    "TakeOff": {"frames": 58, "aside": [0.24, 1], "carry": {"ik_hand_gun": "Load"}}}}]}
+```
+
+| Field | Meaning | From `moves.json` |
+|---|---|---|
+| `feetCm` | Middle of the feet from the actor's origin, ahead and to the person's right | `[-y, -x]` of `feetCm` |
+| `bedCm` | Middle of the bed from the middle of the feet, ahead and to the right | `[aheadCm, -sideCm]` |
+| `doze` | Sleeps seated. Left out when false | `doze` |
+| `frames`, `cycleCm` | Length, and for the four gaits and `WalkBare` the ground of one cycle | The same |
+| `l`, `r` | Plants as one flat list of from and to. **Left out: the sole stays down throughout. Empty: it never stands** | `plant` |
+| `aside` | `true`, or from and to of the part with load and tools off the body. Left out when false | `aside` |
+| `carry` | Spare joint to thing. Left out when empty | `carry` |
+
+Whether a clip loops follows from its name. `Walk` needs no row: the game measures the delivered clip. The game ignores the plants of `Stumble…`, since it steps by itself there. A field that cannot be read leaves out that person, and a value out of range that one clip.
 
 ## Tools
 
