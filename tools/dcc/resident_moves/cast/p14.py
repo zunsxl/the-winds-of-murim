@@ -1,4 +1,6 @@
 """14 · Lantern maker"""
+from dataclasses import replace
+
 import numpy as np
 
 import moves as m
@@ -33,8 +35,23 @@ def _hung(name, down=0.):
     return make
 
 
+def _face_free(name, soon=.24, late=.76):
+    """The delivered arm holds the lantern before his eyes. While he greets or is jostled it comes down to the belt, the elbow under the hand."""
+    def make(b, S):
+        low = lambda t: ease(t / soon) * (1. - ease((t - late) / (1. - late)))
+        clip = level(b, getattr(m, name)(b, S), 'l', move=lambda t: (.07 * low(t), .12 * low(t), -.36 * low(t)))
+        inner, own = clip.pose, b.elbow['l'] * (1., -1., 1.)
+
+        def pose(t):
+            out, w = inner(t), low(t)
+            out.hands['l'] = [(k, replace(r, elbow=tuple((1. - w) * own + w * np.array((.55, -.35, -1.))))) for k, r in out.hands['l']]
+            return out
+        return replace(clip, pose=pose)
+    return make
+
+
 SEATED = .14
 globals().update({n: _hung(n, .22) for n in ('Frail', 'Snow')}, Sit=_hung('Sit', SEATED),
                  SitDown=_hung('SitDown', lambda t: SEATED * ease(t / .7)), StandUp=_hung('StandUp', lambda t: SEATED * (1. - ease((t - .3) / .7))),
-                 **{n: _hung(n, lambda t: .12 * np.sin(np.pi * t) ** 2) for n in ('StumbleF', 'StumbleB', 'StumbleL', 'StumbleR', 'Salute')},
-                 **{n: _hung(n) for n in ('DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut')})
+                 **{n: _face_free(n) for n in ('Salute', 'GestureOut', 'StumbleF', 'StumbleB', 'StumbleL', 'StumbleR')},
+                 **{n: _hung(n) for n in ('DoorPush', 'DoorPull', 'DoorSlide')})

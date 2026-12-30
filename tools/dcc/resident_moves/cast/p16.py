@@ -4,9 +4,9 @@ from dataclasses import replace
 import numpy as np
 
 import moves as m
-from body import Reach
+from body import HOLD_HIPS, Reach, euler
 from cast.p13 import turning
-from keys import Clip, Track
+from keys import Clip, Track, ease
 
 PALM = {'r': replace(m.ON_KNEE, at=(.04, .17, .24))}                       # above the thick coat panel
 S = dict(squat=(0.5, 0.25, 59.13, 69.43, 0.0, 0.12), free='r', seat_apart=.12, seat_ahead=.10, lap=PALM, bare_lap=PALM)
@@ -43,6 +43,41 @@ DoorPush = _door('DoorPush', 58, [(.30, (.13, .33), 6.), (.38, (.13, .33), 6.), 
 DoorPull = _door('DoorPull', 58, [(.30, (.13, .46), 12.), (.40, (.13, .46), 12.), (.72, (.24, .32), 0.)], fingers=(-.47, .78, -.41), palm=(-.86, -.51, 0.))
 DoorSlide = _door('DoorSlide', 58, [(.28, (.11, .345), 9.), (.38, (.11, .345), 9.), (.74, (.33, .34), 7.)], **FLAT)
 ASIDE = Reach(at=(.52, .42, -.62), fingers=(-.25, .75, -.55), palm=(-1., -.1, -.2), elbow=(.6, -.7, -.7), grip='easy')     # round the coat on the way up
+
+
+RING = np.array((.215, -.04, 1.01))                                       # where the sword hangs from the belt, in the stance
+PRESSED = 28., -14., 0.                                                 # pitch and lean to the outside round that while he sits: 46 mm off the ground and off the stool
+
+
+def _pressed(name, share):
+    """The hand presses the hilt down and forward, so that the end of the scabbard comes up from the ground behind the stool.
+
+    share(t): how far. The sword goes on a joint of its own, because on the body it can only turn with the hips.
+    """
+    def make(b, S):
+        clip = getattr(m, name)(b, S)
+        inner, (points, ids, w) = clip.pose, m.own_points(b, 'Load')
+        hand, stance = b.at['hand_l'], b.stance[b.rig.ids['pelvis']]
+
+        def pose(t):
+            out, turned = inner(t), tuple(share(t) * np.array(PRESSED))
+            x, y, z = euler(*turned) @ (hand - RING) + RING - hand
+            out.hands['l'] = replace(HOLD_HIPS, shift=(x, -y, z), spin=turned)
+            return out
+
+        def things(b, t):
+            hips = b.rig.world()[b.rig.ids['pelvis']] @ np.linalg.inv(stance)
+            press = np.eye(4)
+            press[:3, :3] = euler(*(share(t) * np.array(PRESSED)))
+            press[:3, 3] = RING - press[:3, :3] @ RING
+            return {'ik_hand_gun': hips @ press @ np.linalg.inv(hips) @ m.rigid(points, b.rig.skin(points, ids, w))}
+        return replace(clip, pose=pose, aside=(0., 1.), carry={'ik_hand_gun': 'Load'}, things=things)
+    return make
+
+
+SitDown = _pressed('SitDown', lambda t: ease((t - .30) / .50))
+Sit = _pressed('Sit', lambda t: 1.)
+StandUp = _pressed('StandUp', lambda t: 1. - ease((t - .18) / .52))
 
 
 def TakeOff(b, S):

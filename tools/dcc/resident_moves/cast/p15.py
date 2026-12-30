@@ -8,7 +8,17 @@ from body import HOLD, HOLD_FLOOR, Reach, euler, unit
 from cast.p13 import clinging, folded, level, turning
 from keys import Clip, Track, ease
 
-SEATED = replace(HOLD_FLOOR, shift=(.02, -.20, 0.))            # she sets the staff down again beside her knee, or the arm would be at full stretch
+BESIDE_KNEE = np.array((.02, -.20, 0.))                        # out, ahead, up: where the staff stands while she sits
+SHAFT = unit(np.array((.01, .02, 1.)))                         # and which way it points
+SLID = .30                                                     # metres the hand is lower on it then, or the arm would reach up past the shoulder
+
+
+def staff_at(moved, slid):
+    """The hand on a staff that has been set down `moved` of the way to the knee, `slid` of the way down the shaft."""
+    return replace(HOLD_FLOOR, shift=tuple(moved * BESIDE_KNEE + (0., 0., .16 * moved * (1. - moved)) - slid * SLID * SHAFT))
+
+
+SEATED = staff_at(1., 1.)
 S = dict(squat=(0.45, 0.26, 64.9, 71.97, 0.7, 0.13), free='l', pole='r', lap={'r': SEATED}, seat_apart=.15, seat_ahead=.10)
 
 
@@ -92,7 +102,53 @@ def TakeOff(b, S):
             rows = out.hands['l']
             out.hands['l'] = [(1. - s, HOLD)] + [(s * w, r) for w, r in ([(1., rows)] if isinstance(rows, Reach) else rows)]
         return out
-    return turning(replace(clip, pose=pose), 'l', BESIDE, 4)
+    return laid(b, turning(replace(clip, pose=pose), 'l', BESIDE, 4), .46)
+
+
+def _seated(name, moved, slid):
+    """The staff is lifted over to the knee and stands. The hand slides down it as she sits, so the staff goes on a joint of its own."""
+    def make(b, S):
+        clip = turning(getattr(m, name)(b, S), 'l', BESIDE, 4)
+        inner, stance = clip.pose, b.stance[b.rig.ids['hand_r']]
+
+        def pose(t):
+            out = inner(t)
+            out.hands['r'] = staff_at(moved(t), slid(t))
+            return out
+
+        def things(b, t):
+            out, ahead, up = staff_at(moved(t), 0.).shift
+            staff = stance.copy()
+            staff[:3, 3] += -out, -ahead, up
+            return {'ik_hand_r': staff}
+        return replace(clip, pose=pose, aside=(0., 1.), carry={'ik_hand_r': 'Right'}, things=things)
+    return make
+
+
+def laid(b, clip, down):
+    """A long shaft on its way to the ground, where it lies from `down` on: it turns level round the palm while that sinks,
+    and is held up as long as its butt would dip."""
+    points, first = m.own_points(b, 'Right')[0], b.stance[b.rig.ids['hand_r']]
+    goal = clip.pose(down).hands['r']
+    last = np.reshape((goal if isinstance(goal, Reach) else goal[0][1]).fixed, (4, 4))
+    palm, inner = b.hand['r'].wrist + b.palm['r'], clip.pose
+    over = last[:3, :3] @ first[:3, :3].T
+    here, there = (q[:3, :3] @ palm + q[:3, 3] for q in (first, last))
+
+    def pose(t):
+        out, s = inner(t), t / down
+        if s >= 1.:
+            return out
+        now = np.eye(4)
+        now[:3, :3] = m._part(over, ease(s / .58)) @ first[:3, :3]
+        across, fall = ease(s / .85), ease((s - .06) / .82)
+        at = here + (there - here) * (across, across, fall) - (.07 * np.sin(np.pi * min(1., s / .9)) ** 2, 0., 0.)      # past the shoulder, not under it
+        now[:3, 3] = at - now[:3, :3] @ palm
+        now[2, 3] += max(0., .006 * min(1., 8. * s) - (points @ now[2, :3] + now[2, 3]).min())
+        w = ease(s / .15)
+        out.hands['r'] = [(1. - w, HOLD_FLOOR), (w, Reach(fixed=tuple(now.ravel()), elbow=(.8, -1., .2)))]
+        return out
+    return replace(clip, pose=pose)
 
 
 def _stands(name, slower=1.):
@@ -111,6 +167,7 @@ def _unshaken(name):
     return lambda b, S: level(b, clinging(S, getattr(m, name)(b, S)), 'r', move=lambda t: np.array((-.05, -.03, .10)) * np.sin(np.pi * t) ** 2)
 
 
-globals().update({n: _stands(n) for n in ('SitDown', 'StandUp')}, Frail=_carried('Frail'), Snow=_carried('Snow'),
+globals().update(SitDown=_seated('SitDown', lambda t: ease((t - .10) / .45), lambda t: ease((t - .40) / .48)), Sit=_seated('Sit', lambda t: 1., lambda t: 1.),
+                 StandUp=_seated('StandUp', lambda t: 1. - ease((t - .45) / .45), lambda t: 1. - ease((t - .10) / .48)), Frail=_carried('Frail'), Snow=_carried('Snow'),
                  **{n: _stands(n, 1.35) for n in ('DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut')},
                  **{n: _unshaken(n) for n in ('StumbleF', 'StumbleB', 'StumbleL', 'StumbleR')})

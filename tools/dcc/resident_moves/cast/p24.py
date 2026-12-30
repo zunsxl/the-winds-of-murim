@@ -4,6 +4,7 @@ from dataclasses import replace
 import numpy as np
 
 import moves as m
+from cast.p15 import laid
 from cast.p19 import Sweep, reaching  # noqa: F401  Sweep as wide as his, clear of the coat
 from cast.p20 import Eat  # noqa: F401  the elbow stands off, here from the armour
 from body import HOLD, HOLD_FLOOR, HOLD_HIPS, Reach
@@ -83,24 +84,7 @@ def GetUp(b, S): return drowsy(m.GetUp(b, S), lambda t: ease(1. - t / .30))     
 
 def TakeOff(b, S):
     """The glaive is tipped level at the hip first and then laid down, or its butt would go through the ground."""
-    c = m.TakeOff(b, S)
-    down = .46
-    rest = np.reshape(next(r for r in _rows(c.pose(down).hands['r'])).fixed, (4, 4))
-    pose = c.pose
-
-    def tipped(t):
-        out = pose(t)
-        if t < down:
-            level = rest.copy()
-            level[2, 3] += .72 * (1. - ease((t / down - .45) / .55))
-            u = ease(t / down / .62)
-            out.hands['r'] = [(1. - u, HOLD_FLOOR), (u, Reach(fixed=tuple(level.ravel()), elbow=(.8, -.7, .2)))]
-        return out
-    return replace(c, pose=tipped)
-
-
-def _rows(hand):
-    return [hand] if isinstance(hand, Reach) else [r for _, r in hand]
+    return laid(b, m.TakeOff(b, S), .46)
 
 
 def Work(b, S):
