@@ -21,6 +21,7 @@ from settle import Top
 HERE = Path(__file__).resolve().parent
 CAST = HERE.parent / 'shuangjin_r2/cast'
 SEAT, BED, BOLSTER = .47, .475, .592
+RIM = .01                                   # the surfaces lift cloth a little beyond the edge, so that it does not tear there
 OWN_LOAD = (1, 2, 6, 7, 8, 13, 17, 20, 21)         # these walk Loaded under what they carry anyway
 
 DEFAULT = dict(
@@ -243,10 +244,10 @@ def top_of(b, name):
     S = settings(b.person.i)
     if name in SEATED:
         _, _, middle = seat(b, S)
-        return Top(b.centre[0], b.centre[1] + middle, SEAT, .17, .17)
+        return Top(b.centre[0], b.centre[1] + middle, SEAT, .17 + RIM, .17 + RIM)
     if name in ABED:
         back, _, _ = seat(b, S)
-        return Top(b.centre[0] + S['lie'] * S['bed_shift'], b.centre[1] + back - .13 + .475, BED, 1., .475)
+        return Top(b.centre[0] + S['lie'] * S['bed_shift'], b.centre[1] + back - .13 + .475, BED, 1. + RIM, .475 + RIM)
     return None
 
 
