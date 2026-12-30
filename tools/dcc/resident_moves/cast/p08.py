@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import moves as m
 from body import Reach
-from cast.p07 import curved, eating, remade, slower, swapped
+from cast.p07 import blend, curved, eating, remade, slower, swapped
 from keys import Clip, Track
 
 SIDE = replace(m.HANG, at=(.66, .10, -.93), elbow=(1., -.9, 0.))
@@ -20,11 +20,46 @@ def round_belly(make, elbow, **shift):
 StandUp, StandUpBare = slower(m.StandUp, 60), slower(m.StandUpBare, 60)           # heavy
 Eat = eating((1., .3, -.3), bowl=(.16, .20, .06))
 Sweep = round_belly(m.Sweep, (1., .3, -.1), l=(.12, .10, .10), r=(.08, .16, 0.))
-# The hand reaches the knot from outside the belly, not through it, and stays by the steamers on their way down.
-TakeOff = curved(swapped(m.TakeOff, lambda t, r: replace(r, at=(.16, .44, -.16), elbow=(1., .2, -.2)) if r.grip == 'hooked' else r), ('l', .14, .36, (.08, -.10, .06)))
-# The bundle rests before the belly, not in it.
-PickUp = remade(m.PickUp, lambda t, r: replace(r, at=(r.at[0] + .02, r.at[1] + .14, r.at[2])) if r is m.ROUND[t] else r)
 GestureOut = remade(m.GestureOut, lambda t, r: replace(r, at=(r.at[0] + .10, r.at[1] + .05, r.at[2]), fingers=(r.fingers[0] - .2, *r.fingers[1:]), elbow=(1., -.1, -.8)))
+
+
+def TakeOff(b, S):
+    """The hand reaches the sling knot from outside the belly, then meets the steamers beside the hip and goes down with them."""
+    c = curved(swapped(m.TakeOff, lambda t, r: replace(r, at=(.16, .44, -.16), elbow=(1., .2, -.2)) if r.grip == 'hooked' else r),
+               ('l', .14, .28, (.10, .02, 0.)))(b, S)
+    points, rest = m.own_points(b, 'Load')[0], c.things(b, .5)['ik_hand_gun']
+    loop = points[(points @ rest[2, :3]).argmax()]                  # the top of the sling once it stands
+    held = lambda k: float(m.ease((k - 28.) / 16.) * m.ease((71. - k) / 14.))           # frames: the hand on the loop
+    near = lambda k: float(m.ease((k - 20.) / 20.) * m.ease((57. - k) / 9.))            # the load drawn to the hand, until it stands
+
+    def pose(t):
+        out = c.pose(t)
+        s = held(t * c.frames)
+        if s > 1e-6:
+            b.solve(out)
+            load = c.things(b, t)['ik_hand_gun']
+            out_, back, up = load[:3, :3] @ loop + load[:3, 3] - b.centre
+            hand = Reach(at=(out_, -back, up), fingers=(.15, 1., -.25), palm=(0., 0., -1.), elbow=(.9, -.6, .1), space='floor', grip='rest')
+            out.hands['l'] = blend(out.hands['l'], hand, s)
+        return out
+
+    def things(b, t):
+        all_ = c.things(b, t)
+        load = all_['ik_hand_gun'].copy()
+        load[:3, 3] += near(t * c.frames) * (b.palm_at('l') - load[:3, :3] @ loop - load[:3, 3])
+        return {**all_, 'ik_hand_gun': load}
+    return replace(c, pose=pose, things=things)
+
+
+def PickUp(b, S):
+    """The bundle rests before the belly, not in it. The shoulders come forward with it, or the upper arms would sink into the chest."""
+    c = remade(m.PickUp, lambda t, r: replace(r, at=(r.at[0] + .02, r.at[1] + .14, r.at[2]), elbow=(1., .1, -.5)) if r is m.ROUND[t] else r)(b, S)
+
+    def pose(t):
+        out = c.pose(t)
+        out.shrug = {k: (0., 12. * float(m.ease((t - .5) / .18))) for k in 'lr'}
+        return out
+    return replace(c, pose=pose)
 
 
 def Work(b, S):

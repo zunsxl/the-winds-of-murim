@@ -4,7 +4,7 @@ from dataclasses import replace
 import moves as m
 from cast.p19 import reaching
 from body import HOLD, HOLD_HIPS, Reach
-from keys import Clip, Track
+from keys import Clip, Track, ease
 
 KNEE = {'l': replace(m.ON_KNEE, at=(0., .130, .18)), 'r': replace(m.ON_KNEE, at=(0., .155, .20))}          # on top of the wide trousers
 S = dict(squat=(0.5, 0.28, 50.94, 65.88, 0.26, 0.09), free='l', bare_lap=KNEE, hang={t: replace(m.HANG, at=(.50, .15, -1.02)) for t in 'lr'})
@@ -16,6 +16,26 @@ def StumbleF(b, S): return reaching(m.StumbleF(b, S), 'l')      # noqa: E704
 def StumbleB(b, S): return reaching(m.StumbleB(b, S), 'l', 1.3)               # noqa: E704
 def StumbleL(b, S): return reaching(m.StumbleL(b, S), 'l')      # noqa: E704
 def StumbleR(b, S): return reaching(m.StumbleR(b, S), 'l')      # noqa: E704
+
+
+IDLE = Reach(at=(.46, .52, -.74), fingers=(-.2, .7, -.7), palm=(-.9, 0., -.3), elbow=(.9, -.5, -.4), grip='easy')
+
+
+def TakeOff(b, S):
+    """While the flag goes down the left arm hangs before the knee. Folded back to the thigh it would come through its sleeve."""
+    c = m.TakeOff(b, S)
+    pose, a = c.pose, c.aside[0] / .24
+    down = a + .49 * (1. - a)
+
+    def loose(t):
+        out = pose(t)
+        if not isinstance(out.hands['l'], Reach):
+            out.hands['l'] = [(k, IDLE if r is m.ON_KNEE else r) for k, r in out.hands['l']]
+        if t > down and not isinstance(out.hands['r'], Reach):               # the other hand rises in front of the leg
+            off = ease((t - down) / (1. - down) / .34 - .1)
+            out.hands['r'] = [(k * (1. - off) if r.fixed else k, r) for k, r in out.hands['r']] + [(off * k, IDLE) for k, r in out.hands['r'] if r.fixed]
+        return out
+    return replace(c, pose=loose)
 
 
 def Work(b, S):

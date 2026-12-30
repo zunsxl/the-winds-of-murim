@@ -13,7 +13,19 @@ S = dict(squat=(0.47, 0.09, 66.0, 51.22, 0.0, 0.15), free='r', lap={'l': HOLD, '
 
 # The counting frame goes round the robe, which stands out in front of a crouch. The idle arm hangs beside it.
 IDLE = Reach(at=(.36, .26, .34), fingers=(-.05, .25, -1.), palm=(-1., -.1, 0.), elbow=(.7, -1., .3), space='floor', grip='easy')
-TakeOff = curved(swapped(m.TakeOff, lambda t, r: IDLE if t == 'r' and r is m.ON_KNEE else r), ('l', .08, .44, (.06, .14, .03)), ('r', .06, .42, (.08, .05, 0.)))
+round_robe = curved(swapped(m.TakeOff, lambda t, r: IDLE if t == 'r' and r is m.ON_KNEE else r), ('l', .08, .44, (.06, .14, .03)), ('r', .06, .42, (.08, .05, 0.)))
+
+
+def TakeOff(b, S):
+    """The tag at the belt goes with the right thigh. Upright a little, in the crouch enough to lie on the robe and not in it."""
+    c, (thigh, share) = round_robe(b, S), b.rig.follow['aux_gear_a_01']
+
+    def pose(t):
+        out = c.pose(t)
+        b.rig.follow['aux_gear_a_01'] = thigh, share + (.30 - share) * float(m.ease(-out.hips[2] / (.35 * b.leg)))
+        return out
+    return replace(c, pose=pose)
+
 
 # The long sleeves hang from the wrists, so both hands stay up while the lap rises towards them.
 SitDown, Sit, StandUp, Salute = (level(k) for k in (slower(m.SitDown, 66), m.Sit, slower(m.StandUp, 64), m.Salute))           # old
