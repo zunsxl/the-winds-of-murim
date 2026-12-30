@@ -4,6 +4,7 @@
 #include "Math/Vector.h"
 
 class AActor;
+class AMurimDoorActor;
 class FMurimFootpaths;
 class UWorld;
 class UMurimDoorRegistrySubsystem;
@@ -23,6 +24,8 @@ struct MURIMGAME_API FMurimFooting
 	bool CanStand(const FVector& Feet, float MarginCm = 0.0f) const;
 	/** Check the full body between two supported positions, including moving obstacles. */
 	bool Clear(const FVector& From, const FVector& To) const;
+	/** The first solid obstruction along an approach, if it is an open leaf. */
+	AMurimDoorActor* OpenLeafInWay(const FVector& From, const FVector& To, double& Distance) const;
 	/** Sample at equal distances, independent of frame time. A failed run leaves no partial walk. */
 	bool Measure(const FVector& From, const FVector& To, TArray<FVector>* Out = nullptr) const;
 	/** Test a proposed pair of paths before either person moves. Actual steps always see both bodies. */

@@ -52,7 +52,7 @@ private:
 	struct FWalk
 	{
 		TArray<FLeg> Legs;
-		// A step aside at the landing. The original exit remains the end of the leg.
+		// A step aside at the landing or a pause within reach of an open leaf. The original goal stays put.
 		TOptional<FVector> Passing;
 		TArray<FVector> Surface;
 		double DistanceCm = 0.0;
@@ -82,10 +82,13 @@ private:
 	bool PrepareRun(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
 	static bool SweepStep(const FMurimFooting& Footing, const FWalk& Walk, double End, bool bLastStep, FVector& Feet);
 	bool ClearPassage(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
+	const FLeg* UpcomingDoor(const FWalk& Walk) const;
+	bool MakeRoom(AMurimResidentActor& Walker, const FLeg& Passage, AMurimResidentActor& Other, FWalk& Return) const;
 	bool TryPass(AMurimResidentActor& Walker, FWalk& Walk);
+	bool ClearOpenLeaf(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
 	void Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
 	void ReachWaypoint(AMurimResidentActor& Walker, FWalk& Walk);
-	void Wait(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
+	void Wait(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, double Seconds);
 	void Finish(AMurimResidentActor& Walker, FWalk& Walk, EMurimWalkState State);
 	void ReleaseDoor(AMurimResidentActor& Walker, FWalk& Walk);
 

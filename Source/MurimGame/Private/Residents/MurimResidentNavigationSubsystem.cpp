@@ -395,25 +395,85 @@ bool UMurimResidentNavigationSubsystem::ClearPassage(AMurimResidentActor& Walker
 	return true;
 }
 
-bool UMurimResidentNavigationSubsystem::TryPass(AMurimResidentActor& Walker, FWalk& Walk)
+// Someone in the doorway can block the last step onto the landing. Include the approach
+// so that a walker can ask for room even before they can reach the door.
+const UMurimResidentNavigationSubsystem::FLeg* UMurimResidentNavigationSubsystem::UpcomingDoor(const FWalk& Walk) const
+{
+	if (Walk.bCrossing || Walk.Passing.IsSet())
+	{
+		return nullptr;
+	}
+	const int32 Index = Walk.Door.IsValid() ? Walk.Next : Walk.Next + 1;
+	if (!Walk.Legs.IsValidIndex(Index))
+	{
+		return nullptr;
+	}
+	const FLeg& Leg = Walk.Legs[Index];
+	return Leg.Link != INDEX_NONE && !Footpaths.GetLinks()[Leg.Link].DoorId.IsEmpty() ? &Leg : nullptr;
+}
+
+bool UMurimResidentNavigationSubsystem::MakeRoom(AMurimResidentActor& Walker, const FLeg& Passage,
+                                                 AMurimResidentActor& Other, FWalk& Return) const
 {
 	using namespace MurimNavigation;
-	AMurimDoorActor* Door = Walk.Door.Get();
-	if (!Door || Walk.bCrossing || Walk.Passing.IsSet() || !Door->GetDoorModel().IsFullyOpen())
+	const FLeg& Current = Return.Legs[Return.Next];
+	if (Return.Blocked.Contains(Current.Link))
+	{
+		return false; // They are already clearing an obstruction on this link.
+	}
+	if (AtPoint(Current.To, Passage.To))
+	{
+		// Going the same way, including on a return to the landing. Give a moving partner
+		// time to finish, but let a stalled pair follow the normal obstruction rules.
+		return Return.WaitSec == 0.0;
+	}
+	const FVector Here = Walker.GetActorLocation();
+	if (!AtPoint(Here, Current.To) && !FMurimFooting(Walker, Footpaths).ForPassingPlan(Other).Measure(Here, Current.To))
 	{
 		return false;
 	}
 
-	const FLeg& Leg = Walk.Legs[Walk.Next];
+	const FVector Feet = Other.GetActorLocation();
+	TArray<FVector> Back;
+	if (!Footpaths.AllowsWalk(Feet, Passage.To) || !FMurimFooting(Other, Footpaths).Measure(Feet, Passage.To, &Back))
+	{
+		return false;
+	}
+	// Keep both orders. Walking back is a protected leg of its own. On arrival the
+	// original door leg is still next and both walkers can plan the pass together.
+	Return.Legs.Insert(Passage, Return.Next);
+	Return.Surface = MoveTemp(Back);
+	Return.DistanceCm = 0.0;
+	Return.WaitSec = 0.0;
+	return true;
+}
+
+bool UMurimResidentNavigationSubsystem::TryPass(AMurimResidentActor& Walker, FWalk& Walk)
+{
+	using namespace MurimNavigation;
+	const FLeg* Leg = UpcomingDoor(Walk);
+	if (!Leg)
+	{
+		return false;
+	}
+
 	const FVector A = Walker.GetActorLocation();
-	const FVector B = Leg.To;
+	const FVector& B = Leg->To;
 	for (auto& Pair : Walks)
 	{
 		AMurimResidentActor* Other = Pair.Key.Get();
 		FWalk& Return = Pair.Value;
-		if (!Other || Other == &Walker || Return.Door != Door || Return.bCrossing || Return.Passing.IsSet() ||
-		    Return.Legs[Return.Next].Link != Leg.Link || !AtPoint(Other->GetActorLocation(), B) ||
-		    !AtPoint(Return.Legs[Return.Next].To, A))
+		AMurimDoorActor* Door = Return.Door.Get();
+		if (!Other || Other == &Walker || !Door || !Door->GetDoorModel().IsFullyOpen() || Return.Passing.IsSet() ||
+		    Return.Legs[Return.Next].Link != Leg->Link)
+		{
+			continue;
+		}
+		if (Return.bCrossing)
+		{
+			return MakeRoom(Walker, *Leg, *Other, Return);
+		}
+		if (Walk.Door != Door || !AtPoint(Other->GetActorLocation(), B) || !AtPoint(Return.Legs[Return.Next].To, A))
 		{
 			continue;
 		}
@@ -426,24 +486,62 @@ bool UMurimResidentNavigationSubsystem::TryPass(AMurimResidentActor& Walker, FWa
 		}
 		Walk.Passing = Via->First;
 		Return.Passing = Via->Second;
-		Walk.WaitSec = Return.WaitSec = 0.0;
+		Return.WaitSec = 0.0;
 		return true;
 	}
 	return false;
 }
 
-void UMurimResidentNavigationSubsystem::Wait(AMurimResidentActor& Walker, FWalk& Walk, double Seconds)
+// A leaf left open can lie across the approach, particularly between a stair and its door.
+// Walk up to the obstruction and shut the unused door before going any further.
+bool UMurimResidentNavigationSubsystem::ClearOpenLeaf(AMurimResidentActor& Walker, FWalk& Walk,
+                                                      const FMurimFooting& Footing) const
+{
+	if (Walk.Door.IsValid() || Walk.bCrossing || Walk.Passing.IsSet())
+	{
+		return false;
+	}
+	const FVector Start = Walker.GetActorLocation();
+	const FVector& End = Walk.Target();
+	double Distance = 0.0;
+	AMurimDoorActor* Door = Footing.OpenLeafInWay(Start, End, Distance);
+	if (!Door || Door->NeedsStep())
+	{
+		return false; // A crossing or a body in the way has priority.
+	}
+	if (Distance > 60.0)
+	{
+		FVector Near = FMath::Lerp(Start, End, (Distance - 40.0) / FVector::Dist2D(Start, End));
+		if (!Footing.FloorAt(Near, Near.Z) || !Footpaths.AllowsWalk(Start, Near) ||
+		    !Footing.Measure(Start, Near, &Walk.Surface))
+		{
+			return false;
+		}
+		Walk.Passing = Near;
+		Walk.DistanceCm = 0.0;
+		return true;
+	}
+	Door->ToggleDoor();
+	return true;
+}
+
+void UMurimResidentNavigationSubsystem::Wait(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing,
+                                             double Seconds)
 {
 	using namespace MurimNavigation;
 	Walker.SetWalkingSpeed(0.0);
 	Walk.State = EMurimWalkState::Waiting;
 	Walk.WaitSec += Seconds;
-	if (TryPass(Walker, Walk) || Walk.WaitSec < WaitLimitSec)
+	if (TryPass(Walker, Walk) || ClearOpenLeaf(Walker, Walk, Footing))
+	{
+		Walk.WaitSec = 0.0;
+		return;
+	}
+	if (Walk.WaitSec < WaitLimitSec)
 	{
 		return;
 	}
 
-	const FMurimFooting Footing(Walker, Footpaths);
 	if (Walk.bCrossing && ClearPassage(Walker, Walk, Footing))
 	{
 		return;
@@ -564,7 +662,7 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 	const FMurimFooting Footing(Walker, Footpaths);
 	if (!PrepareRun(Walker, Walk, Footing))
 	{
-		Wait(Walker, Walk, Seconds);
+		Wait(Walker, Walk, Footing, Seconds);
 		return;
 	}
 	const auto* Weather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>();
@@ -577,7 +675,7 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 	const double End = Walk.DistanceCm + Distance;
 	if (!SweepStep(Footing, Walk, End, Distance == Left, Feet))
 	{
-		Wait(Walker, Walk, Seconds);
+		Wait(Walker, Walk, Footing, Seconds);
 		return;
 	}
 	Walk.DistanceCm = End;

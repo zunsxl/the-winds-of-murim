@@ -148,6 +148,22 @@ bool FMurimFooting::Clear(const FVector& From, const FVector& To) const
 	                                 Shape, Query, Response);
 }
 
+AMurimDoorActor* FMurimFooting::OpenLeafInWay(const FVector& From, const FVector& To, double& Distance) const
+{
+	FHitResult Hit;
+	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm, MurimFooting::HalfCm);
+	if (World.SweepSingleByChannel(Hit, From + MurimFooting::Centre, To + MurimFooting::Centre, FQuat::Identity,
+	                               ECC_Pawn, Shape, Query, Response))
+	{
+		if (auto* Door = Cast<AMurimDoorActor>(Hit.GetActor()); Door && Door->GetDoorModel().IsFullyOpen())
+		{
+			Distance = FVector::Dist2D(From, Hit.Location);
+			return Door;
+		}
+	}
+	return nullptr;
+}
+
 bool FMurimFooting::Measure(const FVector& From, const FVector& To, TArray<FVector>* Out) const
 {
 	const int32 Count = FMath::Max(1, FMath::CeilToInt(FVector::Dist2D(From, To) / 5.0));

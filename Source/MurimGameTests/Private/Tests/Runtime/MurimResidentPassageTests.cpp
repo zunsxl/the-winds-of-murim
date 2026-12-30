@@ -221,6 +221,148 @@ bool FMurimResidentWaitingOrders::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+namespace MurimResidentTravel
+{
+struct FDoorExchange
+{
+	FCityWalk& City;
+	AMurimResidentActor* One;
+	AMurimResidentActor* Two;
+	AMurimDoorActor* Door;
+	FVector A;
+	FVector B;
+
+	bool Finished() const
+	{
+		return City.Travel->GetState(One) == EMurimWalkState::Arrived &&
+		       City.Travel->GetState(Two) == EMurimWalkState::Arrived && Door->GetDoorModel().IsFullyClosed();
+	}
+
+	bool Check(FAutomationTestBase& Test, float Step, bool bStaggered = false) const
+	{
+		const bool bSnow =
+		    City.World->GetSubsystem<UMurimTimeWeatherSubsystem>()->GetDisplayWeather() == EMurimWeatherState::Snow;
+		const auto MaxStep = [=](const AMurimResidentActor& Walker)
+		{ return FMath::Min(140., Walker.GetWalkCycleCm() * 1.2) * (bSnow ? .75 : 1.) * Step + .01; };
+		const double FirstLimit = MaxStep(*One), SecondLimit = MaxStep(*Two);
+		const FString& Name = Door->GetDoorId();
+		bool bAtLanding = !bStaggered;
+		bool bEnteredFirst = false, bReturned = false;
+		for (int32 I = 0; I * Step < 15.f; ++I)
+		{
+			const FVector WasOne = One->GetActorLocation(), WasTwo = Two->GetActorLocation();
+			City.Step(Step);
+			const FVector Here = One->GetActorLocation(), There = Two->GetActorLocation();
+			const bool bMovedThrough = !WasOne.Equals(Here, .01) || (bAtLanding && !WasTwo.Equals(There, .01));
+			if (FVector::Dist2D(Here, There) < 2.0 * FMurimFooting::RadiusCm ||
+			    FVector::Dist2D(WasOne, Here) > FirstLimit || FVector::Dist2D(WasTwo, There) > SecondLimit ||
+			    !City.Routes->AllowsWalk(WasOne, Here) || !City.Routes->AllowsWalk(WasTwo, There) ||
+			    (bMovedThrough && Door->GetDoorModel().GetOpenAmount01() < .999))
+			{
+				Test.AddError(FString::Printf(TEXT("Unsafe movement while passing at %s"), *Name));
+				return false;
+			}
+			bAtLanding |= There.Equals(B, .1);
+			bEnteredFirst |= !bAtLanding && !Here.Equals(A, .1);
+			bReturned |= bEnteredFirst && Here.Equals(A, .1);
+			if (Finished())
+			{
+				break;
+			}
+		}
+		if (bStaggered &&
+		    !Test.TestTrue(*FString::Printf(TEXT("At %s one entered before the other arrived, then made room"), *Name),
+		                   bAtLanding && bEnteredFirst && bReturned))
+		{
+			return false;
+		}
+		return Test.TestTrue(*FString::Printf(TEXT("Both passed at %s. States %d and %d, positions %s and %s"), *Name,
+		                                      int32(City.Travel->GetState(One)), int32(City.Travel->GetState(Two)),
+		                                      *One->GetActorLocation().ToString(), *Two->GetActorLocation().ToString()),
+		                     Finished() && One->GetActorLocation().Equals(B, .1) &&
+		                         Two->GetActorLocation().Equals(A, .1) && Door->AreLeavesBlockingPawns());
+	}
+
+	double GapSquared(FVector Point) const
+	{
+		Point.Z = 0.0;
+		return FMath::PointDistToSegmentSquared(Point, FVector(A.X, A.Y, 0), FVector(B.X, B.Y, 0));
+	}
+
+	// Start the second person at a connected point clear of the entire door link.
+	int32 Approach(int32 Landing) const
+	{
+		const auto& Points = City.Routes->GetPoints();
+		TArray<int32> Nearby{Landing};
+		int32 Best = INDEX_NONE;
+		for (int32 I = 0; I < Nearby.Num(); ++I)
+		{
+			const int32 Point = Nearby[I];
+			if (GapSquared(Points[Point]) > FMath::Square(85.0))
+			{
+				if (Best == INDEX_NONE ||
+				    FVector::DistSquared2D(Points[Point], B) < FVector::DistSquared2D(Points[Best], B))
+				{
+					Best = Point;
+				}
+				continue;
+			}
+			for (const int32 Id : City.Routes->LinksAt(Point))
+			{
+				const auto& Link = City.Routes->GetLinks()[Id];
+				if (Link.DoorId.IsEmpty() && !Link.bCartCrossing)
+				{
+					Nearby.AddUnique(Link.Other(Point));
+				}
+			}
+		}
+		return Best;
+	}
+
+	bool Stagger(FAutomationTestBase& Test)
+	{
+		const FString& Name = Door->GetDoorId();
+		FString From = Name + TEXT("/in"), To = Name + TEXT("/out");
+		const auto& Places = City.Routes->GetPlaces();
+		int32 Start = Approach(Places.FindChecked(To));
+		if (Start == INDEX_NONE)
+		{
+			// Some doors open directly onto a guarded crossing. Use the inside approach there.
+			Swap(From, To);
+			Swap(A, B);
+			Start = Approach(Places.FindChecked(To));
+		}
+		if (!Test.TestTrue(*FString::Printf(TEXT("Walk to the landing at %s"), *Name), Start != INDEX_NONE))
+		{
+			return false;
+		}
+		const FVector Room = City.Routes->GetPoints()[Start];
+		One->SetActorLocationAndRotation(A, (B - A).Rotation());
+		Two->SetActorLocationAndRotation(Room, (B - Room).Rotation());
+		Door->ToggleDoor(nullptr);
+		for (int32 I = 0; I < 40 && !Door->GetDoorModel().IsFullyOpen(); ++I)
+		{
+			City.Step(.05f);
+		}
+		if (!Test.TestTrue(TEXT("Approach the open door"),
+		                   Door->GetDoorModel().IsFullyOpen() && City.Travel->WalkToPlace(Two, From)))
+		{
+			return false;
+		}
+		// The incoming walker is still clear when the first checks the open threshold.
+		for (int32 I = 0; I < 300 && GapSquared(Two->GetActorLocation()) > FMath::Square(78.0); ++I)
+		{
+			City.Step(.05f);
+		}
+		return Test.TestTrue(*FString::Printf(TEXT("Approached the open door at %s"), *Name),
+		                     Door->GetDoorModel().IsFullyOpen() &&
+		                         GapSquared(Two->GetActorLocation()) <= FMath::Square(78.0)) &&
+		       Test.TestTrue(TEXT("Start across as the other walker approaches"), City.Travel->WalkToPlace(One, To)) &&
+		       Check(Test, .05f, true);
+	}
+};
+} // namespace MurimResidentTravel
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentOppositeDoors, "MurimGame.Runtime.Residents.T_ENG_76_OppositeDoors",
                                  MurimResidentTravel::Flags)
 bool FMurimResidentOppositeDoors::RunTest(const FString&)
@@ -252,9 +394,6 @@ bool FMurimResidentOppositeDoors::RunTest(const FString&)
 			Swap(One, Two);
 		}
 		const float Step = bSnow ? .25f : .05f;
-		const auto MaxStep = [=](const AMurimResidentActor& Walker)
-		{ return FMath::Min(140., Walker.GetWalkCycleCm() * 1.2) * (bSnow ? .75 : 1.) * Step + .01; };
-		const double FirstLimit = MaxStep(*One), SecondLimit = MaxStep(*Two);
 		for (const auto& Link : City.Routes->GetLinks())
 		{
 			if (Link.DoorId.IsEmpty())
@@ -274,32 +413,7 @@ bool FMurimResidentOppositeDoors::RunTest(const FString&)
 			{
 				return false;
 			}
-			for (int32 I = 0; I * Step < 15.f; ++I)
-			{
-				const FVector WasOne = One->GetActorLocation(), WasTwo = Two->GetActorLocation();
-				City.Step(Step);
-				const FVector Here = One->GetActorLocation(), There = Two->GetActorLocation();
-				if (FVector::Dist2D(Here, There) < 2.0 * FMurimFooting::RadiusCm ||
-				    FVector::Dist2D(WasOne, Here) > FirstLimit || FVector::Dist2D(WasTwo, There) > SecondLimit ||
-				    !City.Routes->AllowsWalk(WasOne, Here) || !City.Routes->AllowsWalk(WasTwo, There) ||
-				    ((!WasOne.Equals(Here, .01) || !WasTwo.Equals(There, .01)) &&
-				     Door->GetDoorModel().GetOpenAmount01() < .999))
-				{
-					AddError(FString::Printf(TEXT("Unsafe movement while passing at %s"), *Name));
-					return false;
-				}
-				if (City.Travel->GetState(One) == EMurimWalkState::Arrived &&
-				    City.Travel->GetState(Two) == EMurimWalkState::Arrived && Door->GetDoorModel().IsFullyClosed())
-				{
-					break;
-				}
-			}
-			if (!TestTrue(*FString::Printf(TEXT("Both passed at %s without a detour. %s and %s"), *Name,
-			                               *One->GetActorLocation().ToString(), *Two->GetActorLocation().ToString()),
-			              City.Travel->GetState(One) == EMurimWalkState::Arrived &&
-			                  City.Travel->GetState(Two) == EMurimWalkState::Arrived &&
-			                  One->GetActorLocation().Equals(B, .1) && Two->GetActorLocation().Equals(A, .1) &&
-			                  Door->GetDoorModel().IsFullyClosed() && Door->AreLeavesBlockingPawns()))
+			if (!FDoorExchange{City, One, Two, Door, A, B}.Check(*this, Step))
 			{
 				return false;
 			}
@@ -308,6 +422,145 @@ bool FMurimResidentOppositeDoors::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("T-ENG-76 completed %d doorway exchanges"), Tested));
 	TestEqual(TEXT("All doors at both step rates"), Tested, 604);
 	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLateArrival, "MurimGame.Runtime.Residents.T_ENG_76_LateArrival",
+                                 MurimResidentTravel::Flags)
+bool FMurimResidentLateArrival::RunTest(const FString&)
+{
+	using namespace MurimResidentTravel;
+	FCityWalk City;
+	if (!TestTrue(TEXT("T-ENG-76 load the city"), City.Start()))
+	{
+		return false;
+	}
+	const FString Name = TEXT("D3-28_Door_01");
+	const FString In = Name + TEXT("/in"), Out = Name + TEXT("/out");
+	const FVector A = City.Target(Out), B = City.Target(In);
+	// The last metre inside the room is a real link leading to its only exit.
+	const FVector Room = B + FVector(-80, 60, 0);
+	AMurimDoorActor* Door = City.Doors->FindDoorById(Name);
+	AMurimResidentActor* One = City.Person;
+	AMurimResidentActor* Two = City.Cast->FindResident(2);
+	if (!TestNotNull(TEXT("Sole exit"), Door) || !TestNotNull(TEXT("Companion"), Two))
+	{
+		return false;
+	}
+	One->SetActorLocationAndRotation(A, (B - A).Rotation());
+	Two->SetActorLocationAndRotation(Room, (B - Room).Rotation());
+	if (!TestTrue(TEXT("Enter the room"), City.Travel->WalkToPlace(One, In)))
+	{
+		return false;
+	}
+	for (int32 I = 0; I < 40 && Door->GetDoorModel().GetOpenAmount01() < .35; ++I)
+	{
+		City.Step(.05f);
+	}
+	if (!TestTrue(TEXT("Head outside as the door opens"), City.Travel->WalkToPlace(Two, Out)))
+	{
+		return false;
+	}
+	return FDoorExchange{City, One, Two, Door, A, B}.Check(*this, .05f, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentStaggeredDoors, "MurimGame.Runtime.Residents.T_ENG_76_StaggeredDoors",
+                                 MurimResidentTravel::Flags)
+bool FMurimResidentStaggeredDoors::RunTest(const FString&)
+{
+	using namespace MurimResidentTravel;
+	FCityWalk City;
+	if (!TestTrue(TEXT("T-ENG-76 load two walkers"), City.Start()))
+	{
+		return false;
+	}
+	AMurimResidentActor* Other = City.Cast->FindResident(2);
+	if (!TestNotNull(TEXT("Companion"), Other))
+	{
+		return false;
+	}
+	int32 Tested = 0;
+	for (const auto& Link : City.Routes->GetLinks())
+	{
+		if (Link.DoorId.IsEmpty())
+		{
+			continue;
+		}
+		const FString& Name = Link.DoorId;
+		AMurimDoorActor* Door = City.Doors->FindDoorById(Name);
+		FDoorExchange Exchange{
+		    City, City.Person, Other, Door, City.Target(Name + TEXT("/in")), City.Target(Name + TEXT("/out"))};
+		if (!TestNotNull(TEXT("Real door"), Door) || !Exchange.Stagger(*this))
+		{
+			return false;
+		}
+		++Tested;
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-76 completed %d staggered doorway exchanges"), Tested));
+	return TestEqual(TEXT("A late arrival at every door"), Tested, 302);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentOpenApproaches, "MurimGame.Runtime.Residents.T_ENG_76_OpenApproaches",
+                                 MurimResidentTravel::Flags)
+bool FMurimResidentOpenApproaches::RunTest(const FString&)
+{
+	using namespace MurimResidentTravel;
+	FCityWalk City;
+	if (!TestTrue(TEXT("T-ENG-76 load the furnished city"), City.Start()))
+	{
+		return false;
+	}
+	int32 Count = 0, ClosedFirst = 0;
+	const auto& Points = City.Routes->GetPoints();
+	const auto& Links = City.Routes->GetLinks();
+	for (int32 LinkIndex = 0; LinkIndex < Links.Num(); ++LinkIndex)
+	{
+		const auto& Link = Links[LinkIndex];
+		if (Link.DoorId.IsEmpty())
+		{
+			continue;
+		}
+		AMurimDoorActor* Door = City.Doors->FindDoorById(Link.DoorId);
+		if (!TestNotNull(TEXT("Real door"), Door))
+		{
+			return false;
+		}
+		for (const int32 Near : {Link.A, Link.B})
+		{
+			for (const int32 Id : City.Routes->LinksAt(Near))
+			{
+				const auto& Approach = Links[Id];
+				if (!Approach.DoorId.IsEmpty())
+				{
+					continue;
+				}
+				City.Person->SetActorLocation(Points[Approach.Other(Near)]);
+				Door->ToggleDoor();
+				for (int32 I = 0; I < 40 && !Door->GetDoorModel().IsFullyOpen(); ++I)
+				{
+					City.Step(.05f);
+				}
+				if (!Door->GetDoorModel().IsFullyOpen() || !City.Travel->WalkTo(City.Person, Points[Near]) ||
+				    !City.Arrive(*this, Points[Near], Id, .25f))
+				{
+					AddError(FString::Printf(TEXT("Open leaf blocked approach %d to %s"), Id, *Link.DoorId));
+					return false;
+				}
+				ClosedFirst += Door->GetDoorModel().IsFullyClosed();
+				const FVector Far = Points[Link.Other(Near)];
+				if (!City.Travel->WalkTo(City.Person, Far) || !City.Arrive(*this, Far, LinkIndex, .25f) ||
+				    !Door->AreLeavesBlockingPawns())
+				{
+					AddError(FString::Printf(TEXT("Could not continue through %s after %d"), *Link.DoorId, Id));
+					return false;
+				}
+				++Count;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-76 %d open-door approaches, %d required closing the leaf first"), Count,
+	                        ClosedFirst));
+	return TestTrue(TEXT("Exercised obstructed and clear approaches"),
+	                ClosedFirst > 0 && Count > ClosedFirst && Count >= 604);
 }
 
 #endif
