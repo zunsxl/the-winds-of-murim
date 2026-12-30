@@ -16,7 +16,7 @@ Use this file as the **target baseline** for how human characters other than the
 
 **No NPC exists in the game yet.** `Source/` has no NPC code, and `Config/DefaultEngine.ini` turns navigation data off. What later work can build on:
 
-- **The city.** `L_ShuangjinCrossings` has 205 standing buildings and 8 open sheds, 302 doors, 9 public squares and 79 different building uses. The game data holds 343 storeys, and the [district census](specs/v0.2.21.md#district-census) counts 1,067 rooms and spaces in them. The data does not yet say who lives or works where.
+- **The city.** `L_ShuangjinCrossings` has 205 standing buildings and 8 open sheds, 302 doors, 9 public squares and 79 different building uses. The game data holds 343 storeys, and the [district census](specs/v0.2.21.md#district-census) counts 1,067 rooms and spaces in them. A first [data set](../tools/shuangjin/population/README.md) says who lives and works where. The game does not read it yet.
 - **The clock and weather.** `MurimCore` runs both the same way every time from a seed. A day is 36 real minutes and a season is six days.
 - **The cast.** The 24 pinned [Shuangjin residents](../ArtSource/Characters/Shuangjin/README.md) are adults with a full body rig and no face rig, so they cannot blink or look. A [second pass](../ArtSource/Characters/ShuangjinR2/README.md) of the same 24 is built, with separate eyes, closing lids, teeth, a tongue and 51 face shapes each. All 24 have walked in a separate [Unreal lab](../ArtSource/Characters/ShuangjinR2/HANDOFF.md#unreal) with fixed lighting, and twelve (`03`, `05`, `06`, `08`, `13`, `15`, `18`, `19`, `20`, `21`, `22` and `24`) received further refinements with matched UE 5.8.4 lab captures and three-reader independent readings ([REFINEMENT.md](../ArtSource/Characters/ShuangjinR2/REFINEMENT.md); see also the [28 December facial detail review](reviews/shuangjin-faces/README.md)). Still open are the city's own lighting, acting faces beyond the watchman's one clip, and the review under [PROC-004](decisions.md#standing-rules). The second pass also goes past [limits only the owner can waive](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet). Neither set has walked through the game.
 - **Work and place.** The [micro-life study](atlas/micro-life/README.md) gives every district a job, a trace and a rhythm. [City relationships](atlas/cities/shuangjin/data/city-life.json) name eight exchanges between districts.
@@ -310,7 +310,7 @@ The product rules above leave these to the Software Architect.
 - **Navigation.** It is switched off today. It has to cover rooms, stairs, bridges and doors in all six districts.
 - **Levels of detail for behaviour,** in the order the owner set, without breaking the no-popping rule.
 - **City data.** Homes, beds, posts and work points need records checked against the survey. The [activity schema](city-life-contract.md#one-connected-activity-per-zone) already holds working and waiting points for a zone.
-- **Beds for everyone.** Check against the [census](specs/v0.2.21.md#district-census) that the rooms hold 250 residents near their work and 60 visitors in inns and lodges. If not, the counts or the 100 m rule go back to the owner.
+- **Beds for everyone.** Checked in the [resident data](../tools/shuangjin/population/README.md#beds). The furnished rooms hold 373 beds for 310 people, and nine residents in ten live within 100 m of work. The wharves have one bed for 20 workers, so most dock hands walk further.
 - **Colour variants.** The second pass already colours its hair, eyes, tools and newly built garments through a separate dye layer. Clothes painted on the body are only marked by kind of cloth, so they need a mask for each garment first. Check which hats and tools can come off.
 - **Visitor looks.** Decide how long a model in one set of colours rests before it returns as a new stranger.
 - **Saving.** Keep each person's memory in a form a later save system can store.
@@ -334,7 +334,7 @@ The product rules above leave these to the Software Architect.
 
 **Other games.** We read public pages on 28 December 2026. For the GDC talk we could read only the summary. The *Kingdom Come* routine quotes reached us through Wccftech, because the original interview would not load. We found no readable official source on how *Red Dead Redemption 2* handles routines or memory. Its witness rules rest on one fan wiki.
 
-**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids hold up under the city's lighting, whether 100 m between home and work is possible in every district, and how soon players notice that 24 faces fill the city. Repeated faces already draw some complaints in *Phantom Blade Zero*.
+**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids hold up under the city's lighting, and how soon players notice that 24 faces fill the city. Repeated faces already draw some complaints in *Phantom Blade Zero*.
 
 **Best next step.** Put the finished residents of one lane through a full day with neutral animation, with a few recoloured copies among them, and follow one of them home. That shows whether routines, doors and reactions feel like a life, and whether the copies pass, before 250 people depend on it.
 
