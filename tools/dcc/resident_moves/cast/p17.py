@@ -42,18 +42,40 @@ def GetUp(b, S):
     return nodding(S, m.GetUp(b, S), lambda t: 1. - ease(t / .26))
 
 
-def led(clip, change):
-    """The same move with the goals of each hand changed: change(rows, t) -> rows, a row is (weight, Reach)."""
+def led(clip, change, sides='lr'):
+    """The same move with the goals of these hands changed: change(rows, t) -> rows, a row is (weight, Reach)."""
     inner = clip.pose
 
     def pose(t):
         out = inner(t)
-        out.hands = {t_: change([(1., rows)] if isinstance(rows, Reach) else rows, t) for t_, rows in out.hands.items()}
+        out.hands = {**out.hands, **{t_: change([(1., out.hands[t_])] if isinstance(out.hands[t_], Reach) else out.hands[t_], t) for t_ in sides}}
         return out
     return replace(clip, pose=pose)
 
 
 ROUND_THIGH = replace(m.ABOVE, at=(.68, .50, -.62))                       # her trousers are as wide as a barrel in the squat
+
+
+def by_the_handle(b, clip):
+    """As the hamper comes round the hip the left hand takes the near handle and goes down with it. The shared move meets it only on the ground, between the handles."""
+    points, path = m.own_points(b, 'Load')[0], {}
+    for f in range(20, 66):                                                # frames. The hand has no influence on this path
+        clip.solve(b, f)
+        path[f] = clip.things(b, f / clip.frames)['ik_hand_gun']
+    b.rolls = {}
+    lying = points @ path[65][:3, :3].T + path[65][:3, 3]
+    high = np.flatnonzero(lying[:, 2] > lying[:, 2].max() - .035)
+    near = points[high[lying[high, 0].argmin()]]
+    way = np.array([q[:3, :3] @ near + q[:3, 3] - b.centre + (0., 0., .02) for q in path.values()])
+
+    def take(rows, t):
+        f = t * clip.frames
+        w = ease((f - 26.) / 14.) * (1. - ease((f - 58.) / 8.))
+        if w > 0.:
+            x, y, z = (float(np.interp(f, list(path), way[:, n])) for n in range(3))
+            rows = [(k * (1. - w), r) for k, r in rows] + [(w, Reach(at=(x, -y, z), fingers=(.15, 1., -.25), palm=(0., 0., -1.), elbow=(.9, -.6, .1), space='floor', grip='rest'))]
+        return rows
+    return led(clip, take, 'l')
 
 
 def TakeOff(b, S):
@@ -63,7 +85,7 @@ def TakeOff(b, S):
             bow = 2. * max(rows[0][0], 0.) * max(rows[1][0], 0.)
             rows = [(k * (1. - bow), r) for k, r in rows] + [(bow, ROUND_THIGH)]
         return rows
-    return led(m.TakeOff(b, S), change)
+    return led(by_the_handle(b, m.TakeOff(b, S)), change)
 
 
 def PickUp(b, S):

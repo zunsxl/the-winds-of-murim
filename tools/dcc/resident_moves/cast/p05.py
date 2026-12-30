@@ -2,20 +2,50 @@
 from dataclasses import replace
 
 import moves as m
-from body import HOLD, Reach
+from body import HOLD, Reach, X, turn
 from cast.p01 import detour
 from cast.p03 import stout
-from keys import Clip, Track
+from keys import Clip, Track, ease
 
 KNEE = {t: replace(m.ON_KNEE, at=(0., .175, .28)) for t in 'lr'}
 S = dict(squat=(0.45, 0.12, 63.18, 72.0, 0.09, 0.14), free='r', free_grip='own', hang={t: replace(m.HANG, at=(.53, .17, -.98)) for t in 'lr'}, bare_lap=KNEE)
-Eat, Sweep, Loaded, PickUp, GestureOut = stout(.12, 'Eat', 'Sweep', 'Loaded', 'PickUp', 'GestureOut')
+Eat, Sweep, Loaded, lifted, GestureOut = stout(.12, 'Eat', 'Sweep', 'Loaded', 'PickUp', 'GestureOut')
+
+
+def hollow(clip, bends):
+    """The caddy on her belt would pass through the skirt while she bends. There the lowest joint of the back stays straighter and the next two
+    bend more. bends: [(begin, there, leave, end, degrees), ...] in shares of the clip.
+    """
+    def after(b, t):
+        a = sum(deg * ease((t - i) / (j - i)) * (1. - ease((t - k) / (n - k))) for i, j, k, n, deg in bends)
+        if a:
+            for joint, share in (('spine_01', -1.), ('spine_02', .5), ('spine_03', .5)):
+                b.add(joint, turn(X, share * a))
+            for t_, goal in clip.pose(t).hands.items():
+                b.take(t_, goal)
+    return replace(clip, after=after)
+
+
+def backwards(name):
+    """The shared reverse of a move turns pose and things round, but not what comes after them."""
+    def make(b, S):
+        c = getattr(m, name)(b, S)
+        return replace(c, after=lambda b, t: ahead(b, 1. - t)) if (ahead := c.after) else c
+    return make
 
 
 def TakeOff(b, S):
     """Down and up again the hands pass beside the wide skirt and not through it."""
     up = .48, .54, .62, .92, (.14, .02, -.05)
-    return detour(b, m.TakeOff(b, S), l=[(.02, .18, .27, .42, (.18, .04, .04)), up], r=[(.02, .18, .27, .42, (.12, .08, .04)), up])
+    c = detour(b, m.TakeOff(b, S), l=[(.02, .18, .27, .42, (.18, .04, .04)), up], r=[(.02, .18, .27, .42, (.12, .08, .04)), up])
+    return hollow(c, [(.08, .20, .26, .38, 18.), (.50, .62, .76, .96, 18.)])
+
+
+def PickUp(b, S):
+    return hollow(lifted(b, S), [(.05, .18, .24, .36, 12.), (.44, .58, .74, .96, 12.)])
+
+
+PutOn, PutDown = backwards('PutOn'), backwards('PutDown')
 
 
 def Work(b, S):

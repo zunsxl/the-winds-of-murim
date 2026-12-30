@@ -5,7 +5,7 @@ import numpy as np
 
 import moves as m
 from cast.p19 import Sweep, late, round_by  # noqa: F401  Sweep as wide as his, clear of the trousers
-from body import HOLD, Reach
+from body import HOLD, Reach, turn
 from keys import Clip, Track, ease
 
 # Seated, the ladle points ahead over the knee and not down through both thighs.
@@ -26,11 +26,19 @@ def Eat(b, S):
     return replace(c, pose=clear)
 
 
+LADLE = 90., .42, .30, (.8, -.7, .2)           # how it lies: turned by degrees, out, ahead, and where his elbow points
+
+
 def TakeOff(b, S):
     """While the right hand lowers the barrel, the ladle comes forward over the knee."""
     c = m.TakeOff(b, S)
     c = late(c, 'l', c.aside[0] / .24)
     a = c.aside[0] / .24
+    down, points = a + .46 * (1. - a), m.own_points(b, 'Left')[0]
+    laid = m.on_floor(points, turn(m.Z, LADLE[0]) @ m.flat_turn(points, b.stance[b.rig.ids['hand_l']][:3, :3], 'lying'), b.centre + (LADLE[1], -LADLE[2], 0.))
+    lay = Reach(fixed=tuple(laid.ravel()), elbow=LADLE[3])                     # so that his wrist stays straight
+    ahead = Reach(at=(.46, .58, -.72), fingers=(-.2, .8, -.6), palm=(-.9, 0., -.3), elbow=(.9, -.4, -.6), grip='easy')
+    shared = c.things
     c = round_by(c, 'r', .52, .77, replace(m.HANG, at=(.80, .66, -.62), elbow=(1., -.6, 0.)))
     pose = c.pose
     b.solve(pose(.66 * a))
@@ -55,8 +63,21 @@ def TakeOff(b, S):
             bow = 3.4 * on * (1. - on)                                        # and gets there in a curve round his chest
             out.hands['r'] = [(k * (1. - on) * (1. - bow), ride if r.space == 'floor' else replace(r, at=(.02, .50, -.24), elbow=(1., -.1, -.45)) if r.grip == 'hooked' else r)
                               for k, r in rows] + [(on * (1. - bow), ride), (bow, round_)]                # his vest is thick
+            if t > .64 * a:                                                   # lets go of the rope slowly
+                w = ease((t / a - .64) / .32)
+                out.hands['r'] = [(1. - w, ride), (w, S['hang']['r'])]
+        else:
+            rows = [(1., out.hands['l'])] if isinstance(out.hands['l'], Reach) else out.hands['l']
+            off = ease((t - down) / (1. - down) / .34 - .1)
+            out.hands['l'] = [(k * (1. - off) if r.fixed else k, lay if r.fixed else r) for k, r in rows] + [(off * k, ahead) for k, r in rows if r.fixed]
         return out
-    return replace(c, pose=forward)
+
+    def things(b, t):
+        out = shared(b, t)
+        if t >= down:
+            out['ik_hand_l'] = laid
+        return out
+    return replace(c, pose=forward, things=things)
 
 
 def Work(b, S):

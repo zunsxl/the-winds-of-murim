@@ -38,8 +38,8 @@ PickUp = astride(PickUp)
 
 def TakeOff(b, S):
     """Both hands keep clear of the belly, and the right one takes the basket by its rope."""
-    return detour(b, m.TakeOff(b, S), l=[(.49, .56, .60, .69, (.04, .08, 0.))],
-                  r=[(.037, .10, .13, .185, (.14, .08, -.04)), (.135, .185, .21, .27, (.14, .03, 0.)), (.21, .285, .36, .445, (.12, 0., -.06))])
+    return detour(b, m.TakeOff(b, S), l=[(.49, .58, .62, .72, (.03, .06, 0.)), (.80, .86, .93, .995, (.10, 0., 0.))],
+                  r=[(.037, .10, .13, .185, (.14, .08, -.04)), (.135, .185, .21, .29, (.14, .03, 0.)), (.21, .305, .33, .445, (.12, 0., -.06))])
 
 
 def Work(b, S):

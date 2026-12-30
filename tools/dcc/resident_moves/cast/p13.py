@@ -101,9 +101,9 @@ def TakeOff(b, S):
     k = Track().at(0., **zero)
     for t in 'lr':
         # The body goes first, or the arms lock straight. Then the hands pass in front of the skirt, going down and coming up.
-        k.at(.10, **{f'hands_{t}': m.keep(S, t)}).at(.30, through=True, **{f'hands_{t}': beside(t, 0., .06, .22)}).at(.38, through=True, **{f'hands_{t}': beside(t, 0., .09, .06)})
+        k.at(.10, **{f'hands_{t}': m.keep(S, t)}).at(.32, through=True, **{f'hands_{t}': beside(t, 0., .06, .22)}).at(.38, through=True, **{f'hands_{t}': beside(t, 0., .09, .06)})
         k.at(down, **{f'hands_{t}': low[t]}).at(.5 * (down + out), through=True, **{f'hands_{t}': off[t]})
-        k.at(out, **{f'hands_{t}': away[t]}).at(.70, through=True, **{f'hands_{t}': beside(t, .15, .06, .24)}).at(.92, **{f'hands_{t}': m.keep(free, t)})
+        k.at(out, **{f'hands_{t}': away[t]}).at(.67, through=True, **{f'hands_{t}': beside(t, .15, .06, .24)}).at(.90, **{f'hands_{t}': m.keep(free, t)})
         k.at(0., **{f'knees_{t}': b.knee[t]}).at(1., **{f'knees_{t}': b.knee[t]})
 
     def things(b, t):
