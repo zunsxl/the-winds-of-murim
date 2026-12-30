@@ -22,20 +22,33 @@
 namespace
 {
 #if !UE_BUILD_SHIPPING
-const FAutoConsoleCommandWithWorldAndArgs
+/** Plain decimals only. IsNumeric lets a lone sign or point through. */
+bool ParseHealth(const FString& Word, float& OutHealth)
+{
+	const bool bHasDigit = Word.GetCharArray().ContainsByPredicate([](TCHAR Letter) { return FChar::IsDigit(Letter); });
+	return bHasDigit && Word.IsNumeric() && LexTryParseString(OutHealth, *Word) && FMath::IsFinite(OutHealth);
+}
+
+void SetHeroHealth(const TArray<FString>& Args, UWorld* World, FOutputDevice& Output)
+{
+	float Value = 0.0f;
+	if (Args.Num() != 1 || !ParseHealth(Args[0], Value))
+	{
+		Output.Log(TEXT("Usage: Murim.Hero.Health <0..100>"));
+		return;
+	}
+	const AMurimGameMode* Mode = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	if (!Mode || !Mode->IsHeroActive())
+	{
+		Output.Log(TEXT("Murim.Hero.Health needs an active hero."));
+		return;
+	}
+	Mode->GetHero()->SetHealth(Value);
+}
+
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
     HeroHealthCommand(TEXT("Murim.Hero.Health"), TEXT("Set the active hero's HP (0 to 100) for HUD inspection."),
-                      FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
-                          [](const TArray<FString>& Args, UWorld* World)
-                          {
-	                          AMurimGameMode* Mode = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
-	                          float Value = 0.0f;
-	                          if (Mode && Mode->IsHeroActive() && Args.Num() == 1 && Args[0].IsNumeric() &&
-	                              LexTryParseString(Value, *Args[0]))
-	                          {
-		                          Mode->GetHero()->SetHealth(Value);
-	                          }
-                          }),
-                      ECVF_Cheat);
+                      FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&SetHeroHealth), ECVF_Cheat);
 #endif
 const TCHAR* const HeroMeshPackage = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
 

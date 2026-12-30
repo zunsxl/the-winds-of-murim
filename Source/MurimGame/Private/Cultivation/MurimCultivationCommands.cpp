@@ -87,6 +87,12 @@ bool ParseDecimal(const FString& Word, double& OutNumber)
 	return bHasDigit && Word.IsNumeric() && LexTryParseString(OutNumber, *Word);
 }
 
+/** No realm follows this one, so its preview names no gate and no trial can begin. */
+bool IsInLastRealm(FMurimCultivationRank Rank)
+{
+	return Rank.GetRealm() == MurimCultivation::RealmCount;
+}
+
 void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
 {
 	const FMurimCultivationRank Rank = Model.GetRank(Path);
@@ -95,17 +101,32 @@ void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, 
 	    Rank.IsTrained()
 	        ? FString::Printf(TEXT(" %s, realm %d"), MurimCultivation::GetStageName(Rank.GetStage()), Rank.GetRealm())
 	        : FString();
-	Output.Logf(TEXT("%s: %s%s. Next step lacks %d sessions."), MurimCultivation::GetPathName(Path),
-	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage, Model.GetRemainingSessions(Path));
-	Output.Logf(TEXT("  Gate of realm %d: needs %s, shown %s. Trial under way: %d."), Preview.Destination.GetRealm(),
-	            GetDepthName(Preview.RequiredDepth), GetDepthName(Preview.DemonstratedDepth),
-	            Model.GetActiveTrial(Path));
+	const FString NextStep =
+	    Rank.IsSummit() ? FString(TEXT("The path is complete."))
+	                    : FString::Printf(TEXT("Next step lacks %d sessions."), Model.GetRemainingSessions(Path));
+	Output.Logf(TEXT("%s: %s%s. %s"), MurimCultivation::GetPathName(Path),
+	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage, *NextStep);
+	if (IsInLastRealm(Rank))
+	{
+		Output.Logf(TEXT("  No gate is left. Shown %s."), GetDepthName(Preview.DemonstratedDepth));
+	}
+	else
+	{
+		Output.Logf(TEXT("  Gate of realm %d: needs %s, shown %s. Trial under way: %d."),
+		            Preview.Destination.GetRealm(), GetDepthName(Preview.RequiredDepth),
+		            GetDepthName(Preview.DemonstratedDepth), Model.GetActiveTrial(Path));
+	}
 	Output.Logf(TEXT("  Reserve: %.2f of %.2f. Drain: %.2f an hour. Injury: %.2f hours left."), Model.GetReserve(Path),
 	            Model.GetReserveCapacity(Path), Model.GetDrainPerHour(Path), Model.GetInjuryHoursLeft(Path));
 }
 
 void PrintMissing(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
 {
+	if (IsInLastRealm(Model.GetRank(Path)))
+	{
+		Output.Logf(TEXT("Realm %d is the last. No breakthrough is left on this path."), MurimCultivation::RealmCount);
+		return;
+	}
 	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
 	const TPair<bool, FString> Needs[] = {
 	    {!Preview.bAtThreshold, TEXT("the threshold of a new realm")},
