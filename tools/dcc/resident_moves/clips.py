@@ -24,6 +24,7 @@ from pose_rig import quaternion
 
 OUT = ROOT / 'Saved/ResidentMoves/clips'
 GAME = ROOT / 'Content/Data/ResidentMoves.json'
+WHIP, SPREAD = 24., 3.              # degrees a frame, and frames
 MOST = 64 * 1024                    # bytes that the game reads
 
 
@@ -39,7 +40,39 @@ def sampled(b, clip):
         turns.append(q)
         moves.append(rig.moves.copy())
         short = max(short, *b.short.values())
-    return np.array(turns, 'f'), np.array(moves, 'f'), short
+    return calmed(b, clip, np.array(turns)).astype('f'), np.array(moves, 'f'), short
+
+
+def calmed(b, clip, turns):
+    """Where a joint of an arm or its sleeve whips round, the whole arm takes the turn over more frames. A goal behind the shoulder can ask for that."""
+    if clip.loop or len(turns) < 12:
+        return turns
+    n = len(turns)
+    far = np.abs(np.arange(n)[:, None] - np.arange(n)[None])
+    blur = np.exp(-.5 * (far / SPREAD) ** 2)
+    out = turns.copy()
+    for t in 'lr':
+        arm = [k for k, name in enumerate(b.names) if below(b, k, 'clavicle_' + t)]
+        big = [k for k in arm if not b.names[k].startswith(('thumb', 'index', 'middle', 'ring', 'pinky'))]
+        speed = np.degrees(2. * np.arccos(np.clip(np.abs((turns[1:, big] * turns[:-1, big]).sum(axis=2)), 0., 1.))).max(axis=1)
+        hot = np.flatnonzero(speed > WHIP)
+        if not len(hot):
+            continue
+        share = np.clip(1.6 * np.exp(-.5 * (np.abs(np.arange(n)[:, None] - hot[None] - .5) / (1.5 * SPREAD)) ** 2).max(axis=1), 0., 1.)
+        share *= np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 4., 0., 1.)       # the ends belong to the next clip as well
+        mean = np.einsum('ab,bjk->ajk', blur, turns[:, arm])
+        mean /= np.linalg.norm(mean, axis=2, keepdims=True)
+        mixed = turns[:, arm] + share[:, None, None] * (mean - turns[:, arm])
+        out[:, arm] = mixed / np.linalg.norm(mixed, axis=2, keepdims=True)
+    return out
+
+
+def below(b, k, name):
+    while k >= 0:
+        if b.names[k] == name:
+            return True
+        k = b.rig.parent[k]
+    return False
 
 
 def facts(b, clip, short):
