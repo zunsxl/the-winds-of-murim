@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -704,13 +705,14 @@ def read_fits(folder=None):
     """({(person, slot): {stage: HLSL}}, {person: {slot: values}}) from rNN.py: FIT and OWN. See resident_fits/README.md."""
     fits, own = {}, {}
     for path in sorted((folder or FITS).glob('r[0-9][0-9].py')):
-        i, found = int(path.stem[1:]), {}
-        exec(compile(path.read_text(encoding='utf8'), str(path), 'exec'), found)
-        for slot, steps in found.get('FIT', {}).items():
+        i, plan = int(path.stem[1:]), importlib.util.spec_from_file_location(f'resident_fit_{path.stem}', path)
+        found = importlib.util.module_from_spec(plan)
+        plan.loader.exec_module(found)
+        for slot, steps in getattr(found, 'FIT', {}).items():
             if unknown := set(steps) - set(STAGES):
                 raise ValueError(f'{path.name} {slot} has unknown stages {sorted(unknown)}')
             fits[i, slot] = {stage: text.strip() for stage, text in steps.items()}
-        own[i] = {slot: dict(values) for slot, values in found.get('OWN', {}).items()}
+        own[i] = {slot: dict(values) for slot, values in getattr(found, 'OWN', {}).items()}
     return fits, own
 
 
