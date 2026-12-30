@@ -5,7 +5,8 @@
     ... sheet NAME [--states on off swap]
 
 States: on, again (the same once more, which shows how much two pictures differ by themselves), off, off1, off2 (the reduced
-meshes), swap (off, with SM_..._Left, _Right and _Load in their place), seat (whatever hangs through a turned block rests on it).
+meshes), swap (off, with SM_..._Left, _Right and _Load in their place), seat (whatever hangs through a turned block rests on it),
+crouch and slim (three tenths into PickUp, without and with the legs drawn in under the skirt).
 """
 import argparse
 import json
@@ -17,10 +18,11 @@ import traceback
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'Saved/ResidentMoves/proof'
 CONTENT = '/Game/Characters/Residents'
-STATES = 'on', 'again', 'off', 'off1', 'off2', 'swap', 'seat'
+STATES = 'on', 'again', 'off', 'off1', 'off2', 'swap', 'seat', 'crouch', 'slim'
 VIEWS = dict(front=25., back=205.)
 SIZE = 900, 1200
-ASIDE, SEAT = 3, 4
+ASIDE, SEAT, SLIM = 3, 4, 10
+CLIP, SHARE = 'PickUp', .3
 BLOCK = 45., 6., -4., 34., 16., 20.      # height, middle, half sizes and yaw of the block, as in the slots from SEAT on
 
 
@@ -162,15 +164,34 @@ def beside(studio, state, home, name):
     return []
 
 
+def pose(body, clip, share):
+    """Show one moment of a clip. Nothing ticks here, so only a change of the animation mode makes the joints move."""
+    asset = ue.load_asset(clip)
+    if asset is None:
+        raise RuntimeError(f'{clip} is missing')
+    seconds = share * asset.get_play_length()
+    body.set_animation_mode(ue.AnimationMode.ANIMATION_BLUEPRINT)
+    body.override_animation_data(asset, False, False, seconds, 1.)
+    body.set_position(seconds, False)
+
+
 def person(studio, i, name, states, folder, first):
     home = f'{CONTENT}/{name.split("_", 2)[2]}'
     actor = studio.spawn(ue.SkeletalMeshActor)
     body = actor.skeletal_mesh_component
     body.set_skeletal_mesh_asset(ue.load_asset(f'{home}/SK_{name}'))
     body.set_custom_primitive_data_float(0, 1.)
+    body.set_custom_primitive_data_float(SLIM + 1, float(i))
+    if {'crouch', 'slim'} & set(states):
+        body.set_editor_property('use_ref_pose_on_init_anim', False)
+        body.set_editor_property('visibility_based_anim_tick_option', ue.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
+        body.set_update_animation_in_editor(True)
     for state in states:
         own = beside(studio, state, home, name)
+        if state in ('crouch', 'slim'):
+            pose(body, f'{home}/A_{name}_{CLIP}', SHARE)
         body.set_custom_primitive_data_float(ASIDE, 0. if state in ('on', 'again', 'seat') else float(i))
+        body.set_custom_primitive_data_float(SLIM, float(state == 'slim'))
         for k, value in enumerate(BLOCK):
             body.set_custom_primitive_data_float(SEAT + k, value if state == 'seat' else 0.)
         level = {'off1': 1, 'off2': 2}.get(state, 0)

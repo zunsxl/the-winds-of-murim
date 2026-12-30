@@ -1,3 +1,124 @@
-"""07 · Skein dyer"""
+"""07 · Skein dyer
 
-S = dict(free='l')
+The wet skein is one stiff piece in the right fist, and the left hand holds its other end."""
+from dataclasses import replace
+
+import numpy as np
+
+import moves as m
+from body import Reach, Y, Z, euler
+from keys import Clip, Track
+from pose_rig import SIDES
+
+SIDE = replace(m.HANG, at=(.48, .13, -1.))
+S = dict(squat=(0.35, 0.27, 65.75, 72.0, 0.42, 0.09), free='l', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, step=.44)
+
+# The right fist at the thigh, thumb inwards and down: the skein slants across the skirt and is out of the left hand's way.
+LOW = Reach(at=(.52, .42, -.78), fingers=(.36, .35, -.86), palm=(0., -1., -.35), elbow=(.2, -1., -.3))
+
+
+def both(b, move=(0., 0., 0.), spin=(0., 0., 0.), space='chest'):
+    """Both hands of the stance moved as one, with the thing they hold: (left, ahead, up) metres and (pitch, lean, yaw) about its middle."""
+    r, at = euler(*spin), {t: b.at['hand_' + t] for t in 'lr'}
+    middle, out = .5 * (at['l'] + at['r']), {}
+    for t, s in SIDES.items():
+        go = middle + r @ (at[t] - middle) - at[t] + (move[0], -move[1], move[2])
+        out[t] = Reach(space=space, shift=(s * go[0], -go[1], go[2]), spin=(spin[0], s * spin[1], s * spin[2]))
+    return out
+
+
+def blend(hand, reach, s):
+    """A hand's goal, taken over by another one to the share s."""
+    rows = [(1., hand)] if isinstance(hand, Reach) else hand
+    return [(w * (1. - s), r) for w, r in rows] + [(s, reach)]
+
+
+def remade(make, change, space='chest'):
+    """A shared move whose own hand goals in a space go through change(side, goal). What is held as in the stance or hangs stays."""
+    def Move(b, S):
+        c = make(b, S)
+        still = [m.keep(m.bare(S), t) for t in 'lr']
+
+        def pose(t):
+            out = c.pose(t)
+            for k, hand in out.hands.items():
+                rows = [(1., hand)] if isinstance(hand, Reach) else hand
+                out.hands[k] = [(w, change(k, r) if r.at is not None and r.space == space and r not in still else r) for w, r in rows]
+            return out
+        return replace(c, pose=pose)
+    return Move
+
+
+def eating(elbow, bowl):
+    """The shared meal with the bowl moved by (left, ahead, up) arm lengths and the elbow under it held out."""
+    def change(t, r):
+        at = r.at[0] + (bowl[0] if t == 'l' else -bowl[0]), r.at[1] + bowl[1], r.at[2] + bowl[2]
+        return replace(r, at=at, elbow=elbow if t == 'l' else r.elbow)
+    return remade(m.Eat, change)
+
+
+def slower(make, frames):
+    """A shared move that takes this many frames."""
+    return lambda b, S: replace(make(b, S), frames=frames)
+
+
+def bowing(make, back, lean=0., rest=()):
+    """A shared move with more bend (degrees) where the crouch is deep, for whose hands do not get to the ground otherwise.
+    lean: to the left. rest: {side: Reach} of an idle hand meanwhile."""
+    def Move(b, S):
+        c = make(b, S)
+
+        def pose(t):
+            out = c.pose(t)
+            s = float(m.ease(-out.hips[2] / (.7 * b.leg)))
+            out.back = out.back[0] + back * s, out.back[1] + 1.2 * lean * s, out.back[2]
+            out.tilt = out.tilt[0], out.tilt[1] + lean * s, out.tilt[2]
+            out.hips = out.hips[0] + .004 * lean * s, *out.hips[1:]
+            for t_, goal in dict(rest).items():
+                out.hands[t_] = blend(out.hands[t_], goal, s)
+            return out
+        return replace(c, pose=pose)
+    return Move
+
+
+def laid(b):
+    """The turn that lays the own load flat on the ground, its long side to the front."""
+    points = m.own_points(b, 'Load')[0]
+    long, _, thin = np.linalg.svd(points - points.mean(axis=0), full_matrices=False)[2]
+    ahead, up = np.sign(long[1]) * Y, np.sign(thin[2]) * Z
+    return np.outer(ahead, long) + np.outer(up, thin) + np.outer(np.cross(up, ahead), np.cross(thin, long))
+
+
+def lowered(make, down, up):
+    """A shared move of the left hand, during which the right one takes the skein down between `down` and `up`."""
+    def Move(b, S):
+        c = make(b, S)
+
+        def pose(t):
+            out = c.pose(t)
+            out.hands['r'] = blend(out.hands['r'], LOW, m.ease(t / down) * m.ease((1. - t) / (1. - up)))
+            return out
+        return replace(c, pose=pose)
+    return Move
+
+
+DoorPush, DoorPull, DoorSlide = (lowered(k, .28, .74) for k in (m.DoorPush, m.DoorPull, m.DoorSlide))
+GestureOut = lowered(m.GestureOut, .20, .80)
+
+
+def Work(b, S):
+    """Holds the wet skein up to the light, turns it to look for pale spots, then snaps the water out twice."""
+    k = Track(1.)
+
+    def key(t, move, spin, through=False, **body):
+        hands = both(b, move, spin)
+        k.at(t, through, hands_l=hands['l'], hands_r=hands['r'], **body)
+    key(0., (0., 0., 0.), (0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.), hips=(0., 0., 0.))
+    key(.20, (.01, .02, .20), (-24., 3., 0.), back=(-3., 0., 0.), head=(-7., 2., 0.), hips=(-.012, .004, -.001))
+    key(.36, (-.02, .02, .19), (-12., -2., 3.), back=(-3., 0., -3.), head=(-7., -3., -5.), hips=(-.014, .004, -.002))
+    key(.50, (.03, .02, .20), (-20., 3., -4.), back=(-3., 0., 3.), head=(-7., 3., 6.), hips=(.012, .004, -.002))
+    key(.64, (0., .03, .05), (0., 0., 0.), back=(3., 0., 0.), head=(3., 0., 0.), hips=(.004, 0., -.004))
+    key(.695, (0., .06, -.07), (12., 0., 0.), back=(7., 0., 0.), head=(4., 0., 0.), hips=(0., -.004, -.014))
+    key(.76, (0., .03, .05), (-6., 0., 0.), back=(3., 0., 0.), head=(3., 0., 0.), hips=(0., 0., -.004))
+    key(.815, (0., .06, -.07), (12., 0., 0.), back=(7., 0., 0.), head=(4., 0., 0.), hips=(0., -.004, -.014))
+    return Clip('Work', 150, k.pose, loop=True)

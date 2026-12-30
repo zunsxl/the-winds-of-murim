@@ -121,11 +121,27 @@ class Rules(unittest.TestCase):
         import person
         import things_fbx
         import things_surface
-        for i in (9, 16):
+        legs = json.loads(aside.LEGS.read_text(encoding='utf8'))['residents']
+        for i in (9, 13, 16):
             stem = f'SK_SJ2_{i:02d}_{DATA[str(i)]["key"]}.fbx'
             if not (person.PEOPLE / f'{i:02d}.npz').is_file() or not all(here(things_fbx.STAGE / level / stem) for level in things_fbx.LEVELS):
                 self.skipTest('The dump or the delivered meshes are not here')
-            self.assertEqual(things_surface.one(i, aside.rules()[i])[1], [])
+            self.assertEqual(things_surface.one(i, aside.rules()[i], legs.get(str(i)))[1], [])
+
+    def test_legs_go_in_only_where_the_offline_rule_says(self):
+        legs = json.loads(aside.LEGS.read_text(encoding='utf8'))
+        code = aside.legs_code()
+        self.assertLess(code.index('if (Strength <= 0) return Shift;'), code.index('who == '))
+        if np is None:
+            return
+        import slim
+        self.assertEqual(({int(i): r['hem'] for i, r in legs['residents'].items()}, legs['share']), ({i: round(100. * h, 1) for i, h in slim.HEM.items()}, slim.SHARE))
+        import things_surface
+        rule = dict(charts=[[2., 3.]], hem=20., hip=[[10., 0., 90.], [-10., 0., 90.]], knee=[[10., 0., 45.], [-10., 0., 45.]], ankle=[[10., 0., 9.], [-10., 0., 9.]])
+        rest = np.array([(20., 0., 50.), (-20., 0., 50.), (20., 0., 50.), (20., 0., 21.), (20., 0., 83.), (20., 0., 50.)])
+        out = np.array([(1., 0., 0.), (-1., 0., 0.), (1., 0., 0.), (1., 0., 0.), (1., 0., 0.), (-1., 0., 0.)])
+        chart = np.array([(2., 3.), (2., 3.), (2., 3.1), (2., 3.), (2., 3.), (2., 3.)])
+        np.testing.assert_allclose(things_surface.drawn(rule, rest, chart, out), (8.5, 8.5, 0., 0., 0., 0.), atol=1e-9)
 
 
 @unittest.skipUnless(RECORD.is_file(), 'No record yet')

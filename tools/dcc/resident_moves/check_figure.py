@@ -14,6 +14,7 @@ from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
 import check_gpu as gpu
+import slim
 from check_gpu import COVER, GONE, OUTER, SOFT, VIEWS
 from person import PEOPLE, ROOT
 from person import SOFT as SOFT_PARTS
@@ -105,6 +106,14 @@ class Figure:
             np.savez_compressed(file, stamp=stamp, outer=outer, over=self.over)
         self.card = gpu.Posed(self.v, self.ids, self.w, self.tri, self.kind, self.layer, self.over, self.rgb)
         self.gone = np.zeros(len(self.tri), bool)
+
+    def slim(self):
+        """What the surfaces do to legs under a long closed skirt while a move plays, see slim.py."""
+        if self.person.i not in slim.HEM:
+            return
+        slim.slim(self.person)
+        self.v = np.concatenate([q.v for q in self.person.parts.values()])
+        self.card = gpu.Posed(self.v, self.ids, self.w, self.tri, self.kind, self.layer, self.over, self.rgb)
 
     def _stamp(self):
         h = hashlib.sha256()

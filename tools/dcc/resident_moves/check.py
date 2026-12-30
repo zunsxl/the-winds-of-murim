@@ -104,6 +104,10 @@ class Reference:
     PHASES = 34                                            # of the walk
 
     def __init__(self, person):
+        self._measure(person)
+        self.figure.slim()                                 # the moves are played with slimmer legs under a closed skirt, the delivered poses are not
+
+    def _measure(self, person):
         self.person, self.figure = person, Figure(person)
         self.probes = Probes(self.figure)
         file = SCRATCH / f'reference_{person.i:02d}.npz'

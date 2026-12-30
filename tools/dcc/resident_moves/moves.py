@@ -24,6 +24,8 @@ SEAT, BED, BOLSTER = .47, .475, .592
 RIM = .01                                   # the surfaces lift cloth a little beyond the edge, so that it does not tear there
 OWN_LOAD = (1, 2, 6, 7, 8, 13, 17, 20, 21)         # these walk Loaded under what they carry anyway
 
+SQUAT = .56, .17, 32., 50., .5, .11         # what fit_crouch.py looks for: hips down, hips back, tilt, spine, knees out, feet apart
+
 DEFAULT = dict(
     free='l',               # the hand for doors, salutes and showing the way out
     free_grip='open',       # its fingers then. 'own' if it keeps hold of something small
@@ -36,6 +38,7 @@ DEFAULT = dict(
     seat_ahead=0.,          # metres the seated feet stand ahead of the stance, so that calves stay clear of a skirt's back
     seat_tilt=-10., seat_back=7.,      # hips rolled back, spine bent forward again
     doze=False,             # sleeps sitting up, because a wide hat cannot lie down
+    squat=SQUAT,            # the deep stoop, from fit_crouch.py
     lie=-1.,                # head to the person's right (-1), where the city's beds have the bolster for somebody on the open edge, or left (+1)
     rest='lying',           # own tools on the floor: 'lying', 'upright', or one for each hand {'l': ..., 'r': ...}
     rest_at=(.34, .36),     # where they lie: out to the side of their hand, ahead
@@ -641,22 +644,54 @@ LIFT = .50                                  # when the bundle leaves the ground
 GROUND = (0., .50, .135)                   # the bundle on the floor, its middle (out, ahead, up). Nearer for short arms, see grasp()
 
 
-KNEES = (.55, 1., .2)                       # apart, as in a squat
-
-
-def crouch(b, c, lean=0., yaw=0., side=0.):
-    """A stoop between 0, upright, and 1, a deep squat with the chest over the knees. The hips go back as they go down."""
+def crouch(b, c, lean=0., yaw=0., side=0., squat=None):
+    """A stoop between 0, upright, and 1, as deep as this person goes. Under a long coat that is a fold in the hips with the
+    knees together, so that it stays closed.
+    """
+    down, back, tilt, spine, *_ = squat if squat is not None else settings(b.person.i)['squat']
     line = b.at['upperarm_l'] - b.at['upperarm_r']          # a stance may stand askew. Both hands reach the ground from square shoulders
     askew, turned = np.degrees(np.arctan2(-line[2], line[0])), np.degrees(np.arctan2(line[1], line[0]))
-    return dict(hips=(over_feet(b) + side, -.06 - .08 * c, -(.10 + .44 * c) * b.leg), tilt=(8. + 22. * c, lean, .4 * yaw),
-                back=(12. + 40. * c, 1.2 * lean - float(askew), yaw - float(turned)), head=(-6. - 22. * c, 0., 0.))
+    s = min(1., 2. * c)
+    return dict(hips=(s * (over_feet(b) + side), -back * c, -down * c * b.leg), tilt=(tilt * c, lean * s, .4 * yaw * s),
+                back=(spine * c, s * (1.2 * lean - float(askew)), s * (yaw - float(turned))), head=(-.32 * (tilt + spine) * c, 0., 0.))
 
 
-def deep(b, hands, limit=.004, knees=KNEES, **bent_):
+def knees_of(b, t, c=1., squat=None):
+    """Where a knee points in it."""
+    out = (squat if squat is not None else settings(b.person.i)['squat'])[4]
+    return tuple((1. - c) * np.array(b.knee[t]) + c * np.array((out, 1., .2)))
+
+
+def squared(b, t, squat=None):
+    """A foot beside the other, as one stands to lift something."""
+    return stood(b, t, (squat if squat is not None else settings(b.person.i)['squat'])[5], 0.)
+
+
+def stooped(b, c, hands, squat=None, **bent_):
+    """The whole pose of a stoop, for trying it out."""
+    return Pose(**crouch(b, c, squat=squat, **bent_), hands={**{t: HANG for t in 'lr'}, **hands}, feet={t: squared(b, t, squat) for t in 'lr'},
+                knees={t: knees_of(b, t, min(1., c), squat) for t in 'lr'})
+
+
+def square_up(b, k, begin, end):
+    """Two small steps that bring the feet beside each other at `begin` and two back that are done at `end`, on a Track.
+    Each takes .10 of the clip. Returns when each sole stands.
+    """
+    plant = {}
+    for t, late in (('l', 0.), ('r', .11)):
+        to = squared(b, t)
+        for a, one, two in ((begin + late, (0., 0., 0.), to), (end - .21 + late, to, (0., 0., 0.))):
+            k.at(a, **{f'feet_{t}': one}).at(a + .05, through=True, **{f'feet_{t}': tuple(.5 * (np.array(one) + two) + (0., 0., .035))}).at(a + .10, **{f'feet_{t}': two})
+        plant[t] = [(0., begin + late), (begin + late + .10, end - .21 + late), (end - .11 + late, 1.)]
+        k.at(0., **{f'roll_{t}': (0., 0.)})
+    return plant
+
+
+def deep(b, hands, limit=.004, **bent_):
     """The least stoop from which all these hands reach their goals: {'l': Reach, ...}."""
     best = np.inf, 0.
-    for c in np.arange(.1, 1.36, .06):
-        b.solve(Pose(**crouch(b, float(c), **bent_), hands={**{t: HANG for t in 'lr'}, **hands}, knees={t: knees for t in 'lr'}))
+    for c in np.arange(.2, 1.26, .05):
+        b.solve(stooped(b, float(c), hands, **bent_))
         far = max(b.short['hand_' + t] for t in hands)
         if far < best[0] - .001:
             best = far, float(c)
@@ -671,7 +706,7 @@ def grasp(b):
         for ahead in np.arange(GROUND[1], .37, -.03):
             low = {t: Reach(at=(.215, float(ahead), .10), fingers=(-.25, .75, -.62), palm=(-1., .05, .12), elbow=(1., -.2, .1), space='floor', grip='rest') for t in 'lr'}
             stoop = deep(b, low)
-            b.solve(Pose(**stoop, hands=low, knees={t: KNEES for t in 'lr'}))
+            b.solve(Pose(**stoop, hands=low, feet={t: squared(b, t) for t in 'lr'}, knees={t: knees_of(b, t) for t in 'lr'}))
             if max(b.short['hand_l'], b.short['hand_r']) < .006:
                 break
         b.grasp_fit = low, stoop, float(ahead)
@@ -685,17 +720,15 @@ def lifting(b, S):
     k = Track()
     k.at(0., hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
     k.at(.34, **stoop).at(.50, **stoop)          # the body is down before the hands close
-    k.at(.68, through=True, **{**crouch(b, .90), 'back': (32., 0., 0.), 'head': (-10., 0., 0.)})       # the chest comes up first, so the bundle clears knees and face
+    k.at(.68, through=True, **{**crouch(b, .80), 'back': (.45 * settings(b.person.i)['squat'][3], 0., 0.), 'head': (-10., 0., 0.)})       # the chest comes up first, so the bundle clears knees and face
     k.at(1., hips=(0., -.01, -.008), tilt=(-1., 0., 0.), back=(-3., 0., 0.), head=(0., 0., 0.))
     for t in 'lr':
         k.at(0., **{f'hands_{t}': keep(S, t)}).at(.22, through=True, **{f'hands_{t}': Reach(at=(.52, .55, -.60), fingers=(-.1, .8, -.6), palm=(-1., 0., 0.), elbow=(.8, -.4, -.6), grip='open')})
         k.at(.31, through=True, **{f'hands_{t}': replace(low[t], at=(.30, ahead + .04, .20))})          # from outside the legs
         k.at(.40, **{f'hands_{t}': low[t]}).at(LIFT, **{f'hands_{t}': low[t]})
         k.at(.68, through=True, **{f'hands_{t}': replace(low[t], at=(.215, ahead, .62 * b.leg), fingers=(-.45, .80, -.25))}).at(.86, **{f'hands_{t}': ROUND[t]})
-        k.at(0., **{f'knees_{t}': b.knee[t]}).at(.4, **{f'knees_{t}': (.55, 1., .2)}).at(1., **{f'knees_{t}': b.knee[t]})
-        k.at(0., **{f'feet_{t}': (0., 0., 0.)})
-        k.at(0., **{f'roll_{t}': (0., 0.)})
-    return k
+        k.at(0., **{f'knees_{t}': b.knee[t]}).at(.4, **{f'knees_{t}': knees_of(b, t)}).at(1., **{f'knees_{t}': b.knee[t]})
+    return k, square_up(b, k, .02, .99)
 
 
 def lifted(b, t):
@@ -711,13 +744,18 @@ def _part(r, s):
 
 
 def PickUp(b, S):
-    k = lifting(b, S)
-    return Clip('PickUp', 66, k.pose, aside=True, carry={'ik_hand_gun': 'Bundle'}, things=lifted)
+    k, plant = lifting(b, S)
+    return Clip('PickUp', 78, k.pose, plant=plant, aside=True, carry={'ik_hand_gun': 'Bundle'}, things=lifted)
+
+
+def mirrored(plant):
+    """When each sole stands if a clip runs backwards."""
+    return {t: [(1. - z, 1. - a) for a, z in reversed(rows)] for t, rows in plant.items()}
 
 
 def PutDown(b, S):
     there = own(b, S, 'PickUp')
-    return replace(there, pose=lambda t: there.pose(1. - t), things=lambda b, t: there.things(b, 1. - t))
+    return replace(there, pose=lambda t: there.pose(1. - t), plant=mirrored(there.plant), things=lambda b, t: there.things(b, 1. - t))
 
 
 def broom(b, t=0.):
@@ -997,7 +1035,7 @@ def lies(b, S, t, points):
         for out, ahead in (S['rest_at'], (.42, .30), (.34, .46), (.26, .42)):
             m = on_floor(points, r, b.centre + (s * out, -ahead, 0.))
             free = max(0., .012 - float((hand @ m[2, :3] + m[2, 3]).min()))
-            b.solve(Pose(**crouch(b, 1.1), hands={**{k: ON_KNEE for k in 'lr'}, t: Reach(fixed=tuple(raised(m, free).ravel()), elbow=(.8, -.7, .2))}, knees={k: KNEES for k in 'lr'}))
+            b.solve(stooped(b, 1., {**{k: ON_KNEE for k in 'lr'}, t: Reach(fixed=tuple(raised(m, free).ravel()), elbow=(.8, -.7, .2))}))
             turned = np.degrees(np.arccos(np.clip((np.trace(r @ held.T) - 1.) / 2., -1., 1.)))
             cost = b.short['hand_' + t] + .0006 * turned + free + .03 * abs(out - S['rest_at'][0]) + .03 * abs(ahead - S['rest_at'][1])
             if cost < best[0]:
@@ -1020,7 +1058,7 @@ def TakeOff(b, S):
     have = {k: v for k in THINGS for v in [own_points(b, k)] if v is not None}
     free = S['free']
     s, bare_ = SIDES[free], bare(S)
-    first, second = 74 if 'Load' in have else 0, 76 if len(have) > ('Load' in have) else 0
+    first, second = 80 if 'Load' in have else 0, 82 if len(have) > ('Load' in have) else 0
     frames = max(first + second, 30)
     a, c = first / frames, 1.
     k = Track()
@@ -1032,7 +1070,7 @@ def TakeOff(b, S):
         points, ids, w = have['Load']
         at = lambda u: u * a
         off = at(.24)
-        rest = on_floor(points, turn(Z, s * 20.) if S['rest_load'] is None else S['rest_load'], b.centre + (s * .47, .10, 0.))
+        rest = on_floor(points, turn(Z, s * 20.) if S['rest_load'] is None else S['rest_load'], b.centre + (s * .47, -.14, 0.))
         knot = Reach(at=(-.10, .34, -.28), fingers=(-.9, .3, .25), palm=(0., -1., 0.), elbow=(.9, -.2, -.7), grip='hooked')
         k.at(at(.24), **{f'hands_{free}': knot}, back=(6., 0., 0.), head=(14., 0., 0.))
         top = rest[:3, :3] @ points.T + rest[:3, 3:4]
@@ -1064,12 +1102,12 @@ def TakeOff(b, S):
         stoop = deep(b, put)
         k.at(down - .10 * (1. - a), **stoop).at(up, **stoop)
         for t_ in 'lr':
-            k.at(a, **{f'knees_{t_}': b.knee[t_]}).at(down, **{f'knees_{t_}': (.5, 1., .2)}).at(1., **{f'knees_{t_}': b.knee[t_]})
+            k.at(a, **{f'knees_{t_}': b.knee[t_]}).at(down, **{f'knees_{t_}': knees_of(b, t_)}).at(1., **{f'knees_{t_}': b.knee[t_]})
         if not first:
             off = .5 * down
     else:
         k.at(.80, **{f'hands_{other(free)}': keep(bare_, other(free))})
-    return Clip('TakeOff', frames, k.pose, aside=(off, 1.), carry={THINGS[n]: n for n in paths},
+    return Clip('TakeOff', frames, k.pose, plant=square_up(b, k, .01, .99), aside=(off, 1.), carry={THINGS[n]: n for n in paths},
                 things=lambda b, t: {THINGS[n]: path(t) for n, path in paths.items()})
 
 
@@ -1094,7 +1132,7 @@ def tool(b, t_, rest, down, high, frames):
 def PutOn(b, S):
     there = own(b, S, 'TakeOff')
     back = lambda t: 1. - t
-    return replace(there, pose=lambda t: there.pose(back(t)), aside=(0., 1. - there.aside[0]), things=lambda b, t: there.things(b, back(t)))
+    return replace(there, pose=lambda t: there.pose(back(t)), plant=mirrored(there.plant), aside=(0., 1. - there.aside[0]), things=lambda b, t: there.things(b, back(t)))
 
 
 # ---------------------------------------------------------------- everything of one person
