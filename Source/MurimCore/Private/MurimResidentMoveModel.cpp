@@ -41,6 +41,10 @@ EMove Settled(EMove Goal)
 		return EMove::Idle;
 	case EMove::WalkBare:
 		return EMove::Walk;
+	case EMove::FrailBare:
+		return EMove::Frail;
+	case EMove::SnowBare:
+		return EMove::Snow;
 	default:
 		return Goal;
 	}
@@ -78,9 +82,11 @@ EMove FMurimResidentMoveModel::Bare(EMove Move)
 		return EMove::Rest;
 	case EMove::Walk:
 	case EMove::Loaded:
-	case EMove::Frail:
-	case EMove::Snow:
 		return EMove::WalkBare;
+	case EMove::Frail:
+		return EMove::FrailBare;
+	case EMove::Snow:
+		return EMove::SnowBare;
 	case EMove::SitDown:
 		return EMove::SitDownBare;
 	case EMove::Sit:
@@ -104,17 +110,23 @@ bool FMurimResidentMoveModel::IsGoingToSit() const
 	       Queue.Contains(EMove::LieDown);
 }
 
-EMove FMurimResidentMoveModel::GetClip() const
+EMove FMurimResidentMoveModel::ClipFor(EMove Move) const
 {
-	const EMove Other = Bare(Now);
-	return State.bThingsOff && !NeedsThingsOff(Now) && Lengths.Has(Other) ? Other : Now;
+	if (!State.bThingsOff || NeedsThingsOff(Move))
+	{
+		return Move;
+	}
+	const EMove Other = Bare(Move);
+	if (!Lengths.Has(Other) && MurimResidentMoves::IsGait(Move) && Lengths.Has(EMove::WalkBare))
+	{
+		return EMove::WalkBare; // Better the wrong walk than hands around a tool that is not there
+	}
+	return Lengths.Has(Other) ? Other : Move;
 }
 
 double FMurimResidentMoveModel::LengthOf(EMove Move) const
 {
-	const EMove Other = Bare(Move);
-	const bool bBare = State.bThingsOff && !NeedsThingsOff(Move) && Lengths.Has(Other);
-	return Lengths.Sec[static_cast<int32>(bBare ? Other : Move)];
+	return Lengths.Sec[static_cast<int32>(ClipFor(Move))];
 }
 
 void FMurimResidentMoveModel::FState::Finish(EMove Move)

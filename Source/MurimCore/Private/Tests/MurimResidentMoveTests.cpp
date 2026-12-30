@@ -277,6 +277,23 @@ bool FMurimMoveOrderTest::RunTest(const FString&)
 	TestTrue(TEXT("T-CORE-51 leaving things behind"), Model.Ask(EMove::Walk, EMurimResidentThings::Leave));
 	TestEqual(TEXT("T-CORE-51 walks without them"), Follow(Model), FString(TEXT("WalkBare")));
 	Asks(EMove::Idle, TEXT("Rest"));
+	for (const bool bOwnClip : {true, false})
+	{
+		// An older set of clips has no frail or snow walk with free hands.
+		FMurimResidentMoveLengths Lengths = AllMoves();
+		Lengths.Sec[static_cast<int32>(EMove::FrailBare)] = bOwnClip ? 1.0 : 0.0;
+		Lengths.Sec[static_cast<int32>(EMove::SnowBare)] = bOwnClip ? 1.0 : 0.0;
+		FMurimResidentMoveModel Free;
+		Free.Configure(Lengths);
+		Free.Ask(EMove::TakeOff);
+		Follow(Free);
+		TestTrue(TEXT("T-CORE-51 frail with free hands"), Free.Ask(EMove::Frail, EMurimResidentThings::Leave));
+		TestEqual(TEXT("T-CORE-51 stoops, or walks as usual"), Follow(Free),
+		          FString(bOwnClip ? TEXT("FrailBare") : TEXT("WalkBare")));
+		TestTrue(TEXT("T-CORE-51 through snow with free hands"), Free.Ask(EMove::Snow, EMurimResidentThings::Leave));
+		TestEqual(TEXT("T-CORE-51 with high knees, or as usual"), Follow(Free),
+		          FString(bOwnClip ? TEXT("SnowBare") : TEXT("WalkBare")));
+	}
 	Asks(EMove::PutOn, TEXT("PutOn Idle"));
 
 	TestTrue(TEXT("T-CORE-51 a salute"), Model.Ask(EMove::Salute));

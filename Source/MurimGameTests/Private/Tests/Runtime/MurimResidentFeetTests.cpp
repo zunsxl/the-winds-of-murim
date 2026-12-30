@@ -73,6 +73,42 @@ bool FMurimResidentGaitsTest::RunTest(const FString&)
 			}
 		}
 	}
+	// With load and tools left behind. The clip that plays has to be the one for free hands.
+	int32 OwnClips = 0;
+	for (AMurimResidentActor* Person : Stage.Cast->GetResidents())
+	{
+		for (const EMurimResidentMove Gait : {EMurimResidentMove::Frail, EMurimResidentMove::Snow})
+		{
+			constexpr double Dt = 1.0 / 30.0;
+			Stage.Stand(*Person);
+			FFeetWatch Watch(*Person);
+			TestTrue(TEXT("T-ENG-78 sets load and tools down"), Stage.Bodies->TakeOff(Person));
+			for (double Now = 0.0; Now < 15.0 && Person->GetMoves().IsBusy(); Now += Dt)
+			{
+				Stage.Run(*Person, Watch, Dt, Dt);
+			}
+			Person->SetLeavesThings(true);
+			Person->SetGait(Gait);
+			TestTrue(TEXT("T-ENG-78 and is ready at once"), Person->GetReadyToWalk());
+			const EMurimResidentMove Own =
+			    Gait == EMurimResidentMove::Frail ? EMurimResidentMove::FrailBare : EMurimResidentMove::SnowBare;
+			const bool bOwn = Person->CanDo(Own);
+			const double Pace = Person->GetPaceCmPerSec(false);
+			TestTrue(FString::Printf(TEXT("T-ENG-78 %d goes %.0f cm a second"), Person->GetResident().Id, Pace),
+			         Pace > 20.0 && Pace <= MurimResidentMoves::PaceCmPerSec(Gait, false));
+			const EMurimResidentMove Played = Stage.March(*Person, Watch, 200.0, 0.0, Dt);
+			TestEqual(FString::Printf(TEXT("T-ENG-78 %d has free hands in %s"), Person->GetResident().Id,
+			                          MurimResidentMoves::NameOf(Gait)),
+			          FString(MurimResidentMoves::NameOf(Played)),
+			          FString(MurimResidentMoves::NameOf(bOwn ? Own : EMurimResidentMove::WalkBare)));
+			Stage.Run(*Person, Watch, 1.2, Dt);
+			Watch.Check(*this, FString::Printf(TEXT("T-ENG-78 %s with free hands"), MurimResidentMoves::NameOf(Gait)),
+			            12.0); // Setting things down is a clip like those of T-ENG-83
+			Worst = FMath::Max(Worst, Watch.SlideCm);
+			OwnClips += bOwn ? 1 : 0;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-78 %d of 48 walks with free hands have a clip of their own"), OwnClips));
 	AddInfo(FString::Printf(TEXT("T-ENG-78 worst slide of any planted sole in any gait %.4f cm"), Worst));
 	return !HasAnyErrors();
 }

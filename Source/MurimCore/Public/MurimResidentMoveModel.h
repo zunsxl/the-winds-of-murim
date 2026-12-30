@@ -67,7 +67,12 @@ public:
 		return Now;
 	}
 	/** The clip for it, which is another one while load and tools stand aside. */
-	EMurimResidentMove GetClip() const;
+	EMurimResidentMove GetClip() const
+	{
+		return ClipFor(Now);
+	}
+	/** The clip that a move is played with while load and tools are where they are now. */
+	EMurimResidentMove ClipFor(EMurimResidentMove Move) const;
 	double GetSeconds() const
 	{
 		return Seconds;

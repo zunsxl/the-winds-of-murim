@@ -64,11 +64,24 @@ bool FMurimResidentClipsTest::RunTest(const FString&)
 	}
 	TArray<FString> Missing;
 	int32 Played = 0;
+	// A set of clips from before these two were made is whole without them. Once one person has them, all do.
+	const auto IsNew = [](EMove Move) { return Move == EMove::FrailBare || Move == EMove::SnowBare; };
+	bool bHasNew = false;
+	for (const AMurimResidentActor* Person : Stage.Cast->GetResidents())
+	{
+		bHasNew |= Person->CanDo(EMove::FrailBare) || Person->CanDo(EMove::SnowBare);
+	}
+	AddInfo(
+	    FString::Printf(TEXT("T-ENG-83 frail and snow walk with free hands: %s"), bHasNew ? TEXT("yes") : TEXT("no")));
 	for (AMurimResidentActor* Person : Stage.Cast->GetResidents())
 	{
 		for (int32 Index = 1; Index < static_cast<int32>(EMove::Count); ++Index)
 		{
 			const EMove Move = static_cast<EMove>(Index);
+			if (IsNew(Move) && !bHasNew)
+			{
+				continue;
+			}
 			if (!Person->CanDo(Move))
 			{
 				Missing.Add(FMurimResidentsConfig::NameOf(Person->GetResident().Id) + TEXT(" ") +

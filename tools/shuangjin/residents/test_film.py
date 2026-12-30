@@ -218,6 +218,23 @@ class Game(unittest.TestCase):
             self.assertFalse(any(order.startswith("?") for order in given))
             self.assertTrue(all(when < film.LIVE[name]["length"] for when, _ in film.LIVE[name]["orders"]))
 
+    def test_at_the_door_the_pictures_begin_with_the_walk_and_end_before_the_take(self):
+        moves = dict(TakeOff=dict(frames=80), Loaded=dict(carry={"ik_hand_gun": "Bundle"}))
+        for name, wait in (("Door", 0), ("DoorBundle", 80)):
+            one = film.live_take({**PERSON, "moves": moves}, name, arguments("--live", "--to", "Elsewhere"))
+            self.assertEqual(one["spot"], "door")
+            for part in one["parts"]:
+                walk = film.LIVE[name]["walk"] + wait
+                self.assertIn((walk, f"murim.Residents.Walk 1 {film.SPOTS['door']['goal']}"), part["orders"])
+                self.assertEqual(part["shots"][0], walk)
+                self.assertLess(part["shots"][-1], part["length"])
+                self.assertFalse(part["follow"])
+
+    def test_only_those_who_walk_with_the_bundle_carry_it_to_the_door(self):
+        self.assertTrue(film.takes_part(dict(moves=dict(Loaded=dict(carry={"ik_hand_gun": "Bundle"}))), "DoorBundle"))
+        self.assertFalse(film.takes_part(dict(moves=dict(Loaded=dict())), "DoorBundle"))
+        self.assertTrue(film.takes_part(dict(moves={}), "Door"))
+
 
 if __name__ == "__main__":
     unittest.main()

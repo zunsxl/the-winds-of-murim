@@ -7,12 +7,12 @@ constexpr int32 MoveCount = static_cast<int32>(EMurimResidentMove::Count);
 constexpr int32 ThingCount = static_cast<int32>(EMurimResidentThing::Count);
 
 const TCHAR* const MoveNames[] = {
-    TEXT("Idle"),      TEXT("Walk"),        TEXT("Loaded"),  TEXT("Frail"),    TEXT("Snow"),     TEXT("SitDown"),
-    TEXT("Sit"),       TEXT("StandUp"),     TEXT("Eat"),     TEXT("LieDown"),  TEXT("Sleep"),    TEXT("GetUp"),
-    TEXT("Work"),      TEXT("PickUp"),      TEXT("PutDown"), TEXT("Sweep"),    TEXT("DoorPush"), TEXT("DoorPull"),
-    TEXT("DoorSlide"), TEXT("GestureOut"),  TEXT("Salute"),  TEXT("StumbleF"), TEXT("StumbleB"), TEXT("StumbleL"),
-    TEXT("StumbleR"),  TEXT("TakeOff"),     TEXT("PutOn"),   TEXT("Rest"),     TEXT("WalkBare"), TEXT("SitDownBare"),
-    TEXT("SitBare"),   TEXT("StandUpBare"),
+    TEXT("Idle"),      TEXT("Walk"),        TEXT("Loaded"),    TEXT("Frail"),    TEXT("Snow"),     TEXT("SitDown"),
+    TEXT("Sit"),       TEXT("StandUp"),     TEXT("Eat"),       TEXT("LieDown"),  TEXT("Sleep"),    TEXT("GetUp"),
+    TEXT("Work"),      TEXT("PickUp"),      TEXT("PutDown"),   TEXT("Sweep"),    TEXT("DoorPush"), TEXT("DoorPull"),
+    TEXT("DoorSlide"), TEXT("GestureOut"),  TEXT("Salute"),    TEXT("StumbleF"), TEXT("StumbleB"), TEXT("StumbleL"),
+    TEXT("StumbleR"),  TEXT("TakeOff"),     TEXT("PutOn"),     TEXT("Rest"),     TEXT("WalkBare"), TEXT("SitDownBare"),
+    TEXT("SitBare"),   TEXT("StandUpBare"), TEXT("FrailBare"), TEXT("SnowBare"),
 };
 static_assert(UE_ARRAY_COUNT(MoveNames) == MoveCount);
 
@@ -161,9 +161,19 @@ const TCHAR* MurimResidentMoves::JointOf(EMurimResidentCarrier Carrier)
 
 bool MurimResidentMoves::IsGait(EMurimResidentMove Move)
 {
-	return Move == EMurimResidentMove::Walk || Move == EMurimResidentMove::Loaded ||
-	       Move == EMurimResidentMove::Frail || Move == EMurimResidentMove::Snow ||
-	       Move == EMurimResidentMove::WalkBare;
+	switch (Move)
+	{
+	case EMurimResidentMove::Walk:
+	case EMurimResidentMove::Loaded:
+	case EMurimResidentMove::Frail:
+	case EMurimResidentMove::Snow:
+	case EMurimResidentMove::WalkBare:
+	case EMurimResidentMove::FrailBare:
+	case EMurimResidentMove::SnowBare:
+		return true;
+	default:
+		return false;
+	}
 }
 
 bool MurimResidentMoves::IsLoop(EMurimResidentMove Move)
@@ -186,8 +196,10 @@ double MurimResidentMoves::PaceCmPerSec(EMurimResidentMove Gait, bool bLoaded)
 	case EMurimResidentMove::Loaded:
 		return 100.0;
 	case EMurimResidentMove::Frail:
+	case EMurimResidentMove::FrailBare:
 		return 60.0;
 	case EMurimResidentMove::Snow:
+	case EMurimResidentMove::SnowBare:
 		return bLoaded ? 80.0 : 110.0;
 	default:
 		return 140.0;

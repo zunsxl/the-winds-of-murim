@@ -32,11 +32,13 @@ enum class EMurimResidentMove : uint8
 	StumbleR,
 	TakeOff,
 	PutOn,
-	Rest, // These five while load and tools stand aside
+	Rest, // From here on while load and tools stand aside
 	WalkBare,
 	SitDownBare,
 	SitBare,
 	StandUpBare,
+	FrailBare, // Without these two they take WalkBare
+	SnowBare,
 	Count
 };
 

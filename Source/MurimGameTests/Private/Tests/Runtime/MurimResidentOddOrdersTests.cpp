@@ -116,12 +116,24 @@ bool FMurimResidentOddThingsTest::RunTest(const FString&)
 	}
 
 	// Without load and tools the frail are no faster, and snow is no less deep.
+	const auto Plays = [&](EMove Own)
+	{
+		Game.Person->SetWalkingSpeed(40.0);
+		Game.Run(0.5);
+		const EMove Wanted = Game.Person->CanDo(Own) ? Own : EMove::WalkBare;
+		TestEqual(TEXT("T-ENG-86 the clip that plays"),
+		          FString(MurimResidentMoves::NameOf(Game.Person->GetAnim()->GetMove())),
+		          FString(MurimResidentMoves::NameOf(Wanted)));
+		Game.Person->SetWalkingSpeed(0.0);
+	};
 	Bare(15);
 	Game.Person->SetLeavesThings(true);
 	Bodies.SetGait(Game.Person, EMove::Frail);
 	TestTrue(TEXT("T-ENG-86 frail without tools"), Game.Person->GetPaceCmPerSec(false) <= 60.0);
+	Plays(EMove::FrailBare);
 	Bodies.SetGait(Game.Person, EMove::Snow);
 	TestTrue(TEXT("T-ENG-86 in snow without tools"), Game.Person->GetPaceCmPerSec(true) <= 110.0);
+	Plays(EMove::SnowBare);
 
 	// Things may stay behind on a way, but nobody works without them.
 	Bare(10);

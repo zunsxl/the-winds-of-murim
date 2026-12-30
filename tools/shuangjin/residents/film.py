@@ -58,6 +58,8 @@ TILE = 240, 360
 # What --live can show: orders by frame, the clip whose seat or bed decides where the person stands, and the length.
 # Whoever carries a load sets it down before a meal or for the night. An order with ? takes it up again for the next side, and
 # the game may refuse that. With `bare` the hands must be free first, so what follows waits for that person's own TakeOff.
+# `walk` is the frame of the order to go to the goal of the place, and the pictures cover the `shown` frames from there on. The rest
+# is for the door to close again. With `bundle` only those take part who carry it on a walk. The others have a load of their own.
 GOAL = 'D4-02_Training'                          # where walkers head for, another with --to
 LIVE = {
     'Sit': dict(top='Sit', length=640, orders=((0, 'Sit'), (110, 'Eat'), (440, 'Rest'), (480, 'GetUp'), (560, '?PutOn'))),
@@ -69,6 +71,8 @@ LIVE = {
     'Sweep': dict(bare=True, length=190, orders=((0, 'Sweep'), (140, 'Rest'))),
     'PickUp': dict(bare=True, length=200, orders=((0, 'PickUp'), (100, 'PutDown'), (190, '?PutOn'))),
     'TakeOff': dict(bare=True, length=120, orders=((0, 'TakeOff'), (20, 'PutOn'))),
+    'Door': dict(spot='door', length=250, walk=5, shown=110, orders=()),
+    'DoorBundle': dict(spot='door', bare=True, bundle=True, length=420, walk=100, shown=190, orders=((0, 'PickUp'),)),
     'Salute': dict(length=90, orders=((0, 'Salute'),)),
     'GestureOut': dict(length=190, orders=((0, 'GestureOut'), (140, 'Rest'))),
     **{gait: dict(length=270, gait=gait, orders=((0, f'Gait {gait}'),)) for gait in ('Walk', 'Loaded', 'Frail', 'Snow')},
@@ -83,6 +87,9 @@ SPOTS = {
                   what='stool of Yard-TeaTerrace, the person faces away from the table'),
     'bed': dict(at=(-7105.0, 3469.1, 855.0), yaw=21.32, piece='SM_Bed_Plank', bed='D2-03_R6_B2', side=(5., 60., -40.), far=300., high=165., aim=75.,
                 what='bed in room 6 of D2-03, the open long side lies ahead of the person'),
+    # Seen from both sides, as some reach with the left hand and some with the right, and over the shoulder.
+    'door': dict(at=(9830., 930., 1225.), yaw=31.6, side=(100., -100., 165.), far=300., high=150., aim=105., goal='D4-11_Door_01/in',
+                 what='landing outside D4-11_Door_01, closed double leaves that open inwards'),
 }
 
 
@@ -161,7 +168,7 @@ def live_take(person, name, args, helped=True):
     """The same for something the game performs by itself. Without help, clothes come through each other as the clip has them."""
     act = LIVE[name]
     top = person['moves'][act['top']] if 'top' in act else dict()
-    where, gait = spot_of(top), act.get('gait')
+    where, gait = act.get('spot') or spot_of(top), act.get('gait')
     spot = SPOTS[where]
     start = start_of(spot, top)
     back = round(math.remainder(spot['yaw'] + 170., 360.), 1)
@@ -174,11 +181,21 @@ def live_take(person, name, args, helped=True):
     if gait:
         orders.append((1, f"murim.Residents.Walk {person['id']} {args.to}"))
         last = [f"murim.Residents.Walk {person['id']} stop", f"murim.Residents.Do {person['id']} Gait Walk"]
+    shots = shots_of(length, args.frames)
+    if 'walk' in act:
+        orders.append((act['walk'] + wait, f"murim.Residents.Walk {person['id']} {spot['goal']}"))
+        last = [f"murim.Residents.Walk {person['id']} stop"]
+        shots = [act['walk'] + wait + frame for frame in shots_of(act['shown'], args.frames)]
     parts = [dict(side=side, camera=pose, start=start, yaw=spot['yaw'], follow=bool(gait), length=length,
-                  shots=shots_of(length, args.frames), orders=orders, last=last)
+                  shots=shots, orders=orders, last=last)
              for side, pose in cameras(spot, start, args.sides, args.far, person['tall']).items()]
     return dict(id=person['id'], key=person['key'], move=name + '-before' * (not helped), spot=where, live=True, speed=0., floor=start[2], parts=parts,
                 mesh=f"SK_SJ2_{person['id']:02d}_{person['key']}")
+
+
+def takes_part(person, name):
+    """Whoever has a load of their own sets the bundle down before a walk."""
+    return not LIVE[name].get('bundle') or 'Bundle' in person['moves'].get('Loaded', {}).get('carry', {}).values()
 
 
 def cost(one):
@@ -221,7 +238,7 @@ def plan(args):
         if unknown := set(args.moves) - set(LIVE):
             raise SystemExit(f'The game has no act {sorted(unknown)}. Known: {", ".join(LIVE)}')
         takes = [live_take(person, name, args, helped) for person in people(args.ids, args.clips) for name in args.moves or LIVE
-                 for helped in ((False, True) if args.before else (True,))]
+                 if takes_part(person, name) for helped in ((False, True) if args.before else (True,))]
         return in_order(takes)
     for person in people(args.ids, args.clips):
         for move in args.moves or person['moves']:

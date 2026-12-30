@@ -324,11 +324,9 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 {
 	using namespace MurimResidentActorMoves;
 	const UMurimResidentAnimInstance* Anim = GetAnim();
-	const bool bBare = Moves.HasThingsOff() && !Moves.HoldsBundle() && CanDo(EMurimResidentMove::WalkBare);
-	const EMurimResidentMove Gait = bBare ? EMurimResidentMove::WalkBare : GetGait(); // The clip that plays
-	const double Stride = Anim ? Anim->GetCycleCm(Gait) : 0.0;
-	// Without load and tools another clip plays, but the frail stay slow and snow stays deep.
 	const EMurimResidentMove Wanted = GetGait();
+	const double Stride = Anim ? Anim->GetCycleCm(Moves.ClipFor(Wanted)) : 0.0;
+	// Without load and tools another clip plays, but the frail stay slow and snow stays deep.
 	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Wanted, HasOwnLoad()), Stride * MostCyclesPerSec);
 	if (bSnow && Wanted != EMurimResidentMove::Snow)
 	{
