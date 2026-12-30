@@ -105,6 +105,7 @@ TIME_WEATHER_WORLD_SUITES: tuple[str, ...] = (
     "MurimCore.Door",
     *NON_HERO_WORLD_SUITES,
     "Murim.Runtime.HeroCamera",
+    "Murim.Runtime.Cultivation",
 )
 HERO_ALL_SUITES: tuple[str, ...] = (
     "MurimCore.Hero",
@@ -117,6 +118,7 @@ HERO_WORLD_SUITES: tuple[str, ...] = (
     *HERO_ALL_SUITES,
     *CROSSINGS_SUITES,
     "MurimGame.Runtime",
+    "MurimGame.UI",
 )
 DOOR_SUITES: tuple[str, ...] = (
     "MurimCore.District",
@@ -181,12 +183,18 @@ def _is_full_suite_fallback(path: str, lower: str, base: str) -> bool:
 
 def _cpp_filters_for_core(lower: str) -> tuple[str, ...] | None:
     if "herocamera" in lower:
-        return ("MurimCore.HeroCamera", "Murim.Runtime.Hero", "Murim.Runtime.HeroCamera", *NON_HERO_WORLD_SUITES)
+        return (
+            "MurimCore.HeroCamera",
+            "Murim.Runtime.Hero",
+            "Murim.Runtime.HeroCamera",
+            "Murim.Runtime.Cultivation",
+            *NON_HERO_WORLD_SUITES,
+        )
     if "herolocomotion" in lower or "hero" in lower:
-        # Runtime suites outside the Hero prefix, such as PlaytestHardening, also drive the hero movement component.
-        return (*HERO_ALL_SUITES, "MurimGame.Runtime")
+        # Suites outside the Hero prefix, such as PlaytestHardening and the Lotus Guard HUD, also drive the hero.
+        return (*HERO_ALL_SUITES, "MurimGame.Runtime", "MurimGame.UI")
     if "murimrng" in lower:
-        return ("MurimCore.Rng", *TIME_WEATHER_WORLD_SUITES)
+        return ("MurimCore.Rng", "MurimCore.Cultivation", *TIME_WEATHER_WORLD_SUITES)
     if "clock" in lower or "weather" in lower or "season" in lower or "district" in lower:
         return TIME_WEATHER_WORLD_SUITES
     if "ghostcamera" in lower:
@@ -207,6 +215,7 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
                 "Murim.Runtime.HeroCamera",
                 *CROSSINGS_SUITES,
                 "MurimGame.Runtime",
+                "MurimGame.UI",
             )
         if "heromovement" in lower or "herostairprobe" in lower:
             return (
@@ -215,6 +224,7 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
                 "Murim.Runtime.HeroCamera",
                 *CROSSINGS_SUITES,
                 "MurimGame.Runtime",
+                "MurimGame.UI",
             )
         return HERO_WORLD_SUITES
     if "murimhero" in lower:
@@ -230,7 +240,7 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
     if "/automation/" in lower:
         return NON_HERO_WORLD_SUITES
     if "murimatmosphereprofile" in lower:
-        return ("Murim.Runtime.HeroCamera", *NON_HERO_WORLD_SUITES)
+        return ("Murim.Runtime.HeroCamera", "Murim.Runtime.Cultivation", *NON_HERO_WORLD_SUITES)
     if "crossings" in lower:
         return ("MurimCore.City", *WORLD_SUITES, "MurimGame.Runtime")
     return None
@@ -245,7 +255,7 @@ def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     if path == "Content/Data/HeroAnimation.json":
         return ("MurimCore.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroLegs")
     if path == "Content/Data/HeroMovement.json":
-        return ("MurimCore.Hero", "Murim.Runtime.Hero", "MurimGame.Runtime.Hero")
+        return ("MurimCore.Hero", "Murim.Runtime.Hero", "MurimGame.Runtime.Hero", "Murim.Runtime.Cultivation")
     if path.startswith("Content/Data/Hero") and path.endswith(".json"):
         return HERO_ALL_SUITES
     if path.startswith("Content/Data/Crossings/"):
