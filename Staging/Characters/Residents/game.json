@@ -16,13 +16,13 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1930,
+   "instructions": 5386,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 1782,
+   "instructions": 2668,
    "samplers": 3,
    "wet": true
   },
@@ -3352,6 +3352,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 102.0,
+      "HandGloss": 1.2,
+      "HandLeast": 0.64,
+      "HandShine": 0.42,
       "SkinCollar": 0.34,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
@@ -3538,7 +3542,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Porter/MI_Porter_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -3553,6 +3557,7 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fit": 101.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -3796,9 +3801,15 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 202.0,
       "HairIsSkin": 1.0,
+      "HandGloss": 1.18,
+      "HandLeast": 0.62,
+      "HandShine": 0.48,
+      "ShellMatch": 1.0,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.56,
+      "SkinShine": 0.6,
       "UseDetail": 1.0,
       "WarmOnly": 1.0
      }
@@ -3837,10 +3848,12 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 203.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.6,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.56,
+      "SkinShine": 0.6
      }
     },
     "M_SJ2_Leather": {
@@ -3909,7 +3922,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Pilot/MI_Pilot_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -3920,6 +3933,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 201.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -3950,7 +3964,7 @@
      }
     },
     "M_SJ2_Rope": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+     "material": "/Game/Characters/Residents/Pilot/MI_Pilot_R2_Rope",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Rope_D",
@@ -3961,6 +3975,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 204.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -4363,6 +4378,7 @@
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
+      "Fit": 301.0,
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
@@ -4438,7 +4454,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/Shipwright/MI_Shipwright_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -4449,6 +4465,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 302.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -4463,7 +4480,7 @@
      }
     },
     "M_SJ2_Rope": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+     "material": "/Game/Characters/Residents/Shipwright/MI_Shipwright_R2_Rope",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Rope_D",
@@ -4474,6 +4491,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 303.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -4508,8 +4526,14 @@
       "DarkFrom": 0.08,
       "DarkTo": 0.108,
       "F0": 0.006,
+      "Fan": 0.25,
       "Floor": 0.001,
-      "Tan": 0.0
+      "GreyBlend": 0.62,
+      "Soft": 0.45,
+      "StrandTilt": 0.14,
+      "StrandVary": 0.05,
+      "Tan": 0.0,
+      "WhiskerEven": 0.55
      }
     },
     "M_SJ2_Lash": {
@@ -4741,6 +4765,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 403.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -4776,6 +4801,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 404.0,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
@@ -4915,7 +4941,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Runner/MI_Runner_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -4926,6 +4952,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 402.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -4933,6 +4960,8 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "Thread": 0.3,
+      "TileMean": 0.66,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -4951,7 +4980,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Runner/MI_Runner_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -4966,6 +4995,7 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fit": 401.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -5203,6 +5233,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 504.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.65,
       "SkinShine": 0.42,
@@ -5297,7 +5328,7 @@
      }
     },
     "M_SJ2_Lacquer": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+     "material": "/Game/Characters/Residents/TeaFactor/MI_TeaFactor_R2_Lacquer",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Lacquer_D",
@@ -5307,9 +5338,11 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
-      "Coat": 0.25,
-      "CoatRough": 0.22,
-      "F0": 0.035,
+      "Coat": 0.08,
+      "CoatRough": 0.5,
+      "F0": 0.025,
+      "Fit": 503.0,
+      "Gloss": 1.7,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.0,
@@ -5429,7 +5462,7 @@
      }
     },
     "M_SJ2_Brocade": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Brocade",
+     "material": "/Game/Characters/Residents/TeaFactor/MI_TeaFactor_R2_Brocade",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Brocade_D",
@@ -5441,6 +5474,7 @@
      "values": {
       "Aniso": 0.35,
       "F0": 0.014,
+      "Fit": 501.0,
       "Fold": 0.4,
       "FoldDeep": 0.08,
       "FoldEverywhere": 0.0,
@@ -5456,7 +5490,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/TeaFactor/MI_TeaFactor_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -5471,7 +5505,10 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fan": 0.2,
+      "Fit": 502.0,
       "Floor": 0.001,
+      "StrandTilt": 0.12,
       "Tan": 0.0
      }
     },
@@ -5704,6 +5741,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 601.0,
       "NeckSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
@@ -5744,6 +5782,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 602.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.6,
       "SkinDepth": 0.5,
@@ -5781,7 +5820,8 @@
      },
      "values": {
       "F0": 0.02,
-      "Fold": 2.8,
+      "Fit": 603.0,
+      "Fold": 1.6,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
       "FoldRub": 0.8,
@@ -5796,7 +5836,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -5809,6 +5849,7 @@
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
+      "Fit": 604.0,
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
@@ -5864,7 +5905,7 @@
      }
     },
     "M_SJ2_Rope": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+     "material": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Rope",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Rope_D",
@@ -5875,6 +5916,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 605.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -6142,6 +6184,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 701.0,
       "HandLeast": 0.66,
       "HandShine": 0.45,
       "SkinDepth": 0.5,
@@ -6247,6 +6290,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 702.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -6262,7 +6306,7 @@
      }
     },
     "M_SJ2_Silk": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
+     "material": "/Game/Characters/Residents/Dyer/MI_Dyer_R2_Silk",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Silk_D",
@@ -6274,6 +6318,7 @@
      "values": {
       "Aniso": 0.35,
       "F0": 0.014,
+      "Fit": 703.0,
       "Fold": 0.55,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -6614,6 +6659,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 801.0,
       "HandGloss": 1.16,
       "HandLeast": 0.6,
       "HandShine": 0.5,
@@ -6656,6 +6702,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 802.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.65,
       "SkinDepth": 0.5,
@@ -6728,7 +6775,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Cook/MI_Cook_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -6739,6 +6786,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 804.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -6839,13 +6887,15 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fit": 803.0,
       "Floor": 0.001,
-      "GreyBlend": 0.94,
+      "GreyBlend": 1.0,
+      "LockGrey": 0.75,
       "Soft": 0.6,
       "StrandVary": 0.05,
       "Tan": 0.0,
-      "WhiskerEven": 0.65,
-      "WhiskerRoot": 0.46
+      "WhiskerEven": 1.0,
+      "WhiskerRoot": 0.68
      }
     },
     "M_SJ2_Lash": {
@@ -7077,6 +7127,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 902.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.58,
       "SkinShine": 0.58,
@@ -7113,6 +7164,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 903.0,
       "HairIsSkin": 1.0,
       "HempTrim": 1.0,
       "SkinDepth": 0.5,
@@ -7219,7 +7271,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/Inspector/MI_Inspector_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -7230,6 +7282,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 905.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -7244,7 +7297,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/Inspector/MI_Inspector_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -7257,6 +7310,7 @@
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
+      "Fit": 904.0,
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
@@ -7313,8 +7367,11 @@
       "DarkFrom": 0.08,
       "DarkTo": 0.108,
       "F0": 0.006,
+      "Fit": 901.0,
       "Floor": 0.001,
-      "Tan": 0.0
+      "RootTone": 0.48,
+      "Tan": 0.0,
+      "TipTone": 0.7
      }
     },
     "M_SJ2_Lash": {
@@ -7564,9 +7621,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1005.0,
       "HandGloss": 1.18,
-      "HandLeast": 0.62,
-      "HandShine": 0.47,
+      "HandLeast": 0.72,
+      "HandShine": 0.36,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -7693,7 +7751,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -7704,6 +7762,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1002.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -7718,7 +7777,7 @@
      }
     },
     "M_SJ2_Ceramic": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+     "material": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Ceramic",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Ceramic_D",
@@ -7728,8 +7787,10 @@
       "ORM": "T_SJ2_Ceramic_ORM"
      },
      "values": {
-      "Coat": 0.6,
-      "CoatRough": 0.07,
+      "Coat": 0.08,
+      "CoatRough": 0.5,
+      "F0": 0.02,
+      "Gloss": 1.6,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.0,
@@ -7737,7 +7798,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -7748,6 +7809,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1003.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -7762,7 +7824,7 @@
      }
     },
     "M_SJ2_Rope": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+     "material": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Rope",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Rope_D",
@@ -7773,6 +7835,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1004.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -7847,13 +7910,14 @@
       "AlphaSharp": 8.0,
       "Ashen": 0.8,
       "BroadShare": 0.35,
-      "Dark": 0.4,
+      "Dark": 0.55,
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
-      "F0": 0.012,
-      "FineLocks": 1.0,
+      "F0": 0.016,
+      "Fit": 1001.0,
       "Floor": 0.001,
-      "StrandVary": 0.35,
+      "StrandTilt": 0.45,
+      "StrandVary": 0.5,
       "Tan": 0.0
      }
     },
@@ -8096,11 +8160,13 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1102.0,
       "HandGloss": 1.18,
       "HandLeast": 0.62,
       "HandShine": 0.47,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.58,
+      "SkinShine": 0.55,
       "UseDetail": 1.0
      }
     },
@@ -8142,11 +8208,12 @@
       "LacquerTrim": 0.22,
       "LidLift": 0.68,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.58,
+      "SkinShine": 0.55
      }
     },
     "M_SJ2_Lacquer": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+     "material": "/Game/Characters/Residents/Constable/MI_Constable_R2_Lacquer",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Lacquer_D",
@@ -8159,6 +8226,7 @@
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
+      "Fit": 1103.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.0,
@@ -8186,7 +8254,7 @@
      }
     },
     "M_SJ2_Bronze": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+     "material": "/Game/Characters/Residents/Constable/MI_Constable_R2_Bronze",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Bronze_D",
@@ -8196,6 +8264,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "Fit": 1101.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -8347,6 +8416,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1104.0,
       "Fold": 1.1,
       "FoldDeep": 0.14,
       "FoldEverywhere": 0.0,
@@ -8642,6 +8712,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1201.0,
+      "HandGloss": 1.16,
+      "HandLeast": 0.62,
+      "HandShine": 0.45,
       "ShoulderInsetCm": 0.35,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
@@ -8730,7 +8804,7 @@
      }
     },
     "M_SJ2_Timber": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Timber",
+     "material": "/Game/Characters/Residents/Broker/MI_Broker_R2_Timber",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Timber_D",
@@ -8740,8 +8814,10 @@
       "ORM": "T_SJ2_Timber_ORM"
      },
      "values": {
-      "Coat": 0.12,
+      "Coat": 0.0,
       "CoatRough": 0.34,
+      "F0": 0.02,
+      "Fit": 1203.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.5,
@@ -8947,7 +9023,7 @@
      }
     },
     "M_SJ2_Damask": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Damask",
+     "material": "/Game/Characters/Residents/Broker/MI_Broker_R2_Damask",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Damask_D",
@@ -8959,6 +9035,7 @@
      "values": {
       "Aniso": 0.35,
       "F0": 0.014,
+      "Fit": 1202.0,
       "Fold": 0.4,
       "FoldDeep": 0.08,
       "FoldEverywhere": 0.0,
@@ -9235,6 +9312,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1302.0,
+      "HandGloss": 1.18,
+      "HandLeast": 0.62,
+      "HandShine": 0.45,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -9274,6 +9355,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1303.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.76,
       "SkinDepth": 0.5,
@@ -9446,9 +9528,9 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
-      "Coat": 0.18,
-      "CoatRough": 0.46,
-      "F0": 0.025,
+      "Coat": 0.08,
+      "CoatRough": 0.6,
+      "F0": 0.016,
       "Gloss": 1.8,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -9493,7 +9575,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/TeaHost/MI_TeaHost_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -9508,6 +9590,7 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fit": 1301.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -9760,6 +9843,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1402.0,
+      "HandGloss": 1.16,
+      "HandLeast": 0.62,
+      "HandShine": 0.45,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -9799,6 +9886,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1403.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.62,
       "SkinDepth": 0.5,
@@ -9806,7 +9894,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/LanternMaker/MI_LanternMaker_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -9817,6 +9905,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1404.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -10069,7 +10158,10 @@
       "DarkFrom": 0.08,
       "DarkTo": 0.108,
       "F0": 0.006,
+      "Fit": 1401.0,
       "Floor": 0.001,
+      "Soft": 0.3,
+      "StrandVary": 0.06,
       "Tan": 0.0,
       "TrimLip": 1.0
      }
@@ -10309,6 +10401,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1502.0,
       "HandB": 0.0486,
       "HandG": 0.0865,
       "HandR": 0.2413,
@@ -10358,6 +10451,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1503.0,
       "HairIsSkin": 1.0,
       "HandB": 0.0486,
       "HandG": 0.0865,
@@ -10424,6 +10518,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1504.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -10439,7 +10534,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Instructor/MI_Instructor_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -10450,6 +10545,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1501.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -10553,7 +10649,7 @@
       "DarkTo": 0.108,
       "F0": 0.006,
       "Floor": 0.001,
-      "LockGrey": 0.32,
+      "LockGrey": 0.8,
       "LockLift": 0.8,
       "Tan": 0.0
      }
@@ -10805,6 +10901,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1601.0,
       "HandB": 0.0632,
       "HandG": 0.1021,
       "HandGloss": 1.16,
@@ -10930,7 +11027,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Escort/MI_Escort_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -10941,6 +11038,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1602.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -11044,7 +11142,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/Escort/MI_Escort_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -11055,6 +11153,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1603.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -11325,6 +11424,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1703.0,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
@@ -11366,6 +11466,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1704.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.82,
       "SkinDepth": 0.5,
@@ -11475,6 +11576,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1702.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -11535,6 +11637,7 @@
       "DarkFrom": 0.08,
       "DarkTo": 0.108,
       "F0": 0.006,
+      "Fit": 1701.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -11778,6 +11881,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1803.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.58,
       "SkinShine": 0.62,
@@ -11814,6 +11918,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1804.0,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.58,
@@ -11944,6 +12049,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1801.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -11959,7 +12065,7 @@
      }
     },
     "M_SJ2_Rope": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+     "material": "/Game/Characters/Residents/Weaver/MI_Weaver_R2_Rope",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Rope_D",
@@ -11970,6 +12076,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 1802.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -12343,6 +12450,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1901.0,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
@@ -12807,6 +12915,9 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 2002.0,
+      "HandLeast": 0.76,
+      "HandShine": 0.26,
       "SkinCollar": 0.5,
       "SkinDepth": 0.5,
       "SkinLeast": 0.59,
@@ -12952,6 +13063,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 2001.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -13283,9 +13395,14 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 2101.0,
+      "HandGloss": 1.16,
+      "HandLeast": 0.62,
+      "HandShine": 0.47,
       "LapelDamping": 2.5,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.58,
+      "SkinShine": 0.55,
       "UseDetail": 1.0
      }
     },
@@ -13321,7 +13438,8 @@
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.58,
+      "SkinShine": 0.55
      }
     },
     "M_SJ2_Timber": {
@@ -13467,7 +13585,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Florist/MI_Florist_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -13482,6 +13600,7 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fit": 2102.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -13735,6 +13854,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 2201.0,
       "MetalReflectance": 1.65,
       "MetalRoughness": 0.48,
       "SkinDepth": 0.5,
@@ -13777,9 +13897,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 2202.0,
       "HairIsSkin": 1.0,
       "LidLift": 0.58,
-      "MoustacheBed": 0.74,
+      "MoustacheBed": 0.6,
       "SkinDepth": 0.5,
       "SkinLeast": 0.57,
       "SkinShine": 0.52
@@ -13921,7 +14042,7 @@
      }
     },
     "M_SJ2_Rope": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Rope",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Rope_D",
@@ -13932,6 +14053,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 2204.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -14042,9 +14164,10 @@
       "Ashen": 0.8,
       "BroadShare": 0.2,
       "Dark": 0.2,
-      "DarkFrom": 0.08,
-      "DarkTo": 0.108,
+      "DarkFrom": 0.05,
+      "DarkTo": 0.1,
       "F0": 0.006,
+      "Fit": 2203.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -14287,12 +14410,13 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 2305.0,
       "HandB": 0.0947,
       "HandG": 0.1453,
       "HandR": 0.3295,
       "ShellMatch": 1.0,
       "SkinBrow": 0.08,
-      "SkinCheek": 0.17,
+      "SkinCheek": 0.34,
       "SkinCollar": 0.64,
       "SkinDepth": 0.5,
       "SkinEven": 0.38,
@@ -14346,7 +14470,7 @@
       "LidLift": 0.0,
       "ShellMatch": 1.0,
       "SkinBrow": 0.08,
-      "SkinCheek": 0.17,
+      "SkinCheek": 0.34,
       "SkinDepth": 0.5,
       "SkinEven": 0.38,
       "SkinLeast": 0.42,
@@ -14405,6 +14529,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 2302.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -14440,7 +14565,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -14451,6 +14576,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 2304.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -14465,7 +14591,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -14478,6 +14604,7 @@
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
+      "Fit": 2303.0,
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
@@ -14543,7 +14670,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -14551,13 +14678,15 @@
       "HRT": "T_SJ2_Hair_HRT"
      },
      "values": {
-      "AlphaBias": 0.04,
+      "AlphaBias": 0.3,
+      "AlphaSharp": 16.0,
       "Ashen": 0.8,
       "BroadShare": 0.2,
       "Dark": 0.2,
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.006,
+      "Fit": 2301.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -14872,6 +15001,7 @@
       "CoatRough": 0.3,
       "CuffInsetCm": 0.58,
       "F0": 0.014,
+      "Fit": 2402.0,
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
@@ -14999,11 +15129,13 @@
      },
      "values": {
       "Bare": 0.12,
+      "Gloss": 1.3,
       "PlateLace": 1.0,
       "PlateRelief": 1.0,
+      "Tone": 0.75,
       "UseDetail": 1.0,
       "UseWear": 1.0,
-      "WearBright": 3.2,
+      "WearBright": 1.4,
       "WearRough": -0.14,
       "Wet": 0.0,
       "WidthM": 0.16
@@ -15098,6 +15230,7 @@
       "DarkFrom": 0.08,
       "DarkTo": 0.108,
       "F0": 0.006,
+      "Fit": 2401.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
