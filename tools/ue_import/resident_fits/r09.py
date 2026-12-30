@@ -123,6 +123,23 @@ TONGUE = '''
 # The goatee is dark brown in the delivery and washed out under the city's sky. Same hue, less of the wash. The city darkens
 # hair below a threshold of tone. The moustache lies on it, so it ends just below: moustache and goatee get the same treatment.
 # The beam of the scale mirrored the window ten times brighter than its own brown.
+# EVEN  The map's light bleached his left temple to four times the brightness of the hands. `lit` is that light as a smooth
+#       curve over the head (diag/D/even2.py). Most of it goes, on both charts, towards a tone between cheek and hands. It comes
+#       last, so that the repairs above keep matching the skin beside them.
+EVEN = '''{
+    float3 q = Rest - float3(-0.35, 7.81, 168), p = clamp((q - float3(0, -3, -2)) / float3(7, 7, 9), float3(-.92, -.95, -1.05), float3(.92, 1.5, 1));      // ears and neck carry on the value at the rim
+    float zone = smoothstep(-19, -14, q.z) * (1 - smoothstep(7.5, 10, q.z)) * smoothstep(-13, -10, q.y)
+               * (1 - smoothstep(0.72, 0.82, c.g / max(c.r, .001)));       // skin only
+    [branch] if (zone > 0) {
+        float3 lit = float3(-0.939, -1.73, -2.36) + float3(0.204, 0.43, 0.526) * p.z + float3(-0.227, 0.079, 0.14) * p.z * p.z + float3(0.531, 0.753, 0.869) * p.z * p.z * p.z
+        + float3(0.121, -0.077, -0.136) * p.y + float3(0.054, 0.082, 0.075) * p.y * p.z + float3(-0.509, -0.324, -0.202) * p.y * p.z * p.z + float3(-0.091, -0.111, -0.125) * p.y * p.y
+        + float3(0.257, 0.111, 0.03) * p.y * p.y * p.z + float3(0.468, 0.67, 0.799) * p.y * p.y * p.y + float3(1.03, 1.06, 1.07) * p.x + float3(0.089, 0.096, 0.063) * p.x * p.z
+        + float3(0.692, 0.692, 0.688) * p.x * p.z * p.z + float3(-0.629, -0.578, -0.594) * p.x * p.y + float3(-0.307, -0.354, -0.354) * p.x * p.y * p.z + float3(-0.243, -0.253, -0.258) * p.x * p.y * p.y
+        + float3(0.124, 0.221, 0.239) * p.x * p.x + float3(-0.298, -0.4, -0.392) * p.x * p.x * p.z + float3(0.168, 0.288, 0.435) * p.x * p.x * p.y + float3(-0.497, -0.46, -0.422) * p.x * p.x * p.x;      // log of the painted light
+        c *= lerp(1, exp(clamp(0.8 * (log(float3(0.385, 0.163, 0.092)) - lit), -1.5, 0.25)), zone);
+        c *= lerp(1, pow(max(1, dot(c, float3(.21, .72, .07)) / dot(float3(0.385, 0.163, 0.092), float3(.21, .72, .07))), -.45), zone);      // a soft ceiling
+    }
+}'''
 OWN = {'Hair': dict(TipTone=.34, RootTone=.24, DarkFrom=.076, DarkTo=.095), 'Timber': dict(Coat=0., F0=.010, Gloss=1.5)}
-FIT = {'Linen': dict(move=LINING), 'Inspector': dict(paint=WRIST + FACE + CHIN), 'Inspector_Face': dict(paint=FACE + CHIN, bend=DENTS), 'Hair': dict(cut=GOATEE),
+FIT = {'Linen': dict(move=LINING), 'Inspector': dict(paint=WRIST + FACE + CHIN + EVEN), 'Inspector_Face': dict(paint=FACE + CHIN + EVEN, bend=DENTS), 'Hair': dict(cut=GOATEE),
        'Leather': dict(move=TONGUE)}

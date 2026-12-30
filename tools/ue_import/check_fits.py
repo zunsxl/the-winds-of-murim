@@ -30,7 +30,8 @@ def program(stage, text):
     """One repair as a whole shader. Only `move` runs on vertices, where there are no derivatives."""
     reads = READS[stage]
     inputs = ', '.join(f'{ALL[name]} {name} : TEXCOORD{k}' for k, name in enumerate(reads))
-    return (f'float4 main({inputs}) : {"SV_Position" if stage == "move" else "SV_Target"} {{\n{MADE[stage]}\n#line 1 "{stage}"\n'
+    return (f'bool GetShadowReplaceState() {{ return false; }}\n'     # true in the engine while it draws shadows
+            f'float4 main({inputs}) : {"SV_Position" if stage == "move" else "SV_Target"} {{\n{MADE[stage]}\n#line 1 "{stage}"\n'
             f'{text}\nreturn {GIVES[stage]};\n}}\n')
 
 

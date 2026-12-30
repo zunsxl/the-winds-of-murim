@@ -1,5 +1,5 @@
 """Signal keeper."""
-OWN = {'Hair': dict(AlphaSharp=16., AlphaBias=.3),      # the side locks over the pale ear broke into lit dots
+OWN = {'Hair': dict(AlphaSharp=16., AlphaBias=.3, Dark=.4, StrandVary=.5, StrandTilt=.45, F0=.014),      # the side locks over the pale ear broke into lit dots
        'SignalKeeper_Face': dict(SkinCheek=.34), 'SignalKeeper': dict(SkinCheek=.34)}      # ease the brown stains, keep the form
 FIT = {'SignalKeeper': dict(
     # Beside the neck, below the ears, the painted skin mask is torn and left pale streaks. Warm paint there is skin.
@@ -84,4 +84,23 @@ FIT = {'SignalKeeper': dict(
     # The side locks end in strands thinner than a pixel, which broke into dots. Fuller above, a clean end below.
     'Hair': dict(cut='''
         float w = smoothstep(4.5, 5.5, abs(Rest.x)) * smoothstep(152, 153, Rest.z) * (1 - smoothstep(161, 163, Rest.z)) * smoothstep(-5, -4, Rest.y);
-        a += w * (.45 * (1 - smoothstep(.64, .76, Main.y)) - smoothstep(.75, .84, Main.y));''')}
+        a += w * (.45 * (1 - smoothstep(.64, .76, Main.y)) - smoothstep(.75, .84, Main.y));
+        // The lock in front of each ear: tufts that close towards a tip, each with its own end, at least two pixels wide at 2 m.
+        [branch] if (abs(Rest.x) > 6.2 && Rest.y > .15 && Rest.z < 163.2 && Rest.z > 150) {
+            bool left = Rest.x > 0; float z = Rest.z, low = left ? 154.2 : 157.2, d = clamp((163 - z) / (163 - low), 0, 1.1);
+            float narrow = max(left ? 1 - .8 * pow(d, .75) : 1 - .58 * pow(d, 1.3), .46);
+            float mid = left ? 2.95 - .55 * sqrt(d) : 2.2 + .28 * sin((163 - z) * .32), best = -9;
+            [unroll] for (int k = 0; k < 2; k++) {
+                float wide = left ? (k ? .61 : .82) : (k ? .53 : .74), seed = k ? 17 : 3;
+                float c = (Rest.y - mid) / narrow + .06 * sin(z * 1.9 + seed) + .05 * sin(z * .9 + Rest.y * 2);
+                float id = floor(c / wide + seed), f = c / wide + seed - id - .5, s = abs((id + .5 - seed) * wide) / (c > 0 ? (left ? 2.5 : 2.75) : 2.45);
+                float h = frac(abs(sin((id + (left ? 0 : 31)) * 12.99 + 4.1) * 43.7));
+                float end = low + (left ? 3.6 : 2.6) * h + (left ? 3 : 3.2) * pow(saturate(s), 2) + 9 * saturate(s - 1 + (left ? .3 : .25) * h);
+                float room = z < end ? -1 : .5 * pow(clamp((z - end) / (left ? 3 : 2.4), 0, 1.3), left ? .75 : .7);
+                best = max(best, (room - abs(f)) * wide * narrow);
+            }
+            // No pinholes in the middle of the lock.
+            float e = abs(Rest.y - mid) / narrow / (Rest.y > mid ? (left ? 2.5 : 2.75) : 2.45);
+            best = max(best, min((z - low - (left ? 3.3 : 2.7) - 3.6 * pow(min(e, 1.2), 2)) * .2, (.8 - e) * 2));
+            a = .45 + .2 * saturate(best / .05 + .5);      // empty and well past full at this AlphaSharp and AlphaBias, or the dither drops single pixels
+        }''')}

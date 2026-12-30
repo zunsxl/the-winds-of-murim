@@ -191,6 +191,26 @@ SLEEVE = '''
         for (int i = 0; i < 70; ++i) o += swellBy[i] * exp(-dot(Rest - swellAt[i], Rest - swellAt[i]) / 5.29);
         }'''
 # The line of light on the nose broke into dots. Both charts of the head share the finish.
+# EVEN  The map carries painted light and a grey patch on the left jaw beside a warm neck. `lit` is that light as a smooth curve
+#       over the head (diag/D/even2.py). Most of it goes, on both charts, and fades out down the neck.
+EVEN = '''{
+    float3 q = Rest - float3(-0.12, 10.27, 166.35), p = clamp((q - float3(0, -3, -2)) / float3(7, 7, 9), float3(-.92, -.95, -1.05), float3(.92, 1.5, 1));      // ears and neck carry on the value at the rim
+    float zone = smoothstep(-19, -13.5, q.z) * (1 - smoothstep(7.5, 10, q.z)) * smoothstep(-12.5, -9, q.y)
+               * (1 - smoothstep(.62, .74, c.g / max(c.r, .001)));       // skin only
+    [branch] if (zone > 0) {
+        float3 lit = float3(-1.53, -2.35, -2.81) + float3(0.72, 0.922, 0.99) * p.z + float3(-0.164, 0.013, 0.136) * p.z * p.z + float3(-0.547, -0.43, -0.177) * p.z * p.z * p.z
+        + float3(0.987, 1.1, 1.09) * p.y + float3(-0.075, -0.055, -0.101) * p.y * p.z + float3(-0.506, -0.5, -0.568) * p.y * p.z * p.z + float3(0.392, 0.168, 0.152) * p.y * p.y
+        + float3(-0.464, -0.711, -0.91) * p.y * p.y * p.z + float3(-0.236, -0.046, 0.082) * p.y * p.y * p.y + float3(-0.931, -0.844, -0.688) * p.x + float3(-0.192, -0.163, -0.132) * p.x * p.z
+        + float3(-0.189, -0.062, -0.094) * p.x * p.z * p.z + float3(0.766, 0.724, 0.6) * p.x * p.y + float3(-0.054, -0.214, -0.3) * p.x * p.y * p.z + float3(-0.145, -0.384, -0.439) * p.x * p.y * p.y
+        + float3(0.996, 1.3, 1.42) * p.x * p.x + float3(-1.63, -2.1, -2.3) * p.x * p.x * p.z + float3(-0.216, -0.298, -0.349) * p.x * p.x * p.y + float3(0.929, 0.917, 0.856) * p.x * p.x * p.x;      // log of the painted light
+        c *= lerp(1, exp(clamp(0.75 * (log(float3(0.47, 0.212, 0.134)) - lit), -1.2, 0.25)), zone);
+        c *= lerp(1, pow(max(1, dot(c, float3(.21, .72, .07)) / dot(float3(0.47, 0.212, 0.134), float3(.21, .72, .07))), -.45), zone);      // a soft ceiling
+    }
+    // A patch on the left jaw is painted almost grey. Give it the hue of the skin at its own brightness.
+    float lum = dot(c, float3(.21, .72, .07));
+    float grey = .9 * (1 - smoothstep(.5, 1, length((q - float3(6.6, -2.5, -6.5)) / float3(3.4, 5.5, 5.2)))) * smoothstep(.455, .52, c.g / max(c.r, .001)) * smoothstep(.06, .12, lum);
+    c = lerp(c, float3(0.47, 0.212, 0.134) * (lum / dot(float3(0.47, 0.212, 0.134), float3(.21, .72, .07))), grey);
+}'''
 OWN = {slot: dict(SkinLeast=.58, SkinShine=.55) for slot in ('Constable', 'Constable_Face')}
 FIT = {'Lacquer': dict(move=PLATES), 'Bronze': dict(move=PLATES), 'Quilt': dict(move=SLEEVE),
     'Constable': dict(
@@ -214,8 +234,9 @@ FIT = {'Lacquer': dict(move=PLATES), 'Bronze': dict(move=PLATES), 'Quilt': dict(
             float3 flat = float3(dot(face, along) + .2 * n.x, dot(face, down) + .2 * n.y, max(.1, dot(face, up)));
             n = normalize(lerp(n, flat, .8 * w * smoothstep(-.1, .3, -normalize(cross(along, down) * sign(dot(cross(along, down), up))).z)));
         }''',
-    paint=PALM + '''
+    paint=EVEN + PALM + '''
         c *= lerp(1, float3(1.1, 1, .96), w * Msk.r);
         // Brass paint of the ornament ran onto the black crest behind it.
         float crest = (1 - smoothstep(2.5, 4, distance(Rest, float3(.7, 1, 181.8)))) * smoothstep(.1, .3, 1 - c.b / max(c.r, .001)) * (1 - Msk.r);
-        c = lerp(c, float3(.022, .02, .018), crest);''')}
+        c = lerp(c, float3(.022, .02, .018), crest);'''),
+    'Constable_Face': dict(paint=EVEN)}

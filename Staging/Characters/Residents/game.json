@@ -16,13 +16,13 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 8610,
+   "instructions": 9001,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 2799,
+   "instructions": 2719,
    "samplers": 3,
    "wet": true
   },
@@ -8213,6 +8213,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "Fit": 1103.0,
       "HairIsSkin": 1.0,
       "LacquerTrim": 0.22,
       "LidLift": 0.68,
@@ -8235,7 +8236,7 @@
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
-      "Fit": 1103.0,
+      "Fit": 1104.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.0,
@@ -8425,7 +8426,7 @@
      },
      "values": {
       "F0": 0.02,
-      "Fit": 1104.0,
+      "Fit": 1105.0,
       "Fold": 1.1,
       "FoldDeep": 0.14,
       "FoldEverywhere": 0.0,
@@ -13920,7 +13921,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -13933,6 +13934,7 @@
       "Coat": 0.0,
       "CoatRough": 0.3,
       "F0": 0.014,
+      "Fit": 2209.0,
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
@@ -13947,7 +13949,7 @@
      }
     },
     "M_SJ2_Bronze": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Bronze",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Bronze_D",
@@ -13957,6 +13959,7 @@
       "ORM": "T_SJ2_Bronze_ORM"
      },
      "values": {
+      "Fit": 2204.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 1.2,
@@ -13966,7 +13969,7 @@
      }
     },
     "M_SJ2_Lacquer": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Lacquer",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Lacquer_D",
@@ -13979,6 +13982,7 @@
       "Coat": 0.25,
       "CoatRough": 0.22,
       "F0": 0.035,
+      "Fit": 2208.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.0,
@@ -13986,7 +13990,7 @@
      }
     },
     "M_SJ2_Timber": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Timber",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Timber",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Timber_D",
@@ -13998,6 +14002,7 @@
      "values": {
       "Coat": 0.12,
       "CoatRough": 0.34,
+      "Fit": 2213.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.5,
@@ -14016,7 +14021,7 @@
      },
      "values": {
       "F0": 0.02,
-      "Fit": 2204.0,
+      "Fit": 2210.0,
       "Fold": 0.8,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -14031,7 +14036,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -14042,6 +14047,7 @@
      },
      "values": {
       "F0": 0.02,
+      "Fit": 2206.0,
       "Fold": 2.8,
       "FoldDeep": 0.24,
       "FoldEverywhere": 0.0,
@@ -14067,7 +14073,7 @@
      },
      "values": {
       "F0": 0.02,
-      "Fit": 2205.0,
+      "Fit": 2211.0,
       "Fuzz": 0.2,
       "UseDetail": 1.0,
       "UseWear": 1.0,
@@ -14076,7 +14082,7 @@
      }
     },
     "M_SJ2_Iron": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Iron",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Iron_D",
@@ -14087,6 +14093,7 @@
      },
      "values": {
       "Bare": 0.12,
+      "Fit": 2207.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,
@@ -14112,7 +14119,7 @@
      }
     },
     "M_SJ2_Silk": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Silk",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Silk_D",
@@ -14124,6 +14131,7 @@
      "values": {
       "Aniso": 0.35,
       "F0": 0.014,
+      "Fit": 2212.0,
       "Fold": 0.55,
       "FoldDeep": 0.1,
       "FoldEverywhere": 0.0,
@@ -14139,7 +14147,7 @@
      }
     },
     "M_SJ2_Brocade": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Brocade",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Brocade",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Brocade_D",
@@ -14151,6 +14159,7 @@
      "values": {
       "Aniso": 0.35,
       "F0": 0.014,
+      "Fit": 2203.0,
       "Fold": 0.4,
       "FoldDeep": 0.08,
       "FoldEverywhere": 0.0,
@@ -14181,7 +14190,7 @@
       "DarkFrom": 0.05,
       "DarkTo": 0.1,
       "F0": 0.006,
-      "Fit": 2203.0,
+      "Fit": 2205.0,
       "Floor": 0.001,
       "Tan": 0.0
      }
@@ -14696,12 +14705,14 @@
       "AlphaSharp": 16.0,
       "Ashen": 0.8,
       "BroadShare": 0.2,
-      "Dark": 0.2,
+      "Dark": 0.4,
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
-      "F0": 0.006,
+      "F0": 0.014,
       "Fit": 2301.0,
       "Floor": 0.001,
+      "StrandTilt": 0.45,
+      "StrandVary": 0.5,
       "Tan": 0.0
      }
     },
