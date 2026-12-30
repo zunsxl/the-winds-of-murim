@@ -57,6 +57,21 @@ def lab(dye):
 
 
 @cache
+def lantern(dye):
+    """Stress-test dry cloth under warm light. The city's 2850 K lamps are
+    approximately 1 : .45 : .125 in linear RGB when normalised to red.
+    """
+    return tuple(surface_palette.lab(surface_palette.linear(dye) * (1., .45, .125)))
+
+
+def contrasts_at_night(row, previous):
+    def distance(key):
+        return math.dist(lantern(row[key]), lantern(previous[key]))
+
+    return distance("main") >= 11 or distance("trim") >= 22
+
+
+@cache
 def original_dyes(model):
     """Read the actual main and layer pieces used by the masks. The original
     zeroes mean 'keep the maps'. Compare to the R2 painter's lifted thread
@@ -152,6 +167,11 @@ def check_colours(rows):
             if field < MIN_MAIN or pair < MIN_PAIR:
                 raise ValueError(f"looks {other} and {who} on model {model} are too close "
                                  f"(main {field:.2f}, main and layer {pair:.2f})")
+            # On long coats, trousers and linings barely show. Preserve
+            # contrast at the chest even when the lower panels also change.
+            if model in (9, 11, 12) and other > check.FIRST:
+                if not contrasts_at_night(row, rows[other - 1]):
+                    raise ValueError(f"looks {other} and {who} lose contrast in lantern light")
             closest_main, closest_pair = min(closest_main, field), min(closest_pair, pair)
         seen[model].append((who, main, layer))
         key = row["main"], row["layer"]

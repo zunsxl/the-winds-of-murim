@@ -1,6 +1,7 @@
-"""T-ART-22 and T-ENG-62. Exercise the catalogue, typed scripts and viewport records without starting the editor."""
+"""T-ART-22, T-ART-24 and T-ENG-62. Exercise the catalogue, typed scripts and records without the editor."""
 import hashlib
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -115,6 +116,66 @@ class LookCaptures(unittest.TestCase):
         with mock.patch.object(capture, "cameras", return_value=bad), self.assertRaisesRegex(ValueError, "wall"):
             looks.shot_list(self.cast, self.rows[:1], ["epic"], ["noon"], ["figure"])
 
+    def test_details_adds_only_the_sampled_load_pairs_on_the_player_lens(self):
+        with mock.patch.object(capture.city, "blocked", return_value=None), \
+                mock.patch.object(capture, "lens_in", return_value=None):
+            args, _, digest, details = looks.request(["--details", "--check"])
+        self.assertTrue(args.check)
+        self.assertEqual(digest, self.digest)
+        self.assertEqual(len(details), 360 + 30)
+        self.assertEqual(len({looks.picture(s) for s in details}), len(details))
+        items = [s for s in details if s["view"] == "load"]
+        self.assertEqual(len(items), 30)
+        self.assertEqual({s["id"] for s in items}, looks.outfits.OPTIONAL_LOAD_MODELS)
+        for model, _, light, full in looks.samples(self.rows):
+            if model not in looks.LOAD_CAMERAS:
+                continue
+            pair = [s for s in items if s["id"] == model]
+            self.assertEqual([s["look"] for s in pair], [full, light])
+            self.assertEqual([s["look"]["carry"] for s in pair], [0, 1])
+            self.assertEqual(pair[0]["pose"], pair[1]["pose"])
+            for shot in pair:
+                self.assertEqual((shot["preset"], shot["condition"], shot["lens"]), ("epic", "noon", "play"))
+                self.assertEqual(capture.expected_level(shot), 0)
+                self.assertEqual(looks.picture(shot).name, "load__noon.png")
+                self.assertTrue(160 <= shot["farCm"] <= 270)
+                offset, side, elevation, distance = looks.LOAD_CAMERAS[model]
+                target = capture.turned([offset], shot["row"])[0]
+                eye = shot["pose"][:3]
+                self.assertAlmostEqual(math.dist(eye, target), distance, delta=.01)
+                azimuth, slope = capture.aim(target, eye)
+                self.assertAlmostEqual(math.remainder(azimuth - shot["row"]["yawDeg"] - side, 360), 0, delta=.01)
+                self.assertAlmostEqual(slope, elevation, delta=.01)
+                for actual, expected in zip(shot["pose"][3:], capture.aim(eye, target)):
+                    self.assertAlmostEqual(math.remainder(actual - expected, 360), 0, delta=.01)
+            steps = capture.steps_for(pair, [0])
+            self.assertEqual(sum(s["op"] == "set_camera_pose" for s in steps), 1)
+            self.assertEqual([s["output"] for s in steps if s["op"] == "capture_screenshot"],
+                             [capture.raw_name(s) for s in pair])
+            seals = [capture.frame_seal(s, self.build, self.seals, self.cast) for s in pair]
+            self.assertNotEqual(*seals)
+        with mock.patch.object(looks, "request", return_value=(args, self.cast, digest, details)), \
+                mock.patch.object(looks, "snapshot", return_value=(self.build, self.seals)), \
+                mock.patch.object(capture, "reusable", return_value=[s["view"] != "load" for s in details]), \
+                mock.patch("builtins.print") as output:
+            self.assertEqual(looks.main(["--details", "--check"]), 1)
+            for shot in items:
+                output.assert_any_call(f"missing or stale: {looks.picture(shot)}")
+            self.launch.assert_not_called()
+
+    def test_load_camera_rejects_a_blocked_lens_item_edge_or_another_actor(self):
+        row = next(r for r in self.cast if r["id"] == 12)
+        with mock.patch.object(capture, "lens_in", return_value="wall"), self.assertRaisesRegex(ValueError, "lens"):
+            looks.load_camera(row, [])
+        with mock.patch.object(capture, "lens_in", return_value=None), \
+                mock.patch.object(capture.city, "blocked", side_effect=[None] * 8 + ["shelf"]), \
+                self.assertRaisesRegex(ValueError, "shelf"):
+            looks.load_camera(row, [])
+        with mock.patch.object(capture, "lens_in", return_value=None), \
+                mock.patch.object(capture, "others_in_front", return_value="Pilot"), \
+                self.assertRaisesRegex(ValueError, "Pilot"):
+            looks.load_camera(row, self.cast)
+
     def smoke(self):
         variant = self.rows[24]
         return looks.shot_list(self.cast, [self.rows[variant["model"] - 1], variant], ["epic"], ["noon"], ["figure"])
@@ -155,6 +216,43 @@ class LookCaptures(unittest.TestCase):
             self.assertEqual(looks.main(["--smoke", "--dry-run"]), 0)
             reuse.assert_called_once()
             self.launch.assert_not_called()
+
+    def test_zen_outage_crossing_scripts_drops_both_until_recovery(self):
+        passed = "Playtest script finished: PASS\n"
+        lost = "LogZenServiceInstance: Display: Local ZenServer is unreachable, initiating recovery...\n"
+        back = "LogZenServiceInstance: Display: Local ZenServer at localhost post recovery finished, status: Healthy\n"
+        self.assertEqual(capture.interrupted_scripts(passed + lost + passed + back + passed * 2), {1, 2})
+        self.assertEqual(capture.interrupted_scripts(lost + passed * 2), {0, 1})
+        self.assertEqual(capture.interrupted_scripts(passed + lost), set())
+
+    def test_zen_retry_uses_a_fresh_run_for_only_the_interrupted_script(self):
+        shots = looks.shot_list(self.cast, self.rows[:7], ["epic"], ["noon"], ["portrait"])
+        passed = "Playtest script finished: PASS\n"
+        lost = "LogZenServiceInstance: Display: Local ZenServer is unreachable, initiating recovery...\n"
+        header = "Load map complete /Game/Maps/L_ShuangjinCrossings\nLogMurimGame: 24 residents stand in the city\n"
+        for second, count in (("", 7), (lost, 6)):
+            logs = iter((header + passed + lost + passed, header + second + passed))
+
+            def editor(args, name, env, success):
+                (tmp / name).write_text(next(logs))
+                self.assertEqual([arg for arg in args if arg.startswith("-ExecCmds=")], ["-ExecCmds=fov 24"])
+                return 0
+
+            self.launch.side_effect = editor
+            self.launch.reset_mock()
+            with tempfile.TemporaryDirectory() as folder, mock.patch("builtins.print"), \
+                    mock.patch.multiple(capture, ROOT=(tmp := Path(folder)), SCRIPTS=tmp / "scripts", LOGS=tmp), \
+                    mock.patch.object(capture.city_capture, "HOOK_OUT", tmp), \
+                    mock.patch.object(capture, "people_seals", return_value=self.seals), \
+                    mock.patch.object(capture, "collect", side_effect=[6, 1]) as collect:
+                result = capture.run("epic", "face", shots, self.build, self.seals, self.cast,
+                                     read_build=lambda: self.build)
+            self.assertEqual(result, count)
+            self.assertEqual(self.launch.call_count, 2)
+            self.assertEqual([s for call in collect.call_args_list for _, group in call.args[0] for s in group],
+                             shots[:count])
+            if count == 7:
+                self.assertNotEqual(collect.call_args_list[0].args[-1], collect.call_args_list[1].args[-1])
 
     def run_smoke(self, tmp, corrupt=None):
         """Stage two viewport frames from one model using the generated script and the launcher's actual run ID."""

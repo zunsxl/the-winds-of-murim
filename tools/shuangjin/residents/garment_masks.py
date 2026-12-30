@@ -38,30 +38,35 @@ PADDING = 12
 # The names are the painter's garment IDs in cast/NN/surface.json. Columns are
 # primary, supporting layer and sash/trim. Deliberately leave out hats and hair
 # ties (some straddle Face), footwear, gaiters, equipment and carried cloth.
+# Leave the original pale inner collars and sleeve turnbacks against the
+# coloured edging. The darker sewn-on collars are part of the outer garment.
+# Keep the runner’s neck cowl and the instructor’s fitted wrist bindings.
+# His folded lapel comes from the same bolt as his coat. Only the constable’s
+# knot and the lining of his vents carry the red, never his linen or lapel.
 # Keep the broker's gold embroidery in its own colour like the raised gold. His
 # old painted hemband survives only on the shoes below the 8.5 cm costume cut.
 GARMENTS = {
-    "Porter": ("jacket", "trousers", "cuffs collar sash loops"),
-    "Pilot": ("smock", "shirt trousers rolls", "band cuffs sash"),
-    "Shipwright": ("jacket", "trousers", "band collar cuffs sash tie"),
-    "Runner": ("tunic tails sleeves", "cowl trousers wraps", "facing sash waist tie"),
-    "TeaFactor": ("jacket", "dress skirt", "facing collar obi tail cuffs"),
+    "Porter": ("jacket", "trousers", "cuffs sash loops"),
+    "Pilot": ("smock", "shirt trousers rolls", "band sash"),
+    "Shipwright": ("jacket", "trousers", "band sash tie"),
+    "Runner": ("tunic tails sleeves", "trousers wraps", "facing sash waist tie"),
+    "TeaFactor": ("jacket", "dress skirt", "facing obi tail"),
     "FishSeller": ("smock", "apron trousers", "band sash ties"),
     "Dyer": ("dress", "apron trousers", "band trim sash"),
-    "Cook": ("jacket", "under apron trousers", "band collar cuffs cuffedge sash"),
-    "Inspector": ("coat", "trousers", "border facing vent collar cuffs wrist"),
-    "Scribe": ("vest", "shirt sleeves skirt", "facing collar bow sash cord"),
-    "Constable": ("coat", "lining trousers", "facing collar cuffs waist sash trim"),
-    "Broker": ("robe", "lining over", "facing collar sash cord ribbon"),
-    "TeaHost": ("jacket", "apron skirt", "collar cuffs sash cord band"),
-    "LanternMaker": ("coat sleeves", "apron pocket trousers", "binding facing collar cuffs wrist_wraps under_sash sash"),
-    "Instructor": ("coat", "shirt arm_wraps trousers", "collar arm_ties sash"),
+    "Cook": ("jacket", "under apron trousers", "band cuffedge sash"),
+    "Inspector": ("coat", "trousers", "border facing vent wrist"),
+    "Scribe": ("vest", "shirt sleeves skirt", "facing bow sash cord"),
+    "Constable": ("coat", "trousers", "sash lining"),
+    "Broker": ("robe", "lining over", "facing sash cord ribbon"),
+    "TeaHost": ("jacket", "apron skirt", "sash cord band"),
+    "LanternMaker": ("coat sleeves", "apron pocket trousers", "binding facing wrist_wraps under_sash sash"),
+    "Instructor": ("coat collar", "shirt trousers", "sash"),
     "Escort": ("tunic", "shirt arm_wraps under_coat trousers", "facing scarf sash"),
-    "Orchard": ("jacket", "shirt apron trousers", "cuffs sash"),
+    "Orchard": ("jacket", "shirt apron trousers", "sash"),
     "Weaver": ("jacket", "apron skirt", "collar cuffs sash band"),
     "Mender": ("jacket", "shirt skirt trousers", "cuffs collar ties sash"),
-    "WaterCarrier": ("shirt", "trousers", "cuffs sash"),
-    "Florist": ("jacket", "apron skirt", "facing collar cuffs under_sash sash"),
+    "WaterCarrier": ("shirt", "trousers", "sash"),
+    "Florist": ("jacket", "apron skirt", "collar under_sash sash"),
     "Attendant": ("robe", "shirt sleeve_lining under_skirt", "collar sleeve_bands sash"),
     "SignalKeeper": ("tunic", "shirt cape trousers", "cape_ties wrap"),
     "Watchman": ("coat", "shirt trousers", "lapel sash vent"),

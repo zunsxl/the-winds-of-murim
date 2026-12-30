@@ -16,19 +16,19 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 9087,
+   "instructions": 9645,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 2785,
+   "instructions": 2801,
    "samplers": 3,
    "wet": true
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1445,
+   "instructions": 1484,
    "samplers": 3,
    "wet": true
   },
@@ -40,7 +40,7 @@
   },
   "Card": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Card",
-   "instructions": 1079,
+   "instructions": 1160,
    "samplers": 3,
    "wet": true
   },
@@ -102,33 +102,34 @@
    "16": "LookModel"
   },
   "parents": {
-   "Body": "6d483dedc3512f00e5d64fb9bea085ecea1ffae187951a1a0bc957c7f16afed2",
-   "Tile": "e7edb5d8d486d89c21da35702200f1ac8c0f1bb3ed905deac49bc14b64112372",
-   "Lock": "6d483dedc3512f00e5d64fb9bea085ecea1ffae187951a1a0bc957c7f16afed2"
+   "Body": "247828209448c281a9fb3d5f6d4f0c0d21b1354dac3e101b5efd87e1b3b8df76",
+   "Tile": "0c8acc964eaaa4b2942b4ebde8fd7a0009a44d233e6fdcb76f3c6df4076eef3d",
+   "Lock": "247828209448c281a9fb3d5f6d4f0c0d21b1354dac3e101b5efd87e1b3b8df76",
+   "Card": "247828209448c281a9fb3d5f6d4f0c0d21b1354dac3e101b5efd87e1b3b8df76"
   },
-  "charts": "55bd63a3f767895174c56d4215e222fcfe19259fd98a92cef80b277f2a5ca798",
+  "charts": "2ab0fefe7030633762a6c3e915b51b5df48f3f09c6b57ae2167f326fcb958499",
   "masks": {
-   "Porter": "19f129fe1e34bdcba136811ce9a253175db62a1f889983b02cd61a1f8c0db4f7",
-   "Pilot": "1f982b02d9bc35b6654513e9893a3d1b4d0ff4e49240413144f606c31a2aa1c7",
-   "Shipwright": "41c0e0762044e121f21fb93cb4004ab6839bf37891ce1c0227af4f170624c83a",
-   "Runner": "78766d9c61d788996042ef42640114a7532f5f80573bd50fea0cc5339a51ef78",
-   "TeaFactor": "9e0dc73b26c80130288e9aeec7f5685551e5ad88b4f4e668fd90642943452d94",
+   "Porter": "30ff3d90421be1d9ad109b3885ed081a13d21d716acb94414577b090b2500483",
+   "Pilot": "e0c91736dcbf2514b7c063cb0b081eaabd962e29360b64cddfc9c63537bf2922",
+   "Shipwright": "afaa48136919df084920e67e05aebf3cc24e6df839c4e14574ca122e8e2c92d3",
+   "Runner": "d47fda74a0f3eab0f7740b74b7d3d3e336d83102fbb24a5b54d1c60d7fa4ac98",
+   "TeaFactor": "4da8cc9ac7e516518029b3e1b3e17619f0efc97980dc8965853a0ce502a58ed2",
    "FishSeller": "8dbb99194d1a171d0a21ea7275f18998748b6d53a5560e0fcbabf10ed9b7bc14",
    "Dyer": "91cf53d8a39569feb71bae253c19aba481350b1c5d85b29e24310a1f5d78b9e8",
-   "Cook": "3b01b84b84c983028a8d8cbd72610acb4c698b88601a5b7966e92f45e66a121a",
-   "Inspector": "955a76478f2ad3edfad8a347e657b072542a522d95176479b43e5f4e2dccf67f",
-   "Scribe": "31d826642578d5ee9946176dfbad4fb845fa68c3b1dcb71b7dc2782bf0f85f81",
-   "Constable": "b0845e0c06f6f73a7113d39e0e03a6f1f1cea344e548731e93f80179d6b91633",
-   "Broker": "878863567c734cc775db5722def15b60434251b679a6215b0f01ec7277acba0e",
-   "TeaHost": "7982c4f6edec25cb356cf801e71a5d0aa35d4ee8f62e5c3325ed5d5fda94373b",
-   "LanternMaker": "28d86a9e1aea965e4697a6eec11f9853e09140eba66b455925f6ef67a7fd21ce",
-   "Instructor": "8b47dc2611583d4f5f9b51c802d62d487bcdda5546af819ad5b33a8ba1ae7fcc",
+   "Cook": "95d854cd97b1fddaba77fd84106548d652b489b32bc8aa6974fd92da7d95b7c1",
+   "Inspector": "32c43d08ee8811ec2e7f373396f7a00e284559f9df8a44a78c3667fdc5fbd728",
+   "Scribe": "99845bda2d8076f10f1bf5b008cde9a9cc3aa521e9d7047b9a5178dfdf4c4708",
+   "Constable": "64cc5ffb8dead3c63cde0044e81a9c653d4fd6746ecc5fe2240af83813a3a3c4",
+   "Broker": "3a5af0eaae819dedacbaebc78372ef01a3ff5f107809b67ed439070551f436a2",
+   "TeaHost": "ce8b170b6f69fe88191018264d3b344a4b4f0882f8360d346a3900549cf9d1fb",
+   "LanternMaker": "25597573970b5118ad32142402ab4099b074d6edb127bd79d000ecac8e4d5668",
+   "Instructor": "1ef74fd4a112df7257f00f3d91e5553126209599df293b105394debf2891f5bc",
    "Escort": "b339cd5e166c46185d637290cfd74d8b06a32e33871d58bf55b4f992a70a038d",
-   "Orchard": "9057e7d2b0ad1296d2316419c80f4ada177796cbb1b3bba46504a2f8388da27f",
+   "Orchard": "08413960e83ac94cfccb867cfa2252046d336fce01b36e774c83f8da750c9f59",
    "Weaver": "ce5ac016af38df4652ea2ed78171f97f41251467aac3ebaaef2dfafed079acf9",
    "Mender": "45bf89c67e13b7dbf0510b91f5cb1fb9e52f27287a35b6d6c4fcede8b4966bbd",
-   "WaterCarrier": "123c7404d79adc3378fc6a15cafe5747d53fc493e169b3dafd0349a89521f07a",
-   "Florist": "3cda7aa53549bd965d77c988a4d57743b9cc8c20b1c7a3cbdd150d9867404430",
+   "WaterCarrier": "ba4963f8b102e97f6c94f4100559b70c3ae1fe8c655dc458e9c894ac1d613e8e",
+   "Florist": "b0f4c09e835ffee3feb0034f5ce189bb8beb94b2a5c5d659c06f17b679561f7a",
    "Attendant": "8235f3fe47457b6b7510803d6a39e57e3cf5fe25c816c703694d636fdd500b49",
    "SignalKeeper": "a9b44f31ffadf313e14f9445739b4dbea40cb42297badfb7676e26e1ea3726c6",
    "Watchman": "f5280a5c93d37d177c5817e709e35723ceaed6ff73c000f4633d8aa1fe814a1c"

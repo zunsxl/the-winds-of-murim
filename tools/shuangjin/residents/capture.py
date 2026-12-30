@@ -690,6 +690,28 @@ def textures_built(log):
     return sum("Building texture" in line and "/Characters/Residents/" in line for line in late.splitlines())
 
 
+def interrupted_scripts(log):
+    """Script indices overlapping a local derived-data outage, even if the viewport reported zero wanting textures.
+
+    launch_fault already checked one PASS per script. Log frame numbers wrap every thousand frames.
+    """
+    affected = set()
+    offline = False
+    for index, section in enumerate(log.split("Playtest script finished: PASS")[:-1]):
+        if offline:
+            affected.add(index)
+        for line in section.splitlines():
+            if "LogZenServiceInstance:" not in line:
+                continue
+            if "Local ZenServer is unreachable" in line or "Unable to reach Local Unreal Zen Storage Server" in line:
+                offline = True
+                affected.add(index)
+            elif "post recovery finished" in line:
+                offline = "status: Healthy" not in line
+                affected.add(index)
+    return affected
+
+
 def launch_fault(code, log, scripts, people):
     """Why nothing from a launch may be kept, or an empty string. The launcher is content with a single PASS, and the hook
     goes on after a failed step and still takes the picture."""
@@ -758,6 +780,16 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True, *, rea
         print(f"{built} textures of the people were still being built, so these pictures show black skin and are dropped")
         return run(preset, lens, shots, build, seals, cast, commands[bool(lens != "play"):],
                    again=False, read_build=read_build) if again else 0
+    if looks and (affected := interrupted_scripts(log)):
+        # Keep complete, unaffected scripts. Retry the rest in a fresh editor with its own run and frame bindings.
+        clean = [part for i, part in enumerate(parts) if i not in affected]
+        retry = [shot for i, (_, some) in enumerate(parts) if i in affected for shot in some]
+        print(f"{name}: local Zen service interrupted scripts {sorted(affected)}, dropping {len(retry)} frames")
+        passed = collect(clean, build, seals, cast, commands, ids, run_id) if clean else 0
+        if again:
+            passed += run(preset, lens, retry, build, seals, cast, commands[bool(lens != "play"):],
+                          again=False, read_build=read_build)
+        return passed
     return collect(parts, build, seals, cast, commands, ids, run_id)
 
 

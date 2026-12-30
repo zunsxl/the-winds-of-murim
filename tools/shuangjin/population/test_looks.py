@@ -128,6 +128,26 @@ class Broken(unittest.TestCase):
         self.assertTrue(12 <= gap < 22)
         self.reject("25 and 62 .*too close", 62, layer=one["layer"])
 
+    def test_long_coats_cannot_rely_on_hidden_lining_at_night(self):
+        # Rejected in the street. Petrol and pine are far enough apart in
+        # daylight and their layers differ, but their borders also match.
+        self.reject("49 and 156 .*lantern", 156, main="1c4234", layer="5d756e", trim="59282a")
+        self.reject("46 and 56 .*lantern", 46, main="1c4234", layer="8e6851", trim="92856c")
+        self.reject("31 and 278 .*lantern", 278, main="1c4234", layer="645330", trim="59282a")
+
+    def test_a_markedly_different_border_can_separate_two_long_coats(self):
+        # The inspector's lichen and rain-blue coats have opposite borders.
+        first = dict(main="5d756e", trim="323b4e")
+        self.assertTrue(looks.contrasts_at_night(first, dict(main="53748b", trim="ad9e8b")))
+        self.assertFalse(looks.contrasts_at_night(first, dict(main="53748b", trim="323b4e")))
+
+    def test_other_coats_rejected_in_the_city(self):
+        for main, trim, other, edge in (("926367", "ad9e8b", "83687b", "9a9991"),   # rose and mauve
+                                        ("45564b", "733b36", "3a3d22", "59282a"),   # smoke and olive
+                                        ("595050", "59282a", "595368", "733b36")):  # ash and dusk
+            with self.subTest(main=main, other=other):
+                self.assertFalse(looks.contrasts_at_night(dict(main=main, trim=trim), dict(main=other, trim=edge)))
+
     def test_compare_to_real_originals_instead_of_black(self):
         self.reject("original main dye", 45, main="373e43")  # The pilot's smock.
         self.reject("2 and 231 .*too close", 231, main="235f63", layer="92856c")

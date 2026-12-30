@@ -15,7 +15,8 @@ class LookPackets(unittest.TestCase):
         cast = capture.on_disk()
         rows, _ = capture_looks.catalogue()
         cameras = {r["id"]: {view: {"lens": spec[0]} for view, spec in capture.VIEWS.items()} for r in cast}
-        with patch.object(capture, "cameras", return_value=cameras):
+        with patch.object(capture, "cameras", return_value=cameras), \
+                patch.object(capture_looks, "load_camera", return_value={"lens": "play"}):
             all_shots = capture_looks.shot_list(cast, rows, ("epic", "low"), ("noon", "night"), ("figure",))
             all_shots.extend(capture_looks.detail_shots(cast, rows))
             paths = [capture_looks.picture(s) for s in all_shots]
@@ -24,7 +25,7 @@ class LookPackets(unittest.TestCase):
             with patch.object(capture_looks, "verified", return_value=set(paths[1:])):
                 with self.assertRaisesRegex(ValueError, "missing or stale"):
                     look_packets.subjects(cast, rows)
-        self.assertEqual(len(paths), 4 * 310 + 15 * 24)
+        self.assertEqual(len(paths), 4 * 310 + 15 * 24 + 2 * 15)
         used = []
         for model, heads, light, full in capture_looks.samples(rows):
             self.assertEqual({r["hair"] for r in heads}, {1, 2, 3})

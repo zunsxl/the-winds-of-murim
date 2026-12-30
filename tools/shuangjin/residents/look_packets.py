@@ -52,6 +52,9 @@ def join(rows, target):
                 raise ValueError(f"image changed: {path}")
             with Image.open(path) as image:
                 left, top = (image.width - w) // 2, (image.height - h) // 2
+                if path.name.startswith("portrait__") and h >= 1160:
+                    # Keep hat tips on the tallest variants. The control stays centred.
+                    top = 0
                 if min(left, top) < 0:
                     raise ValueError(f"undersize frame: {path}")
                 rect = [left, top, left + w, top + h]
@@ -71,7 +74,7 @@ def figure(frames):
 
 
 def controls():
-    """Freeze the original cast before installing the three new parents, including each build's input hashes."""
+    """Freeze the original cast before installing the wardrobe, including each build's input hashes."""
     cast = capture.on_disk()
     views = ("figure", "portrait", "back")
     shots, missing = capture.shot_list(cast, capture.cameras(cast, set(views)), ("epic", "low"), ("noon", "night"), views)
@@ -116,19 +119,31 @@ def subjects(cast, rows):
 
 def layout(frames, ids, heads, light, full):
     """Both quality presets on the same line. Reverse views and diagnostic lenses get more room."""
-    for k in range(0, len(ids), 2):
-        yield f"{1 + k // 2:02d}", [figure(frames[i]) for i in ids[k:k + 2]]
-
     def panel(row, view, w, h, when="noon", preset="epic"):
         return frames[row["id"]][preset, view, when], w, h
 
-    yield "a", [[panel(row, "portrait", 660, 1080) for row in heads],
-                [panel(row, "shoulder", 660, 920) for row in heads]]
-    yield "b", [[panel(row, "back", 980, 1160) for row in (full, light)],
+    # A sleeve can hide an entire book from both normal angles. Use the
+    # same third angle with and without the load. On a 15-person sheet the
+    # second row of page eight has room for this comparison.
+    loads = [panel(row, "load", 800, 1024) for row in (full, light)] if light["carry"] else []
+    for k in range(0, len(ids), 2):
+        rows = [figure(frames[i]) for i in ids[k:k + 2]]
+        if len(rows) == 1 and loads:
+            rows.append(loads)
+            loads = []
+        yield f"{1 + k // 2:02d}", rows
+
+    yield "a", [[panel(row, "portrait", 660, 1200) for row in heads],
+                [panel(row, "shoulder", 660, 800) for row in heads]]
+    # The cook's rear camera has to come in to 2.3 m. Keep the entire vertical frame
+    # on all the backs and put the three more distant level checks below them.
+    yield "b", [[panel(row, "back", 980, 1440) for row in (full, light)],
+                [panel(light, view, 660, 560) for view in capture.LEVELS]]
+    yield "c", [[panel(light, view, 990, 1160, "night") for view in ("portrait", "shoulder")],
                 [panel(light, "figure", 780, 840, "rainnoon"),
                  panel(light, "figure", 620, 684, "rainnoon", "low")]]
-    yield "c", [[panel(light, view, 660, 700) for view in capture.LEVELS],
-                [panel(light, view, 990, 1300, "night") for view in ("portrait", "shoulder")]]
+    if loads:
+        yield "d", [loads]
 
 
 def packet(root, frames, rows, standing):

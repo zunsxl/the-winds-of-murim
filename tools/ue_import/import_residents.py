@@ -1186,7 +1186,7 @@ def check_wardrobe(materials, need):
     """Only count inputs that can reach the saved surface or the cut in the optional load."""
     clothing = materials.WARDROBE
     dyes = [*range(3, 12), 14, 16]
-    expected = dict(Body=[*dyes, 13], Tile=dyes, Lock=[12])
+    expected = dict(Body=[*dyes, 12, 13], Tile=dyes, Lock=[12, 16], Card=dyes)
     stamps = {}
     for family, indices in expected.items():
         master = materials.master(family)

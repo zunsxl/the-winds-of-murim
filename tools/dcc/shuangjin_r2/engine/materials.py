@@ -329,6 +329,7 @@ def body():
         atlas = g.code('Atlas padding, leaving the weave in place', 2,
                        'return Main + float2(0, Pad / 4096.);', Main=uv, Pad=Wire(tip))
     maps = {tag: g.texture(tag, flat(tag), atlas) for tag in ('D', 'N', 'ORM', 'MSK', 'CLS')}
+    source, raw = maps['D'], maps['MSK']
     thread = g.code('Detail coordinates in 10 cm units', 2, 'return lerp(Main * CmPerUV * .1, Detail, UseDetail);',
                     Main=uv, Detail=threads(g), CmPerUV=g.scalar('CmPerUV', 200.), UseDetail=g.scalar('UseDetail', 0.))
     turn = g.code('Turn of the weave', 4, TURN, Main=uv, Thread=thread)
@@ -422,6 +423,14 @@ def body():
         normal = fit(g, 'Body', 'bend', dict(about, N=normal, **body_axes(g))) or normal
         if done := fit(g, 'Body', 'paint', dict(about, C=colour, R=rough)):
             colour, rough = g.code('Repaired colour', 3, 'return P.rgb;', P=done), g.code('Repaired roughness', 1, 'return P.a;', P=done)
+    if WARDROBE:
+        def detail_mask(tag):
+            sample = g.texture(tag, flat(tag), atlas)
+            props(sample.node, mip_value_mode=ue.TextureMipValueMode.TMVM_MIP_LEVEL, const_mip_value=0)
+            return sample
+
+        colour, hair = WARDROBE.roots(g, colour, raw, source, maps['ORM'], rest,
+                                      detail_mask('MSK'), detail_mask('ORM'), detail_mask('D'), detail_mask('CLS').r)
     diffuse = g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal)
     f0 = g.code('Reflectance facing the camera', 3, '''
         // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
@@ -445,6 +454,10 @@ def body():
                        * (1 - smoothstep(.015, .028, C.r));
             return F * (1 - saturate(Amount) * hair * fade.x * fade.y * fade.z);''',
                     F=f0, C=colour, Msk=maps['MSK'], Rest=rest, Amount=g.scalar('TempleShell', 0.))
+    depth = g.scalar('SkinDepth', 1.)
+    if WARDROBE:
+        f0 = g.code('Match the reflectance of the locks', 3, 'return lerp(F, .006, Hair);', F=f0, Hair=hair)
+        depth = g.code('Keep scattering off coated roots', 1, 'return D * (1 - Hair);', D=depth, Hair=hair)
     second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
     fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
                   W=cls, M=metal, Gain=g.scalar('FuzzGain', 1.), Wet=wet, Up=up)
@@ -455,7 +468,7 @@ def body():
         'Tangent': g.code('Along the weft', 3, 'return normalize(float3(T.x, T.z, 0) + float3(1e-5, 0, 0));', T=turn),
         'Second Roughness': second, 'Second Roughness Weight': g.scalar('BroadLobe', .25),
         'SSS MFP Scale': g.code('Scattering only in skin', 1, 'return saturate(Msk.r) * (1 - saturate(Msk.g * 2)) * Depth;',
-                                Msk=maps['MSK'], Depth=g.scalar('SkinDepth', 1.)),
+                                Msk=maps['MSK'], Depth=depth),
         'Fuzz Amount': fuzz, 'Fuzz Color': halo, 'Fuzz Roughness': g.scalar('FuzzRoughness', .62)},
         sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=profile('Neutral', (.42, .21, .15)))
     g.out(slab, 'FRONT_MATERIAL')
@@ -850,8 +863,8 @@ def lock():
     da, hrt, flow = (g.texture(tag, flat(tag), uv) for tag in ('DA', 'HRT', 'FLOW'))
     dye, wet, raw = Dye(g), wetness(g), g.node('VertexColor')
     share, ashen = Wire(raw, 'A'), g.scalar('Ashen', 0.)
-    if WARDROBE:
-        dye.rgb, share, ashen = WARDROBE.locks(g, dye.rgb, share, ashen)
+    variant = WARDROBE.LOCK_SPAN + WARDROBE.LOCK if WARDROBE else ''
+    inputs = dict(Mode=WARDROBE.channel(g, 12), Model=WARDROBE.channel(g, 16)) if WARDROBE else {}
     # The dye's alpha is the share of grey strands. A strand is grey when its ID falls below it.
     # The first few are only part grey, or they would flash white on black. Same recipe as hair.py uses in Blender.
     colour = g.code('Dye, grey strands, root and depth', 3, '''
@@ -877,7 +890,7 @@ def lock():
         shade = lerp(1, shade, Inside < 0 ? 1 - smoothstep(.1, .9, dot(Dye, float3(.21, .72, .07))) * .65 : Inside);
         // 08: these cards start 45 to 59 percent down the beard or lip lane, past the shading at the root.
         float laneV = Atlas.y < .5 ? 2 * Atlas.y : 4 * Atlas.y - 2;
-        shade *= 1 - WhiskerRoot * whisker * (1 - smoothstep(.47, .68, laneV));
+        shade *= 1 - WhiskerRoot * whisker * (1 - smoothstep(.47, .68, laneV));''' + variant + '''
         c *= lerp(Da, .42, Soft) * shade * lerp(1 - Vary, 1 + Vary, frac(id * 7.31));
         c = lerp(c, dot(c, float3(.3, .59, .11)) * float3(1.25, 1, .78), (frac(id * 3.7) - .5) * Warm);
         return saturate(c) * lerp(1, .6, Wet);''', Hrt=hrt, Da=da, Dye=dye.rgb, Share=share,
@@ -887,7 +900,7 @@ def lock():
                     Floor=g.scalar('Floor', .002), Root=g.scalar('RootTone', .68), Tip=g.scalar('TipTone', 1.),
                     Vary=g.scalar('StrandVary', .14), Warm=g.scalar('StrandWarm', .25), Wet=wet,
                     Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.), Dark=g.scalar('Dark', 1.), Ashen=ashen,
-                    DarkFrom=g.scalar('DarkFrom', .16), DarkTo=g.scalar('DarkTo', .3))
+                    DarkFrom=g.scalar('DarkFrom', .16), DarkTo=g.scalar('DarkTo', .3), **inputs)
     along = g.code('Towards the root', 2, 'return normalize(1 - Flow.rg * 2 + float2(1e-4, 0));', Flow=flow)
     slab = g.closure('SlabBSDF', {
         'Diffuse Albedo': colour,
@@ -961,6 +974,8 @@ def card():
     uv = g.uv(0)
     da, n = g.texture('DA', flat('DA'), uv), g.texture('N', flat('N'), uv)
     dye = Dye(g)
+    if WARDROBE:
+        dye.rgb = WARDROBE.card(g, Wire, dye.rgb)
     colour = g.code('Dyed fibre', 3, 'return Da * Dye * lerp(1, .6, Wet);', Da=da, Dye=dye.rgb,
                     Wet=wetness(g))
     slab = g.closure('SlabBSDF', {

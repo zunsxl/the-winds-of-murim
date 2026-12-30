@@ -12,6 +12,18 @@ from tools.ue_import import check_fits, resident_wardrobe as wardrobe
 
 
 class Wardrobe(unittest.TestCase):
+    def test_linen_and_distinct_garment_parts(self):
+        self.assertEqual(garment_charts.role(11, "Right neckband"), "keep")
+        self.assertEqual(garment_charts.role(11, "Vent lining right"), "trim")
+        self.assertEqual(garment_charts.role(11, "Coat collar"), "keep")
+        self.assertEqual(garment_charts.role(11, "Padded coat body"), "main")
+        self.assertEqual(garment_charts.role(11, "Coat front right"), "layer")
+        self.assertEqual(garment_charts.role(4, "Under collar"), "keep")
+        self.assertEqual(garment_charts.role(4, "Pine collar"), "trim")
+        self.assertEqual(garment_charts.role(8, "Left turned cuff"), "keep")
+        self.assertEqual(garment_charts.role(17, "Work apron"), "layer")
+        self.assertEqual(garment_charts.role(23, "Weather cape"), "layer")
+
     def test_cloth_slots_and_disjoint_chart_offsets(self):
         self.assertEqual(wardrobe.SLOTS[1:7], garment_charts.FABRICS)
         charts = json.loads(wardrobe.CHARTS.read_text(encoding="utf8"))
@@ -29,8 +41,9 @@ class Wardrobe(unittest.TestCase):
         self.assertEqual(tuple(wardrobe.CHANNELS), tuple(range(3, 17)))
         g = MagicMock()
         wardrobe.body(g, {tag: MagicMock() for tag in ("D", "MSK", "ORM")}, None, None, None, None)
-        wardrobe.locks(g, None, None, None)
+        wardrobe.roots(g, None, None, None, None, None, None, None, None, None)
         wardrobe.tile(g, MagicMock(), None)
+        wardrobe.card(g, MagicMock(), None)
         slots = {call.kwargs["primitive_data_index"]: call.args[0] for call in g.scalar.call_args_list
                  if call.kwargs.get("use_custom_primitive_data")}
         self.assertEqual(slots, wardrobe.CHANNELS)
@@ -41,14 +54,27 @@ class Wardrobe(unittest.TestCase):
         g = MagicMock()
         wardrobe.body(g, {tag: MagicMock() for tag in ("D", "MSK", "ORM")}, None, None, None, None)
         body = g.code.call_args.args[2]
-        wardrobe.locks(g, None, None, None)
-        locks, grey, ash = (call.args[2] for call in g.code.call_args_list[-3:])
+        self.assertEqual(list(wardrobe.BEDS), list(range(1, 25)))
         shader = [
             "float3 paint(float Model,float3 Msk,float Metal,float4 Cloth,float3 Chart,float Weather,float Wear) {",
             "float3 Original=.1, Rest=float3(0,0,160), Coat=float3(.03,.02,.01), Layer=.22, Trim=.04;", body, "}",
-            "float3 hair(float Mode) {float3 Dye=.07;", locks, "}",
-            "float silver(float Mode) {float Share=.2;", grey, "}",
-            "float ashen(float Mode) {float Ash=.8;", ash, "}",
+            "float3 locks(float Mode, float2 Atlas, float lockSpan, float id, float Model=1) {",
+            "float tone=.06, shortLane=step(.758,Atlas.x), Share=.2, whisker=0, GreyBlend=0, LockGrey=0;",
+            "float Tip=1, shade=1; float3 c=.07;", wardrobe.LOCK, "return c * shade; }",
+            "float3 hair(float Mode, float id) { return locks(Mode, .25, 10, id); }",
+            "float4 roots(float Model,float Mode,float3 Rest,float3 Orm,float3 DetailMSK,float3 DetailORM,"
+            "float3 Raw=float3(0,0,1),float3 C=.156,float Hemp=0) {",
+            "float3 Source=C,DetailD=C;", wardrobe.beds(), "}",
+            "float4 band(float Hemp) {float3 orm=float3(.9,.85,0);",
+            "return roots(3,1,float3(8.5,6.7,164.88),orm,0,orm,0,.26,Hemp);}",
+            "float4 mender(float z,float Mode) {float3 orm=float3(165./255.,210./255.,0), mask=float3(.4,0,.6);",
+            "return roots(19,Mode,float3(-2.35,13,z),orm,mask,orm,mask,float3(.30,.216,.1692));}",
+            "float4 root(float model, float Mode, float3 pos) {float3 orm=float3(.41,.98,0);",
+            "return roots(model,Mode,pos,orm,float3(0,0,1),orm);}",
+            "float3 rub(float Model, float Wear, float3 Rest) {",
+            "float Reference=.045; float3 Old=.045, Weights=float3(1,0,0), Coat=.045, Layer=.085, Trim=.04;",
+            wardrobe.DYE, "}",
+            "float3 fray(float Model, float3 Rest) {", wardrobe.FRAY, "}",
             "float3 panel(float Model,float Slot,float2 delta) {float2 Main=float2(.1,.9), Detail=Main+delta; float3 Rest=80;",
             wardrobe.panel_code(json.loads(wardrobe.CHARTS.read_text(encoding="utf8"))), "}",
         ]
@@ -64,13 +90,35 @@ class Wardrobe(unittest.TestCase):
             "coat": "paint(4,0,0,1,float3(1,0,0),0,0).r < .1",
             "layer": "paint(4,0,0,1,float3(0,1,0),0,0).r > .1",
             "fade": "paint(4,0,0,1,1,0,2).g > paint(4,0,0,1,1,0,0).g",
-            "locks": "all(hair(0)==.07) && hair(2).r > hair(1).r && silver(3) > silver(2) && ashen(0) > ashen(2)",
+            "locks": "all(hair(0,0)==.07) && hair(2,.9).r > hair(1,.9).r && hair(3,.9).g > hair(2,.9).g",
+            "greys": "all(hair(3,0)==hair(3,1)) && locks(3,.25,1,0).g > locks(3,.25,1,1).g",
+            "brows": "all(locks(2,.91,1,.1)==.07)",
+            "old_brows": "locks(1,.91,1,.1,19).g < .05 && locks(0,.91,1,.1,19).g == .07",
+            "salt": "locks(1,.25,1,0,14).g > locks(1,.25,1,0,3).g && locks(1,.25,1,0,3).g > hair(1,0).g",
+            "undyed": "root(22,0,163).a == 0 && root(0,2,float3(1,1,166)).a == 0",
+            "lid": "root(22,1,float3(3,9,163)).a == 0",
+            "brow_paint": "root(14,1,float3(3,14,157)).r < .11 && root(14,1,float3(3,14,157)).r > .08 "
+                          "&& root(14,2,float3(3,14,157)).r > .11",
+            "below_brow": "root(14,1,float3(3,14,155)).r == .156",
+            "band": "band(0).r < .05 && band(.01).r == .26 && band(1).a == 0",
+            "chin": "mender(141,1).r < .17 && mender(141,1).r > .11 && mender(141,2).r > mender(141,1).r",
+            "lip": "mender(144,1).r == .30 && mender(141,0).r == .30",
+            "temple": "root(22,1,float3(8,7,163)).r < .01 && root(22,2,float3(8,7,163)).r > .04",
+            "nape": "root(19,3,float3(0,-2,148)).a == 1",
+            "veto": "roots(22,1,float3(8,7,163),float3(.41,.98,0),0,0).a == 0",
+            "metal": "roots(22,1,float3(8,7,163),float3(.41,.98,0),float3(0,0,1),1).a == 0",
+            "sleeve": "rub(5,3,float3(47,0,135)).r > rub(5,0,float3(47,0,135)).r",
+            "back": "rub(5,3,float3(14,0,97)).r == rub(5,0,float3(14,0,97)).r",
+            "belt": "rub(7,3,float3(14,0,97)).r > rub(7,0,float3(14,0,97)).r",
             "plain": "all(panel(0,1,0)==0)",
             "trousers": "panel(1,1,float2(2.44491,-2.97676)).g==1",
             "cuff": "panel(1,1,float2(-1.06192,0)).b==1",
             "leather": "all(panel(1,7,0)==0)",
             "prop": "all(panel(1,1,float2(.07,-.07))==0)",
             "reed": "all(panel(2,1,.23)==0)",
+            "straw": "all(fray(2,140)==0) && fray(2,43).r==1",
+            "sling": "all(fray(8,89)==0) && fray(8,55).b==1",
+            "cape": "fray(23,123).g==1 && fray(23,85).g==1 && all(fray(0,125)==0)",
         }
         for name, expr in probes.items():
             shader.append(f"export float check_{name}() {{ return {expr} ? 1 : 0; }}")

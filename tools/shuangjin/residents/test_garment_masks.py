@@ -24,9 +24,21 @@ class GarmentMasks(unittest.TestCase):
                 self.assertEqual(set(groups.values()), {1, 2, 3})
                 self.assertFalse(groups.keys() & {"skin", "head", "hair", "cap", "kerchief", "soles", "boots",
                                                   "shoes", "socks", "pouch", "plates", "headband", "headwrap", "gold"})
-                for name, channel in (("trousers", 2), ("sash", 3), ("obi", 3), ("collar", 3)):
+                for name, channel in (("trousers", 2), ("sash", 3), ("obi", 3)):
                     if name in parts:
                         self.assertEqual(groups[name], channel)
+                if number in (9, 11):
+                    self.assertFalse(groups.keys() & {"collar", "cuffs"})
+                if number == 11:
+                    self.assertNotIn("facing", groups)
+                    self.assertEqual(groups["lining"], 3)
+                if number == 15:
+                    self.assertFalse(groups.keys() & {"arm_ties", "arm_wraps"})
+                    self.assertEqual(groups["collar"], groups["coat"])
+                if number == 4:
+                    self.assertNotIn("cowl", groups)
+                if number == 22:
+                    self.assertEqual(groups["collar"], 3)
 
     def test_same_weave_can_have_three_dyes_and_a_protected_sole(self):
         parts = {name: {"material": "hemp"} for name in ("jacket", "cuffs", "collar", "trousers", "sash", "loops", "soles")}

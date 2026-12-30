@@ -4,9 +4,11 @@
   python -B -m tools.shuangjin.residents.capture_looks --ids 1,26 --views figure --conditions noon --presets epic
   python -B -m tools.shuangjin.residents.capture_looks --conditions noon,night,rainnoon --dry-run
   python -B -m tools.shuangjin.residents.capture_looks --details
+  python -B -m tools.shuangjin.residents.capture_looks --details --check
   python -B -m tools.shuangjin.residents.capture_looks --check
 
 Defaults to every look, figures at noon and night, Epic and Low. Repeat to fill gaps.
+--details includes a matched full/light load view at Epic noon for each optional item.
 Saved/Residents/looks/<preset>/<lookId:03d>/<view>__<condition>.png has an adjacent .json.
 The record's id is the standing model. lookId and look identify the requested catalogue
 entry. game.resident holds the actor and material readbacks from that viewport frame.
@@ -16,8 +18,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from itertools import product
 from pathlib import Path
+
+import numpy as np
 
 from tools.shuangjin.population import looks as outfits
 from tools.shuangjin.residents import capture
@@ -27,6 +32,29 @@ CATALOGUE = outfits.PAGE
 COUNT = outfits.TOTAL
 VIEWS = ("figure", "portrait", "back", "shoulder", "levels")
 CONDITIONS = ("noon", "night", "rainnoon")
+
+# In the posed R2 mesh, in cm from the soles (forward, actor right, up). A positive
+# azimuth places the camera on the actor's right. Elevation looks down when positive.
+# Azimuth, elevation and distance are measured from the item, not the body axis.
+# Use the same target even when the second look is taller or the item is missing.
+LOAD_CAMERAS = {
+    # model: (aim offset, azimuth degrees, elevation degrees, distance cm)
+    2: ((15, -11, 92), -48, 0, 170),      # fid under the coil
+    3: ((20, 13, 98), 65, 10, 162),       # pegs beside the apron
+    4: ((-2, 1, 94), 160, 10, 170),       # sheath under the cape
+    5: ((25, 5, 93), 30, 0, 170),         # net below the hands
+    7: ((-11, 3, 114), -122, 0, 168),     # both paddles behind the bar
+    9: ((1, -20, 114), -135, 10, 195),    # case and long shoulder strap
+    10: ((18, -14, 100), -30, -7, 170),   # manifest below the sleeve
+    12: ((10, 10, 105), 60, 20, 180),     # book and tally clear of the sleeve
+    13: ((45, 2, 124), 75, 35, 185),      # service on the tray
+    14: ((20, 8, 93), 60, 0, 175),        # tool pouch
+    17: ((-9, -3, 116), -130, 50, 180),   # over the hamper rim
+    18: ((17, 16, 93), 65, -5, 175),      # loop and kit
+    19: ((21, 17, 90), 55, 12, 175),      # belt roll
+    21: ((19, -22, 120), -110, 55, 200),  # over the basket rim
+    22: ((10, -17, 101), -85, 10, 180),   # incense case
+}
 
 
 def catalogue():
@@ -101,6 +129,50 @@ def samples(looks):
         yield model, heads, light, full
 
 
+def load_camera(row, others):
+    """One matched player-lens view of the optional item. Fail closed if the place changes."""
+    offset, side, elevation, distance = LOAD_CAMERAS[row["id"]]
+    target = capture.turned([offset], row)[0]
+    a, b = math.radians(row["yawDeg"] + side), math.radians(elevation)
+    radial = np.array([math.cos(a), math.sin(a), 0.])
+    across = np.array([-math.sin(a), math.cos(a), 0.])
+    up = np.array([0., 0., 1.])
+    eye = target + distance * (radial * math.cos(b) + up * math.sin(b))
+    yaw, pitch = capture.aim(eye, target)
+    if solid := capture.lens_in("load", eye, yaw, pitch):
+        raise ValueError(f"{row['key']} load: lens in {solid}")
+    # Probe the item and its surroundings, including the possible height change.
+    vertical = up * math.cos(b) - radial * math.sin(b)
+    # The document case's strap reaches from hip to shoulder.
+    width, height = (30, 52) if row["id"] == 9 else (22, 25)
+    for x, z in product((0, -width, width), (0, -height, height)):
+        point = target + across * x + vertical * z
+        wall = capture.others_in_front(eye, point, others) or capture.city.blocked(eye, point)
+        if wall:
+            raise ValueError(f"{row['key']} load: {wall} obstructs the item at {x}, {z} cm")
+    return {"pose": [round(float(v), 2) for v in (*eye, yaw, pitch)], "sideDeg": side,
+            "lens": "play", "farCm": distance}
+
+
+def load_shots(cast, groups):
+    """The same full and light looks as the back pair on each supported model."""
+    if LOAD_CAMERAS.keys() != outfits.OPTIONAL_LOAD_MODELS:
+        raise ValueError("load cameras do not match the supported models")
+    standing = {r["id"]: r for r in cast}
+    shots = []
+    for model, _, light, full in groups:
+        if model not in LOAD_CAMERAS:
+            continue
+        if full["carry"] != 0 or light["carry"] != 1:
+            raise ValueError(f"model {model} needs both load states")
+        row = standing[model]
+        cam = load_camera(row, [r for r in cast if r["id"] != model])
+        for look in (full, light):
+            shots.append({"id": model, "key": row["key"], "row": row, "look": look, "view": "load",
+                          "condition": "noon", "preset": "epic", **cam})
+    return shots
+
+
 def detail_shots(cast, looks):
     """Additional evidence, one group per cut. Order by model so adjacent views share a camera setup."""
     groups = list(samples(looks))
@@ -109,6 +181,7 @@ def detail_shots(cast, looks):
     light = [r for _, _, r, _ in groups]
     shots = [*shot_list(cast, heads, ["epic"], ["noon"], ["portrait", "shoulder"]),
              *shot_list(cast, backs, ["epic"], ["noon"], ["back"]),
+             *load_shots(cast, groups),
              *shot_list(cast, light, ["epic"], ["noon"], ["levels"]),
              *shot_list(cast, light, ["epic"], ["night"], ["portrait", "shoulder"]),
              *shot_list(cast, light, ["epic", "low"], ["rainnoon"], ["figure"])]

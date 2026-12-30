@@ -21,10 +21,39 @@ CAST = ROOT / "ArtSource/Characters/ShuangjinR2"
 CHARTS = ROOT / "Staging/Characters/Residents/garments.json"
 FABRICS = ("Hemp", "Linen", "Quilt", "Silk", "Brocade", "Damask")
 
+# These are folded underclothes, reserves in the painted Body maps, or
+# separate sewn pieces. Keep the pale flax at the neck and wrists.
+RESERVED = {
+    2: ("cuff hem",),
+    4: ("under collar",),
+    8: ("turned cuff",),
+    9: ("cuff",),
+    10: ("neckband", "cuff hem"),
+    11: ("linen cuff", "neckband", "coat collar", "waist cloth"),
+    12: ("wrist cuff",),
+    13: ("flax collar", "cuff"),
+    14: ("neckband", "linen cuff"),
+    15: ("sleeve end",),
+    16: ("neckband", "throat cloth"),
+    17: ("cuff hem",),
+    20: ("cuff hem",),
+    21: ("flax collar", "sleeve turn"),
+    24: ("neckband",),
+}
 
-def role(piece):
+
+def role(model, piece):
     """Match the painted clothes. Leave the pilot's straw backing and working gear in their own colours."""
     name = piece.lower()
+    if any(word in name for word in RESERVED.get(model, ())):
+        return "keep"
+    if model == 11:
+        # Each of these six skirt panels joins the padded chest under
+        # the belt. Only the red vent lining shows between them.
+        if "vent lining" in name:
+            return "trim"
+        if name.startswith(("coat front ", "coat back ", "coat side ")):
+            return "layer"
     if any(word in name for word in ("gold", "band line", "cape base", "tool ", "sling", "towel", "wrap top",
                                      "boot garter", "ankle wrap", "topknot", "patch", "darn", "mend")):
         return "keep"
@@ -65,7 +94,7 @@ def masks(model, panels):
     """Only emit exceptions to the main cloth. The pilot's backing is the exception to this default."""
     by_slot = {}
     for piece, slot, offsets in panels:
-        colour = role(piece)
+        colour = role(model, piece)
         default = "keep" if model == 2 and slot == "Hemp" else "main"
         center = offsets.mean(axis=0).round(5)
         spread = np.abs(offsets - center).max()
