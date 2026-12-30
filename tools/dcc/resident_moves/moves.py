@@ -1,0 +1,946 @@
+"""The everyday moves, written once for any build. cast/pNN.py holds what one person does differently.
+
+    moves_of(body) -> {name: Clip}
+
+Goals are in body-relative units (body.Reach), so the same lines fit a tall inspector and a small orchard grower.
+Settings (cast/pNN.py, S = {...}) are listed in DEFAULT with their meaning.
+"""
+from dataclasses import replace
+import functools
+import importlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from body import HOLD, HOLD_FLOOR, HOLD_HIPS, Pose, Reach, X, Y, Z, turn, unit
+from keys import Clip, Track, ease, frame_motion
+from pose_rig import SIDES
+from settle import Top
+
+HERE = Path(__file__).resolve().parent
+CAST = HERE.parent / 'shuangjin_r2/cast'
+SEAT, BED = .47, .475
+OWN_LOAD = (1, 2, 6, 7, 8, 13, 17, 20, 21)         # these walk Loaded under what they carry anyway
+
+DEFAULT = dict(
+    free='l',               # the hand for doors, salutes and showing the way out
+    free_grip='open',       # its fingers then. 'own' if it keeps hold of something small
+    step=.46,               # metres a planted foot travels back in a walk
+    hold='',                # hands that do not swing in a walk
+    on_hips='',             # hands of the stance that go with the hips
+    pole='',                # the hand with a staff that stands on the ground
+    lap=None,               # seated hands: {'l': Reach, 'r': Reach}
+    seat_apart=.115,        # half the distance between the feet when seated
+    seat_tilt=-10., seat_back=7.,      # hips rolled back, spine bent forward again
+    doze=False,             # sleeps sitting up, because a wide hat cannot lie down
+    bed_shift=-.08,         # how far the middle of the bed lies from the seated person, towards the head, so that the head meets the bolster
+    lie=1.,                 # head to the person's left (+1) or right (-1) when lying
+    rest='lying',           # own tools on the floor: 'lying', 'upright', or one for each hand {'l': ..., 'r': ...}
+    rest_at=(.34, .36),     # where they lie: out to the side of their hand, ahead
+    rest_load=None,         # rotation (3, 3) of the load on the ground if it does not stand as on the bind pose
+    walk_lean=3.,
+    hang=None,              # {'l': Reach, 'r': Reach}: free arms that must hang wider than HANG
+    bare_lap=None,          # as lap, once load and tools are put away
+)
+
+STICKS = ((1.2, .4, .82), (.52, -.24, .7), .15)     # chopsticks in the hand: place, direction, to the food end
+PEN = {'index': (38, 36, 14, 2), 'middle': (42, 44, 18, 1), 'ring': (48, 54, 24, 0), 'pinky': (52, 56, 24, -1), 'thumb': (-4, 22, 12, 10)}
+CUP = {'index': (6, 16, 10, 5), 'middle': (8, 18, 10, 1), 'ring': (10, 20, 12, -3), 'pinky': (14, 22, 12, -8), 'thumb': (10, 0, 4, 8)}
+
+
+@functools.lru_cache(None)
+def settings(i):
+    walk = json.loads((CAST / f'{i:02d}/pose.json').read_text(encoding='utf8')).get('clips', {})
+    hold = walk.get('walk', {}).get('hold', '')
+    out = dict(DEFAULT, step=walk.get('walk', {}).get('step', .46), hold='lr' if hold is True else ''.join(hold or ''),
+               on_hips=''.join({*walk.get('walk', {}).get('on_hips', ()), *walk.get('idle', {}).get('on_hips', ())}))
+    own = person_module(i)
+    out.update(getattr(own, 'S', {}))
+    return out
+
+
+def person_module(i):
+    try:
+        return importlib.import_module(f'cast.p{i:02d}')
+    except ModuleNotFoundError as missing:
+        if missing.name not in ('cast', f'cast.p{i:02d}'):
+            raise
+        return None
+
+
+# ---------------------------------------------------------------- shared pieces
+
+def other(t):
+    return 'r' if t == 'l' else 'l'
+
+
+HANG = Reach(at=(.40, .13, -1.02), fingers=(-.06, .20, -1.), palm=(-1., -.25, 0.), elbow=(.45, -1., 0.), grip='easy')
+
+
+def bare(S):
+    """The settings of somebody whose load and tools stand aside: both arms are free."""
+    return dict(S, hold='', on_hips='', pole='', lap=S.get('bare_lap'), free_grip='open', free='r' if S['free'] == 'r' else 'l', _bare=True)
+
+
+def keep(S, t):
+    """The hand while standing: the stance's own, or hanging free once everything is put away."""
+    if S.get('_bare'):
+        return S['hang'].get(t, HANG) if S['hang'] else HANG
+    return HOLD_HIPS if t in S['on_hips'] else HOLD
+
+
+def drop_for(b, half, spare=.992):
+    """How far the hips sink so that a leg reaches a foot half a step away."""
+    level = .5 * (b.at['thigh_l'] + b.at['thigh_r'])[2] - .5 * (b.at['foot_l'] + b.at['foot_r'])[2]
+    return max(0., level - np.sqrt((spare * b.leg) ** 2 - half ** 2)) + .012
+
+
+def over_feet(b):
+    """The sideways shift that brings the hips from the stance over the middle of the feet."""
+    return float(b.centre[0] - .5 * (b.at['thigh_l'] + b.at['thigh_r'])[0])
+
+
+def stood(b, t, out, ahead):
+    """A foot's shift from the stance to a place beside the middle: out to its side, ahead."""
+    ankle = b.at['foot_' + t]
+    return SIDES[t] * out + b.centre[0] - ankle[0], ahead - (b.centre[1] - ankle[1]), 0.
+
+
+def breath(t, times=1):
+    return .5 - .5 * np.cos(2 * np.pi * times * t)
+
+
+# ---------------------------------------------------------------- gaits
+
+def gait(b, S, name, frames, step, duty=.6, lift=.07, crouch=0., lean=3., stoop=(0., 0., 0.), head=(0., 0., 0.), sway=.014, bounce=.010,
+         twist=4., heel=14., toe=26., arm=13., width=.085, flat=0., hands=None, **clip):
+    """A walk on the spot. The planted foot goes back at one speed, so the game can lock it to the ground.
+
+    duty: share of the loop that a foot stands. heel and toe: degrees of the first and last contact. flat: 1 sets the foot down level.
+    """
+    hips_x, drop = over_feet(b), drop_for(b, .5 * step) + crouch
+    hands = hands or {t: keep(S, t) for t in 'lr'}
+
+    def pose(t):
+        swing = np.cos(2 * np.pi * t)
+        out = Pose(hips=(hips_x + sway * np.sin(2 * np.pi * t), .012, -drop - bounce * np.cos(4 * np.pi * t)), tilt=(.4 * lean, 0., -twist * swing),
+                   back=(.6 * lean + stoop[0], stoop[1], stoop[2] + 1.9 * twist * swing), head=(head[0], head[1], head[2] - .7 * twist * swing),
+                   hands=dict(hands), lag=(2. * t, 4.))
+        for t_, phase in (('l', t), ('r', t + .5)):
+            u = phase % 1.
+            if u < duty:
+                ahead, up, free = step / 2. - step * u / duty, 0., 0.
+                pitch = -(1. - flat) * heel * max(0., 1. - u / .1) + toe * max(0., (u - (duty - .2)) / .2) ** 1.5
+            else:
+                q = (u - duty) / (1. - duty)
+                s = q * q * (3. - 2. * q)
+                ahead, up, free = -step / 2. + step * s, lift * np.sin(np.pi * q) ** 1.2, .6 * min(1., 4. * q)
+                pitch = toe * (1. - s) ** 1.6 - (1. - flat) * heel * s ** 3
+            x, y, _ = stood(b, t_, width, ahead)
+            out.feet[t_], out.roll[t_], out.free[t_] = (x, y, up), (pitch, 0.), free
+            if t_ not in S['hold'] and (hands[t_].at is None or S.get('_bare')) and hands[t_] is not ROUND[t_]:
+                out.swing[t_] = -SIDES[t_] * arm * swing, 5. - SIDES[t_] * .4 * arm * swing
+        return out
+    return Clip(name, frames, pose, loop=True, kind='Gait', cycle=step / duty, plant={'l': [(0., duty)], 'r': [(.5, .5 + duty)]}, **clip)
+
+
+BUNDLE = (0., .56, -.42)                    # its middle, in chest units
+ROUND = {t: Reach(at=(.36, .60, -.52), fingers=(-.62, .78, .06), palm=(-.80, -.45, .35), elbow=(.5, -.35, -1.), grip='rest') for t in 'lr'}
+
+
+def bundle_in_arms(b, t=0.):
+    """The bundle rests in the bend of both arms and goes with the chest."""
+    origin, axes, size = b.home('chest', 'l')
+    r = axes @ np.stack((X, -Y, Z), axis=1).T
+    return {'ik_hand_gun': frame_motion(b.rig, 'ik_hand_gun', r, origin + axes @ (size * np.array(BUNDLE)))}
+
+
+def Loaded(b, S):
+    if b.person.i in OWN_LOAD:
+        return gait(b, S, 'Loaded', 36, .92 * S['step'], duty=.64, lift=.055, crouch=.025, lean=9., head=(-5., 0., 0.), sway=.022, bounce=.012, twist=3., arm=8.)
+    return gait(b, S, 'Loaded', 36, .92 * S['step'], duty=.64, lift=.055, crouch=.02, lean=-3., sway=.02, twist=2.5, hands=ROUND,
+                aside=True, carry={'ik_hand_gun': 'Bundle'}, things=bundle_in_arms)
+
+
+def Frail(b, S):
+    return gait(b, S, 'Frail', 46, .55 * S['step'], duty=.70, lift=.028, crouch=.045, lean=10., stoop=(17., 0., 0.), head=(-16., 0., 0.), sway=.020, bounce=.004,
+                twist=2.5, heel=5., toe=13., arm=5., width=.095)
+
+
+def Snow(b, S):
+    return gait(b, S, 'Snow', 42, .88 * S['step'], duty=.62, lift=.15, crouch=.035, lean=8., stoop=(3., 0., 0.), head=(3., 0., 0.), sway=.024, bounce=.014, twist=3.,
+                toe=20., arm=9., width=.105, flat=1.)
+
+
+# ---------------------------------------------------------------- seated
+
+def seat(b, S, top=SEAT):
+    """Fit the seated hips once: how far behind and how high the hip joints are, so that the body presses 18 mm into the seat."""
+    if not hasattr(b, 'seat_fit'):
+        thigh = b.feet['l']['upper']
+        back = thigh - .02
+        rise, pose = .095, None
+        joints = [b.rig.ids[f'{n}_{t}'] for n in ('thigh', 'thigh_twist_01', 'thigh_twist_02') for t in 'lr'] + [b.rig.ids['pelvis']]
+        near = [(q, (np.isin(q.ids, joints) * q.w).sum(axis=1) > .6) for q in (b.person.parts['Body'], b.person.parts['Garments'])]
+        for _ in range(4):
+            b.solve(_sitting(b, S, back, top + rise))
+            w = b.world()
+            points = np.concatenate([q.posed(w)[mine] for q, mine in near])
+            under = []
+            for t in 'lr':
+                hip = b.rig.posed('thigh_' + t)
+                on = (np.linalg.norm(points[:, :2] - hip[:2] + (0., .03), axis=1) < .05) & (points[:, 2] < hip[2]) & (points[:, 2] > hip[2] - .17)
+                if on.any():
+                    under.append(np.percentile(points[on][:, 2], 10.))
+            if not under:
+                break
+            rise = np.clip(rise + top - .02 - np.mean(under), .07, .15)
+        b.seat_fit = back, top + rise, back + .035
+    return b.seat_fit
+
+
+def sitting(b, S, back, high):
+    """The seated pose. The same settings give the same pose, so the slow fit of the hands runs once."""
+    name = back, high, bool(S.get('_bare')), S['seat_tilt'], S['seat_back']
+    known = b.__dict__.setdefault('sat', {})
+    if name not in known:
+        known[name] = rested(b, S, _sitting(b, S, back, high)) if hasattr(b, 'seat_fit') else _sitting(b, S, back, high)
+    found = known[name]
+    return replace(found, hands=dict(found.hands), feet=dict(found.feet), roll=dict(found.roll), knees=dict(found.knees), free=dict(found.free),
+                   shrug=dict(found.shrug), swing=dict(found.swing))
+
+
+def _sitting(b, S, back, high):
+    hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])
+    out = Pose(hips=(over_feet(b), -back - (b.centre[1] - hip[1]), high - hip[2]), tilt=(S['seat_tilt'], 0., 0.), back=(S['seat_back'], 0., 0.))
+    for t in 'lr':
+        out.feet[t] = stood(b, t, S['seat_apart'], 0.)
+        out.knees[t] = (.18, 1., .35)
+        out.hands[t] = lap(S, t)
+    return out
+
+
+SEATED = ('SitDown', 'Sit', 'StandUp', 'Eat', 'SitDownBare', 'SitBare', 'StandUpBare')
+ABED = ('LieDown', 'Sleep', 'GetUp')
+
+
+def top_of(b, name):
+    """The seat or bed that a move uses, in the clip's space, or None. Stools are .34 square, plank beds .95 by 2.0."""
+    S = settings(b.person.i)
+    if name in SEATED:
+        _, _, middle = seat(b, S)
+        return Top(b.centre[0], b.centre[1] + middle, SEAT, .17, .17)
+    if name in ABED:
+        back, _, _ = seat(b, S)
+        return Top(b.centre[0] + S['lie'] * S['bed_shift'], b.centre[1] + back - .13 + .475, BED, 1., .475)
+    return None
+
+
+ON_KNEE = Reach(at=(.0, -.13, .105), fingers=(-.25, 1., -.12), palm=(0., -.12, -1.), elbow=(.7, -.5, -.6), space='knee', grip='rest')
+
+
+def lap(S, t):
+    if S['lap'] and t in S['lap']:
+        return S['lap'][t]
+    if t == S['pole']:
+        return HOLD_FLOOR
+    if (t in S['hold'] or t in S['on_hips']) and not S.get('_bare'):
+        return keep(S, t)
+    return ON_KNEE
+
+
+def short(b, pose, t):
+    """How far a hand is from its goal, in metres."""
+    b.solve(pose)
+    return b.short['hand_' + t]
+
+
+def bent(b, pose, t, spare=.955):
+    """How straight an arm is: distance from shoulder to wrist as a share of its length, minus the share wanted."""
+    b.solve(pose)
+    reach = np.linalg.norm(b.rig.posed('hand_' + t) - b.rig.posed('upperarm_' + t)) + b.short['hand_' + t]
+    return reach / b.arm - spare
+
+
+def rested(b, S, pose):
+    """Slide a hand on the thigh towards the hip until the elbow is a little bent."""
+    for t in 'lr':
+        if pose.hands[t] is not ON_KNEE:
+            continue
+        for back in np.arange(.10, .40, .02):
+            pose.hands[t] = replace(ON_KNEE, at=(ON_KNEE.at[0], -float(back), ON_KNEE.at[2] + .06 * float(back - .10)))
+            if bent(b, pose, t) < 0.:
+                break
+    return pose
+
+
+def goals(pose, **more):
+    """A Pose as key goals, for Track.at()."""
+    out = dict(hips=pose.hips, tilt=pose.tilt, back=pose.back, head=pose.head)
+    for t in 'lr':
+        out.update({f'{n}_{t}': getattr(pose, n)[t] for n in ('feet', 'roll', 'hands')})
+        if pose.knees[t] is not None:
+            out[f'knees_{t}'] = pose.knees[t]
+    return {**out, **more}
+
+
+def standing(b, S):
+    return Pose(hands={t: keep(S, t) for t in 'lr'})
+
+
+def SitDown(b, S):
+    back, high, _ = seat(b, S)
+    end = sitting(b, S, back, high)
+    start = standing(b, S)
+    k = Track()
+    low = np.array(end.hips)
+    # The seat is fitted for the settings at hand, so bare and laden sitting share it.
+    # Feet first find their place, then the hips go back before they go down, with the chest forward to stay in balance.
+    k.at(0., hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.16, through=True, hips=(.8 * low[0], -.02, -.03), tilt=(4., 0., 0.), back=(5., 0., 0.), head=(6., 0., 0.))
+    k.at(.52, through=True, hips=(low[0], .62 * low[1], .42 * low[2]), tilt=(17., 0., 0.), back=(15., 0., 0.), head=(-4., 0., 0.))
+    k.at(.80, through=True, hips=tuple(low + (0., .01, .006)), tilt=(5., 0., 0.), back=(13., 0., 0.), head=(-4., 0., 0.))
+    k.at(1., hips=tuple(low), tilt=end.tilt, back=end.back, head=end.head)
+    for t, (a, c) in dict(l=(.0, .12), r=(.10, .22)).items():
+        k.at(a, **{f'feet_{t}': (0., 0., 0.)}).at(.5 * (a + c), through=True, **{f'feet_{t}': tuple(.5 * np.array(end.feet[t]) + (0., 0., .035))})
+        k.at(c, **{f'feet_{t}': end.feet[t]})
+        k.at(.1, **{f'hands_{t}': start.hands[t]}).at(.92, **{f'hands_{t}': end.hands[t]})
+        k.at(0., **{f'knees_{t}': (.12, 1., .1)}).at(.5, **{f'knees_{t}': end.knees[t]})
+    plant = {'l': [(.12, 1.)], 'r': [(0., .10), (.22, 1.)]}
+    return Clip('SitDown', 54, k.pose, plant=plant)
+
+
+def StandUp(b, S):
+    back, high, _ = seat(b, S)
+    end, start = sitting(b, S, back, high), standing(b, S)
+    low = np.array(end.hips)
+    k = Track()
+    k.at(0., hips=tuple(low), tilt=end.tilt, back=end.back, head=end.head)
+    k.at(.26, through=True, hips=tuple(low + (0., .035, .0)), tilt=(10., 0., 0.), back=(22., 0., 0.), head=(-12., 0., 0.))
+    k.at(.55, through=True, hips=(low[0], .42 * low[1], .42 * low[2]), tilt=(16., 0., 0.), back=(14., 0., 0.), head=(-6., 0., 0.))
+    k.at(.84, through=True, hips=(.6 * low[0], -.01, -.025), tilt=(3., 0., 0.), back=(3., 0., 0.), head=(0., 0., 0.))
+    k.at(1., hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
+    for t, (a, c) in dict(l=(.76, .87), r=(.87, .98)).items():
+        k.at(a, **{f'feet_{t}': end.feet[t]}).at(.5 * (a + c), through=True, **{f'feet_{t}': tuple(.5 * np.array(end.feet[t]) + (0., 0., .035))})
+        k.at(c, **{f'feet_{t}': (0., 0., 0.)})
+        k.at(.12, **{f'hands_{t}': end.hands[t]}).at(.9, **{f'hands_{t}': start.hands[t]})
+        k.at(.5, **{f'knees_{t}': end.knees[t]}).at(1., **{f'knees_{t}': (.12, 1., .1)})
+    return Clip('StandUp', 50, k.pose, plant={'l': [(0., .76), (.87, 1.)], 'r': [(0., .87), (.98, 1.)]})
+
+
+def Sit(b, S):
+    back, high, _ = seat(b, S)
+
+    def pose(t):
+        out = sitting(b, S, back, high)
+        air, ease_ = breath(t, 2), np.sin(2 * np.pi * t)
+        out.back = (S['seat_back'] - 1.2 * air, .8 * ease_, 0.)
+        out.head = (1. * air, -.6 * ease_, 2. * ease_)
+        out.shrug = {'l': (1. * air, 0.), 'r': (1. * air, 0.)}
+        out.lag = (t, .6)
+        return out
+    return Clip('Sit', 120, pose, loop=True)
+
+
+def upright(b, up, about, ahead=-Y):
+    """Axes of a thing that stands level, its own -Y towards `ahead`."""
+    z = unit(up)
+    y = -unit(ahead - z * (ahead @ z))
+    return np.stack((np.cross(y, z), y, z), axis=1)
+
+
+def meal(b, t=0.):
+    """Bowl on the left hand, chopsticks in the right."""
+    w, rig = b.rig.world(), b.rig
+    left, right = b.hand['l'], b.hand['r']
+    m = w[rig.ids['hand_l']]
+    up = unit(.75 * Z + .25 * (m[:3, :3] @ left.palm))
+    at = m[:3, :3] @ left.point(1.12, .02, .42) + m[:3, 3] + .026 * up
+    n = w[rig.ids['hand_r']]
+    place, way, _ = STICKS
+    along = n[:3, :3] @ right.direction(*way)
+    grip = n[:3, :3] @ right.point(*place) + n[:3, 3]
+    return {'ik_hand_l': frame_motion(rig, 'ik_hand_l', upright(b, up, None), at),
+            'ik_hand_r': frame_motion(rig, 'ik_hand_r', upright(b, n[:3, :3] @ right.side, None, along), grip)}
+
+
+def Eat(b, S):
+    S = bare(S)
+    back, high, _ = seat(b, S)
+    base = sitting(b, S, back, high)
+    bowl = lambda up: Reach(at=(-.10, .56, -.42 + up), fingers=(-.72, .62, .12), palm=(.0, -.08, 1.), elbow=(.6, -.2, -1.), grip=CUP)
+    at_bowl = lambda x, y: Reach(at=(.10 + x, .56 + y, -.33), fingers=(-.60, .55, -.42), palm=(-.62, .1, -.62), elbow=(.8, -.2, -.8), grip=PEN, tool=STICKS)
+    at_lips = Reach(at=(.004, .012, -.004), fingers=(-.80, -.16, .34), palm=(-.35, -.86, -.12), elbow=(1., .15, -.75), space='mouth', grip=PEN, tool=STICKS)
+    k = Track(1.)
+    k.at(0., hands_r=at_bowl(0., 0.), hands_l=bowl(0.), head=(13., 0., 3.), back=(S['seat_back'] + 5., 0., 0.))
+    k.at(.07, hands_r=at_bowl(.03, .02)).at(.14, hands_r=at_bowl(-.02, 0.))
+    k.at(.34, hands_r=at_lips, hands_l=bowl(.06), head=(8., 0., 1.), back=(S['seat_back'] + 8., 0., 0.))
+    k.at(.42, hands_r=at_lips, hands_l=bowl(.06), head=(6., 0., 1.), back=(S['seat_back'] + 7., 0., 0.))
+    k.at(.64, hands_r=at_bowl(0., 0.), hands_l=bowl(0.), head=(5., 0., 0.), back=(S['seat_back'] + 3., 0., 0.))
+
+    def pose(t):
+        out = k.pose(t)
+        out.hips, out.tilt, out.feet, out.knees = base.hips, base.tilt, base.feet, base.knees
+        chew = np.sin(2 * np.pi * 9 * t) * (.45 < t < .8)
+        out.head = (out.head[0] + .5 * chew, out.head[1], out.head[2])
+        out.lag = (t, .5)
+        return out
+    return Clip('Eat', 126, pose, loop=True, aside=True, carry={'ik_hand_l': 'Bowl', 'ik_hand_r': 'Chopsticks'}, things=meal)
+
+
+# ---------------------------------------------------------------- lying
+
+def side(S):
+    """The hand on the bed when the person lies on that side, and the one on top."""
+    under = 'l' if S['lie'] > 0 else 'r'
+    return under, other(under)
+
+
+def lying(b, S):
+    """On the side, knees drawn up, head on the bolster. Pose before it is laid down, as if standing on air."""
+    under, over = side(S)
+    s = SIDES[under]
+    out = Pose(back=(14., 0., 0.), head=(8., s * 10., 0.))
+    ankle = b.leg
+    for t in 'lr':
+        up = t == over
+        x, _, _ = stood(b, t, .095, 0.)
+        out.feet[t] = (x + SIDES[t] * (-.03 if up else 0.), -.17 - (.04 if up else -.02), .30 + (.05 if up else 0.))
+        out.roll[t] = (30., 0.)
+        out.free[t] = .7
+        out.knees[t] = (-.05 if up else .05, 1., -.1)
+    out.hands[under] = Reach(at=(.16, .40, .30), fingers=(-.35, .1, 1.), palm=(-1., .1, -.3), elbow=(.35, 1., -.3), grip='easy')
+    out.hands[over] = Reach(at=(.02, .55, -.28), fingers=(-1., .35, -.12), palm=(-.35, -.25, -1.), elbow=(.7, .6, -.7), grip='easy')
+    return out
+
+
+def bed(b, S, top=BED):
+    """Fit the lying figure: shoulder and hip press 20 mm into the bed, the body lies in the middle of it."""
+    if not hasattr(b, 'bed_fit'):
+        pose, high = lying(b, S), 0.
+        for _ in range(3):
+            pose.lay = (S['lie'] * 90., 0., (0., 0., high))
+            b.solve(pose)
+            points = b.person.parts['Body'].posed(b.world())
+            hip = .5 * (b.rig.posed('thigh_l') + b.rig.posed('thigh_r'))
+            chest = b.rig.posed('spine_05')
+            trunk = (abs(points[:, 1] - hip[1]) < .3) & ((points[:, 0] - hip[0]) * S['lie'] > -.12) & ((points[:, 0] - chest[0]) * S['lie'] < .10)
+            high += top - .02 - np.percentile(points[trunk][:, 2], .5)
+        b.bed_fit = high
+    return b.bed_fit
+
+
+def Sleep(b, S):
+    if S['doze']:
+        return doze(b, S)
+    high = bed(b, S)
+    _, _, middle = seat(b, S)
+
+    def pose(t):
+        out = lying(b, S)
+        air = breath(t, 2)
+        out.back = (14. - 1.5 * air, 0., 0.)
+        out.shrug = {'l': (1.4 * air, 0.), 'r': (1.4 * air, 0.)}
+        out.lay = (S['lie'] * 90., 0., on_bed(b, S, high))
+        return out
+    return Clip('Sleep', 150, pose, loop=True, aside=True, plant={'l': [], 'r': []})
+
+
+def on_bed(b, S, high):
+    """From the standing hips to the middle of the bed: the person sat down on its long edge first. The bed is .95 wide."""
+    back, _, _ = seat(b, S)
+    hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])
+    return 0., -(back + .30) - (b.centre[1] - hip[1]), high
+
+
+def LieDown(b, S):
+    if S['doze']:
+        return replace(SitDown(b, bare(S)), aside=True)
+    high = bed(b, S)
+    back, seat_high, _ = seat(b, S)
+    down, up, flat = SitDown(b, S), standing(b, S), lying(b, S)
+    end = sitting(b, bare(S), back, seat_high)
+    under, over = side(S)
+    hip = .5 * (b.at['thigh_l'] + b.at['thigh_r'])
+    bx, by, bz = on_bed(b, S, high)
+    sat = np.array(end.hips)
+    k = Track()
+    # Seated on the edge. The near hand goes down to the mattress, the trunk follows it, and the legs come up behind.
+    k.at(0., **goals(end, lay=(0., 0., (0., 0., 0.))))
+    prop = Reach(at=(.62, .22, -.62), fingers=(.55, .8, -.1), palm=(.1, 0., -1.), elbow=(.6, -.7, -.2), grip='open')
+    k.at(.28, through=True, lay=(S['lie'] * 26., 0., (0., -.03, .0)), **{f'hands_{under}': prop})
+    k.at(.55, through=True, lay=(S['lie'] * 62., 0., (0., -.14, .02)), **{f'hands_{under}': replace(prop, at=(.50, .45, -.35))})
+    final = goals(flat)
+    k.at(1., lay=(S['lie'] * 90., 0., (0., by - sat[1], bz - sat[2])), hips=end.hips)
+    for name in ('tilt', 'back', 'head'):
+        k.at(.35, **{name: goals(end)[name]}).at(.95, **{name: final[name]})
+    for t, late in ((over, .06), (under, 0.)):
+        # Feet leave the floor once the trunk is halfway down. Their goals are written for standing hips, so take the seat off again.
+        raised = np.array(flat.feet[t]) + (sat[0], sat[1], sat[2])
+        k.at(.30 + late, **{f'feet_{t}': end.feet[t], f'roll_{t}': (0., 0.), f'free_{t}': 0.})
+        k.at(.62 + late, through=True, **{f'feet_{t}': tuple(.45 * np.array(end.feet[t]) + .55 * raised + (0., .06, .03))})
+        k.at(.93 + late, **{f'feet_{t}': tuple(raised), f'roll_{t}': flat.roll[t], f'free_{t}': .7})
+        k.at(.45, **{f'knees_{t}': end.knees[t]}).at(.95, **{f'knees_{t}': flat.knees[t]})
+    k.at(.40, **{f'hands_{over}': end.hands[over]}).at(.95, **{f'hands_{over}': flat.hands[over], f'hands_{under}': flat.hands[under]})
+    return Clip('LieDown', 78, k.pose, aside=True, plant={'l': [(0., .28)], 'r': [(0., .28)]})
+
+
+def GetUp(b, S):
+    if S['doze']:
+        return replace(StandUp(b, bare(S)), aside=True)
+    there = LieDown(b, S)
+    return Clip('GetUp', 72, lambda t: there.pose(1. - ease(t) * .35 - .65 * t), aside=True, plant={'l': [(.75, 1.)], 'r': [(.75, 1.)]})
+
+
+def doze(b, S):
+    """Sits on the bed's edge with the head sunk and the hat over the eyes."""
+    S = bare(S)
+    back, high, _ = seat(b, S)
+
+    def pose(t):
+        out = sitting(b, S, back, high)
+        air = breath(t, 2)
+        out.back = (S['seat_back'] + 15. - 1.6 * air, 1.5, 0.)
+        out.head = (22. + 1. * air, 3., 0.)
+        return out
+    return Clip('Sleep', 150, pose, loop=True, aside=True)
+
+
+# ---------------------------------------------------------------- standing actions
+
+def Work(b, S):
+    """The trade. cast/pNN.py replaces this with what the person really does."""
+    def pose(t):
+        out = standing(b, S)
+        a = np.sin(2 * np.pi * t)
+        out.hips, out.back, out.head = (.012 * a, 0., -.002 * a * a), (4. + 2. * breath(t), 0., 3. * a), (6., 0., -2. * a)
+        return out
+    return Clip('Work', 90, pose, loop=True)
+
+
+GROUND = (0., .42, .135)                   # the bundle on the floor, its middle (out, ahead, up)
+
+
+def crouch(b, c, lean=0., yaw=0., side=0.):
+    """A stoop between 0, upright, and 1, a deep squat with the chest over the knees. The hips go back as they go down."""
+    return dict(hips=(over_feet(b) + side, -.06 - .20 * c, -(.10 + .50 * c) * b.leg), tilt=(8. + 22. * c, lean, .4 * yaw), back=(12. + 40. * c, 1.2 * lean, yaw),
+                head=(-6. - 22. * c, 0., 0.))
+
+
+def deep(b, hands, limit=.004, knees=(.55, 1., .2), **bent_):
+    """The least stoop from which all these hands reach their goals: {'l': Reach, ...}."""
+    c = 0.
+    for c in np.arange(.1, 1.31, .06):
+        pose = Pose(**crouch(b, float(c), **bent_), hands={**{t: HANG for t in 'lr'}, **hands}, knees={t: knees for t in 'lr'})
+        b.solve(pose)
+        if all(b.short['hand_' + t] < limit for t in hands):
+            break
+    return crouch(b, float(c), **bent_)
+
+
+def lifting(b, S):
+    """Both arms round the bundle, from the ground to the chest. Returns a Track over 0 to 1."""
+    S = bare(S)
+    low = {t: Reach(at=(.215, GROUND[1], .10), fingers=(-.25, .75, -.62), palm=(-1., .05, .12), elbow=(1., -.2, .1), space='floor', grip='rest') for t in 'lr'}
+    k = Track()
+    k.at(0., hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
+    stoop = deep(b, low)
+    k.at(.40, **stoop).at(.50, **stoop)
+    k.at(1., hips=(0., -.01, -.008), tilt=(-1., 0., 0.), back=(-3., 0., 0.), head=(0., 0., 0.))
+    for t in 'lr':
+        k.at(0., **{f'hands_{t}': keep(S, t)}).at(.22, through=True, **{f'hands_{t}': Reach(at=(.52, .55, -.60), fingers=(-.1, .8, -.6), palm=(-1., 0., 0.), elbow=(.8, -.4, -.6), grip='open')})
+        k.at(.40, **{f'hands_{t}': low[t]}).at(.50, **{f'hands_{t}': low[t]}).at(.95, **{f'hands_{t}': ROUND[t]})
+        k.at(0., **{f'knees_{t}': (.15, 1., .1)}).at(.4, **{f'knees_{t}': (.55, 1., .2)}).at(1., **{f'knees_{t}': (.15, 1., .1)})
+        k.at(0., **{f'feet_{t}': (0., 0., 0.)})
+        k.at(0., **{f'roll_{t}': (0., 0.)})
+    return k
+
+
+def lifted(b, t):
+    """The bundle: on the ground, then between the hands, then in the arms."""
+    rest = frame_motion(b.rig, 'ik_hand_gun', np.eye(3), b.centre + (GROUND[0], -GROUND[1], GROUND[2]))
+    up = bundle_in_arms(b)['ik_hand_gun']
+    s = ease((t - .47) / .48)
+    if s <= 0.:
+        return {'ik_hand_gun': rest}
+    both = .5 * (b.palm_at('l') + b.palm_at('r'))
+    r = up[:3, :3] if s >= 1. else turn(X, 0.) @ _part(up[:3, :3], s)
+    head = b.rig.at('ik_hand_gun')
+    a, c = rest[:3, :3] @ head + rest[:3, 3], up[:3, :3] @ head + up[:3, 3]
+    ride = both + (0., 0., .035)                    # between the palms on the way
+    mid = (1. - s) * a + s * c
+    pull = np.sin(np.pi * s)
+    return {'ik_hand_gun': frame_motion(b.rig, 'ik_hand_gun', r, (1. - pull) * mid + pull * ride)}
+
+
+def _part(r, s):
+    from pose_rig import share_of
+    return share_of(r, s)
+
+
+def PickUp(b, S):
+    k = lifting(b, S)
+    return Clip('PickUp', 66, k.pose, aside=True, carry={'ik_hand_gun': 'Bundle'}, things=lifted)
+
+
+def PutDown(b, S):
+    k = lifting(b, S)
+    return Clip('PutDown', 66, lambda t: k.pose(1. - t), aside=True, carry={'ik_hand_gun': 'Bundle'}, things=lambda b, t: lifted(b, 1. - t))
+
+
+def broom(b, t=0.):
+    """The shaft runs through both fists, upper hand at the grip."""
+    a, c = b.palm_at('r'), b.palm_at('l')
+    down = unit(c - a)
+    return {'ik_hand_gun': frame_motion(b.rig, 'ik_hand_gun', upright(b, -down, None), a)}
+
+
+def Sweep(b, S):
+    def pose(t):
+        a, lead = np.sin(2 * np.pi * t), np.sin(2 * np.pi * t + .5)
+        fist = dict(grip='fist', curl=.80)
+        out = Pose(hips=(over_feet(b) + .02 * a, -.02, -.035), tilt=(6., 0., -5. * a), back=(13., 0., -11. * lead), head=(12., 0., 8. * lead), lag=(t, 1.5))
+        out.hands['r'] = Reach(at=(.02 - .06 * a, .42, -.18), fingers=(-.85, .45, .25), palm=(-.35, -.80, -.45), elbow=(1., -.1, -.4), **fist)
+        out.hands['l'] = Reach(at=(.10 - .20 * a, .62, -.72), fingers=(-.80, .50, -.30), palm=(-.40, -.75, .50), elbow=(.9, -.4, -.6), **fist)
+        return out
+    return Clip('Sweep', 60, pose, loop=True, aside=True, carry={'ik_hand_gun': 'Broom'}, things=broom)
+
+
+def action(b, S, name, frames, keys, back=(), head=(), hips=(), **clip):
+    """One free hand does something and returns. keys: [(t, Reach)]. The other hand stays as in the stance."""
+    t_ = S['free']
+    k = Track().at(0., **{f'hands_{t_}': keep(S, t_)})
+    for t, r in keys:
+        k.at(t, **{f'hands_{t_}': r})
+    if keys[-1][0] < 1. and not clip.pop('stays', False):
+        k.at(1., **{f'hands_{t_}': keep(S, t_)})
+    for part, rows in (('back', back), ('head', head), ('hips', hips)):
+        if rows:
+            k.at(0., **{part: (0., 0., 0.)})
+            for t, v in rows:
+                k.at(t, **{part: v})
+            if rows[-1][0] < 1.:
+                k.at(1., **{part: (0., 0., 0.)})
+    k.at(0., **{f'hands_{other(t_)}': keep(S, other(t_))})
+    return Clip(name, frames, k.pose, **clip)
+
+
+def at_door(b, S, out, ahead, up=1.05, **kw):
+    """A palm at door height, given as chest units from the measured shoulder height."""
+    high = .5 * (b.at['upperarm_l'] + b.at['upperarm_r'])[2]
+    return Reach(at=(out, ahead, (up - high) / b.arm), grip=S['free_grip'] if S['free_grip'] != 'open' else 'rest', **kw)
+
+
+def within(b, S, out, ahead, back=0., **kw):
+    """A hand at door height, no farther than a nearly straight arm reaches."""
+    t = S['free']
+    while ahead > .4 and bent(b, Pose(back=(back, 0., 0.), hands={t: at_door(b, S, out, ahead, **kw), other(t): HOLD}), t, .97) > 0.:
+        ahead -= .02
+    return at_door(b, S, out, ahead, **kw)
+
+
+def DoorPush(b, S):
+    flat = dict(fingers=(-.12, .30, 1.), palm=(0., 1., -.25), elbow=(.7, -.5, -.8))
+    s = SIDES[S['free']]
+    far = within(b, S, .22, .92, 8., **flat)
+    near = replace(far, at=(.26, far.at[1] - .20, far.at[2]))
+    return action(b, S, 'DoorPush', 48, [(.30, near), (.38, near), (.68, far)], back=[(.35, (3., 0., 0.)), (.68, (8., 0., s * -7.))], head=[(.4, (2., 0., 0.))])
+
+
+def DoorPull(b, S):
+    hook = dict(fingers=(-.55, .85, .1), palm=(-.75, -.45, 0.), elbow=(.7, -.6, -.6))
+    s = SIDES[S['free']]
+    far = within(b, S, .26, .88, 6., **hook)
+    near = replace(far, at=(.42, far.at[1] - .38, far.at[2]))
+    return action(b, S, 'DoorPull', 52, [(.30, far), (.40, far), (.72, near)], back=[(.35, (6., 0., 0.)), (.72, (-3., 0., s * 9.))], head=[(.4, (2., 0., 0.))])
+
+
+def DoorSlide(b, S):
+    edge = dict(fingers=(-.2, .95, .3), palm=(1., .2, 0.), elbow=(.8, -.5, -.6))
+    s = SIDES[S['free']]
+    start, end = within(b, S, .10, .80, 4., **edge), within(b, S, .74, .66, 3., **edge)
+    return action(b, S, 'DoorSlide', 52, [(.28, start), (.38, start), (.74, end)], back=[(.35, (4., 0., s * -3.)), (.74, (3., s * 3., s * 8.))])
+
+
+def GestureOut(b, S):
+    """An open hand sweeps towards the way out and stays there, beating once, while the head bids the visitor go."""
+    t_ = S['free']
+    s = SIDES[t_]
+    ready = Reach(at=(.10, .55, -.25), fingers=(-.25, .85, .35), palm=(-.5, .1, .85), elbow=(.6, -.4, -1.), grip=S['free_grip'])
+    show = lambda a: Reach(at=(.80 + a, .56, -.13), fingers=(.80, .58, .10), palm=(-.35, .35, .87), elbow=(.4, -.6, -1.), grip=S['free_grip'])
+    k = Track(1.)
+    k.at(0., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.16, **{f'hands_{t_}': ready}, head=(-3., 0., 0.))
+    k.at(.34, **{f'hands_{t_}': show(0.)}, back=(3., 0., s * 9.), head=(4., 0., s * 6.))
+    k.at(.46, **{f'hands_{t_}': show(-.10)}, head=(-2., 0., s * -4.))
+    k.at(.56, **{f'hands_{t_}': show(.02)}, back=(4., 0., s * 10.), head=(5., 0., s * 6.))
+    k.at(.74, **{f'hands_{t_}': show(0.)}, back=(3., 0., s * 9.), head=(0., 0., s * -4.))
+    k.at(.97, hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.))
+    return Clip('GestureOut', 108, k.pose, loop=True)
+
+
+KIND = {**dict.fromkeys((1, 2, 3, 6, 7, 19, 20), 'labour'), **dict.fromkeys((5, 8, 12, 13, 14, 21), 'shop'), **dict.fromkeys((9, 10, 11), 'office'),
+        **dict.fromkeys((15, 16), 'fighter'), **dict.fromkeys((17, 18), 'house'), 22: 'shrine', 23: 'watch', 24: 'watch', 4: 'den'}
+
+
+def nod(b, S, frames, deep, back=0., hold=.0, yaw=0.):
+    k = Track()
+    k.at(0., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.), hips=(0., 0., 0.), tilt=(0., 0., 0.))
+    k.at(.38, back=(back, 0., 0.), head=(deep, 0., yaw), hips=(0., -.0011 * back, -.0003 * back), tilt=(.25 * back, 0., 0.))
+    k.at(.46 + hold, back=(back, 0., 0.), head=(deep, 0., yaw), hips=(0., -.0011 * back, -.0003 * back), tilt=(.25 * back, 0., 0.))
+    k.at(1., back=(0., 0., 0.), head=(0., 0., 0.), hips=(0., 0., 0.), tilt=(0., 0., 0.))
+    return Clip('Salute', frames, k.pose)
+
+
+def Salute(b, S):
+    kind = KIND[b.person.i]
+    if kind == 'labour':
+        return nod(b, S, 36, 19., 3.)
+    if kind == 'shop':
+        return nod(b, S, 60, 8., 24., .08)
+    if kind == 'office':
+        return nod(b, S, 54, 13., 6., .10)
+    if kind == 'house':
+        return nod(b, S, 66, 10., 27., .10)
+    if kind == 'fighter':
+        return fist_and_palm(b, S)
+    if kind == 'shrine':
+        return joined_palms(b, S)
+    if kind == 'watch':
+        return raised_hand(b, S)
+    return shy(b, S)
+
+
+def fist_and_palm(b, S):
+    """Right fist against the left palm before the chest, elbows round, a short bow of the head. A staff stays in the fist."""
+    k = Track()
+    pole = bool(S['pole'])
+    fist = Reach(at=(-.02, .62, -.13), fingers=(-.86, .12, .20), palm=(-.30, -.95, 0.), elbow=(1., .1, -.35), grip='fist')
+    if pole:
+        fist = Reach(shift=(-.24, .02, .10), spin=(0., 0., -28.), elbow=(1., .1, -.45))
+    cover = Reach(at=(.015, .66, -.12), fingers=(-.45, .05, .90), palm=(-.72, -.68, -.1), elbow=(1., .1, -.35), grip='open')
+    k.at(0., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.34, hands_l=cover, hands_r=fist, back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.50, back=(10., 0., 0.), head=(7., 0., 0.)).at(.60, back=(10., 0., 0.), head=(7., 0., 0.))
+    k.at(.70, hands_l=cover, hands_r=fist)
+    k.at(1., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.))
+    return Clip('Salute', 78, k.pose)
+
+
+def joined_palms(b, S):
+    t_ = S['free']
+    palm = Reach(at=(.02, .56, -.10), fingers=(-.05, .35, 1.), palm=(-1., 0., 0.), elbow=(1., 0., -.7), grip='open')
+    k = Track()
+    k.at(0., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.32, hands_l=palm, hands_r=palm, back=(1., 0., 0.), head=(0., 0., 0.))
+    k.at(.50, back=(20., 0., 0.), head=(8., 0., 0.)).at(.62, back=(20., 0., 0.), head=(8., 0., 0.))
+    k.at(.74, hands_l=palm, hands_r=palm)
+    k.at(1., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.))
+    return Clip('Salute', 84, k.pose)
+
+
+def raised_hand(b, S):
+    up = Reach(at=(.46, .42, .12), fingers=(.10, .10, 1.), palm=(-.1, 1., 0.), elbow=(.8, -.1, -1.), grip='open')
+    return action(b, S, 'Salute', 60, [(.36, up), (.60, up)], head=[(.40, (7., 0., 0.)), (.5, (7., 0., 0.))], back=[(.36, (1., 0., 0.)), (.6, (1., 0., 0.))])
+
+
+def shy(b, S):
+    """Eyes away, one shoulder up."""
+    s = SIDES[S['free']]
+    k = Track().at(0., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), back=(0., 0., 0.), head=(0., 0., 0.), shrug_l=(0., 0.), shrug_r=(0., 0.))
+    k.at(.35, back=(5., 0., s * -9.), head=(12., 0., s * -26.), shrug_l=(7., 4.), shrug_r=(4., 2.)).at(.6, back=(5., 0., s * -9.), head=(12., 0., s * -26.), shrug_l=(7., 4.), shrug_r=(4., 2.))
+    k.at(1., back=(0., 0., 0.), head=(0., 0., 0.), shrug_l=(0., 0.), shrug_r=(0., 0.))
+    return Clip('Salute', 60, k.pose)
+
+
+def stumble(b, S, name, ahead, left):
+    """Thrown off balance. The game moves the body and sets the feet. The free arm flies up and out, the other clings to its load."""
+    t_ = S['free']
+    s = SIDES[t_]
+    fly = Reach(at=(.78, .55 if ahead >= 0 else .30, .02), fingers=(.55, .75, .25), palm=(.1, .55, -.85), elbow=(.6, -.6, -.6), grip=S['free_grip'])
+    k = Track()
+    k.at(0., hands_l=keep(S, 'l'), hands_r=keep(S, 'r'), hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.18, through=True, hips=(.03 * left, .05 * ahead, -.045), tilt=(10. * ahead, -7. * -left, 0.), back=(-9. * ahead, 6. * left, 0.), head=(-13. * ahead, -4. * left, 0.))
+    k.at(.38, through=True, hips=(.02 * left, .03 * ahead, -.075), tilt=(9. * ahead + 3., 4. * left, 0.), back=(14. * ahead + 6., -7. * left, 0.), head=(-4., 0., 0.))
+    k.at(.66, through=True, hips=(0., 0., -.03), tilt=(2., 0., 0.), back=(5., 0., 0.), head=(-3., 0., 0.))
+    k.at(1., hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(.24, **{f'hands_{t_}': fly}).at(.42, **{f'hands_{t_}': replace(fly, at=(.70, .50, -.20))}).at(.95, **{f'hands_{t_}': keep(S, t_)})
+    return Clip(name, 42, k.pose, plant={'l': [], 'r': []})
+
+
+# ---------------------------------------------------------------- with load and tools put away
+
+def Rest(b, S):
+    """Stands with free arms and breathes, the weight going from one leg to the other."""
+    S = bare(S)
+
+    def pose(t):
+        a, air = np.sin(2 * np.pi * t), breath(t, 2)
+        out = standing(b, S)
+        out.hips, out.tilt = (.012 * a, 0., -.002 * a * a), (0., .7 * a, 0.)
+        out.back, out.head, out.lag = (-1.1 * air, -.7 * a, 0.), (.7 * air, 0., 1.5 * a), (t, .8)
+        return out
+    return Clip('Rest', 120, pose, loop=True, aside=True)
+
+
+def WalkBare(b, S):
+    S = bare(S)
+    return gait(b, S, 'WalkBare', 34, S['step'], aside=True, arm=16.)
+
+
+def SitDownBare(b, S): return replace(SitDown(b, bare(S)), aside=True)          # noqa: E704
+def SitBare(b, S): return replace(Sit(b, bare(S)), aside=True)                  # noqa: E704
+def StandUpBare(b, S): return replace(StandUp(b, bare(S)), aside=True)          # noqa: E704
+
+
+THINGS = dict(Left='ik_hand_l', Right='ik_hand_r', Load='ik_hand_gun')
+
+
+def own_points(b, which):
+    """Bind points of a thing, and the joints and weights that carry them."""
+    from things import mask
+    rows = [(q.v[m], q.ids[m], q.w[m]) for n, q in b.person.parts.items() for m in [mask(b.person, n, which)] if m.any()]
+    return [np.concatenate(k) for k in zip(*rows)] if rows else None
+
+
+def rigid(a, c):
+    """The motion that brings points a onto points c best."""
+    ma, mc = a.mean(axis=0), c.mean(axis=0)
+    u, _, vt = np.linalg.svd((a - ma).T @ (c - mc))
+    r = vt.T @ np.diag((1., 1., np.sign(np.linalg.det(vt.T @ u.T)))) @ u.T
+    m = np.eye(4)
+    m[:3, :3], m[:3, 3] = r, mc - r @ ma
+    return m
+
+
+def on_floor(points, r, at, high=0.):
+    """The motion that sets a thing down, turned by r, with its middle over `at`."""
+    p = points @ r.T
+    m = np.eye(4)
+    m[:3, :3] = r
+    m[:3, 3] = (at[0] - .5 * (p[:, 0].min() + p[:, 0].max()), at[1] - .5 * (p[:, 1].min() + p[:, 1].max()), high - p[:, 2].min())
+    return m
+
+
+def flat_turn(points, r, how):
+    """How a thing lies on the ground: as it was held, or on its long side with the smallest further turn."""
+    if how == 'upright':
+        return r
+    p = points @ r.T
+    long = np.linalg.svd(p - p.mean(axis=0), full_matrices=False)[2][0]
+    level = unit(long * (1., 1., 0.)) if np.linalg.norm(long[:2]) > .25 else np.array((0., -np.sign(long[2]), 0.))
+    from pose_rig import between
+    return between(long, level) @ r
+
+
+def between_motions(a, c, s, points, lift=0.):
+    """From one motion to another, turning about the middle of the thing."""
+    middle = points.mean(axis=0)
+    r = _part(c[:3, :3] @ a[:3, :3].T, s) @ a[:3, :3]
+    at = (1. - s) * (a[:3, :3] @ middle + a[:3, 3]) + s * (c[:3, :3] @ middle + c[:3, 3]) + (0., 0., lift)
+    m = np.eye(4)
+    m[:3, :3], m[:3, 3] = r, at - r @ middle
+    return m
+
+
+def TakeOff(b, S):
+    """The load comes off the back to the side of the free hand, then the tools go down in front of that. Ends with free arms."""
+    have = {k: v for k in THINGS for v in [own_points(b, k)] if v is not None}
+    free = S['free']
+    s, bare_ = SIDES[free], bare(S)
+    first, second = 58 if 'Load' in have else 0, 50 if len(have) > ('Load' in have) else 0
+    frames = max(first + second, 30)
+    a, c = first / frames, 1.
+    k = Track()
+    zero = dict(hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
+    k.at(0., **zero, hands_l=keep(S, 'l'), hands_r=keep(S, 'r'))
+    paths, off = {}, 0.
+    b.solve(standing(b, S))
+    if first:
+        points, ids, w = have['Load']
+        at = lambda u: u * a
+        off = at(.24)
+        rest = on_floor(points, turn(Z, s * 20.) if S['rest_load'] is None else S['rest_load'], b.centre + (s * .52, .16, 0.))
+        knot = Reach(at=(-.10, .34, -.28), fingers=(-.9, .3, .25), palm=(0., -1., 0.), elbow=(.9, -.2, -.7), grip='hooked')
+        k.at(at(.24), **{f'hands_{free}': knot}, back=(6., 0., 0.), head=(14., 0., 0.))
+        top = rest[:3, :3] @ points.T + rest[:3, 3:4]
+        hold = Reach(at=(abs(rest_x(top, b)), rest_y(top, b), float(top[2].max()) + .012), fingers=(.15, 1., -.25), palm=(0., 0., -1.), elbow=(.9, -.6, .1), space='floor', grip='rest')
+        stoop = deep(b, {free: hold}, lean=s * 5., yaw=s * 14., side=s * .04)
+        k.at(at(.62), **{f'hands_{free}': hold}, **stoop).at(at(.72), **{f'hands_{free}': hold}, **stoop).at(a, **zero)
+        k.at(a, **{f'hands_{free}': keep(S, free) if free == 'l' and 'Left' in have or free == 'r' and 'Right' in have else keep(bare_, free)})
+
+        def load(t, points=points, ids=ids, w=w, rest=rest):
+            now = rigid(points, b.rig.skin(points, ids, w))
+            u = ease((t - at(.26)) / at(.36))
+            return between_motions(now, rest, u, points, .05 * np.sin(np.pi * u)) if u < 1. else rest
+        paths['Load'] = load
+    if second:
+        down, up = a + .46 * (1. - a), a + .58 * (1. - a)
+        put = {}
+        k.at(a, **zero).at(1., **zero)
+        for which, t_ in (('Left', 'l'), ('Right', 'r')):
+            if which in have:
+                points = have[which][0]
+                r = flat_turn(points, b.stance[b.rig.ids['hand_' + t_]][:3, :3], S['rest'] if isinstance(S['rest'], str) else S['rest'][t_])
+                rest_ = on_floor(points, r, b.centre + (SIDES[t_] * S['rest_at'][0], -S['rest_at'][1], 0.))
+                goal = put[t_] = Reach(fixed=tuple(rest_.ravel()), elbow=(.8, -.7, .2))
+                k.at(a, **{f'hands_{t_}': keep(S, t_)}).at(down, **{f'hands_{t_}': goal}).at(down + .03 * (1. - a), **{f'hands_{t_}': goal})
+                k.at(up, **{f'hands_{t_}': replace(HANG, at=(.45, .35, -.95), grip='open')}).at(1., **{f'hands_{t_}': keep(bare_, t_)})
+                paths[which] = tool(b, t_, rest_, down)
+            else:
+                k.at(a, **{f'hands_{t_}': keep(bare_, t_) if t_ == free or not first else keep(S, t_)}).at(1., **{f'hands_{t_}': keep(bare_, t_)})
+        stoop = deep(b, put)
+        k.at(down, **stoop).at(up, **stoop)
+        for t_ in 'lr':
+            k.at(a, **{f'knees_{t_}': (.15, 1., .1)}).at(down, **{f'knees_{t_}': (.5, 1., .2)}).at(1., **{f'knees_{t_}': (.15, 1., .1)})
+        if not first:
+            off = .5 * down
+    else:
+        k.at(.80, **{f'hands_{other(free)}': keep(bare_, other(free))})
+    return Clip('TakeOff', frames, k.pose, aside=(off, 1.), carry={THINGS[n]: n for n in paths},
+                things=lambda b, t: {THINGS[n]: path(t) for n, path in paths.items()})
+
+
+def rest_x(top, b):
+    return top[0].mean() - b.centre[0]
+
+
+def rest_y(top, b):
+    return -(top[1].mean() - b.centre[1])
+
+
+def tool(b, t_, rest, down):
+    """Goes with the hand until it lies, then stays."""
+    return lambda t: b.rig.world()[b.rig.ids['hand_' + t_]].copy() if t < down else rest
+
+
+def PutOn(b, S):
+    there = TakeOff(b, S)
+    back = lambda t: 1. - t
+    return replace(there, pose=lambda t: there.pose(back(t)), aside=(0., 1. - there.aside[0]), things=lambda b, t: there.things(b, back(t)))
+
+
+# ---------------------------------------------------------------- everything of one person
+
+def StumbleF(b, S): return stumble(b, S, 'StumbleF', 1., 0.)            # noqa: E704
+def StumbleB(b, S): return stumble(b, S, 'StumbleB', -1., 0.)           # noqa: E704
+def StumbleL(b, S): return stumble(b, S, 'StumbleL', .15, 1.)           # noqa: E704
+def StumbleR(b, S): return stumble(b, S, 'StumbleR', .15, -1.)          # noqa: E704
+
+
+ALL = (Loaded, Frail, Snow, SitDown, Sit, StandUp, Eat, LieDown, Sleep, GetUp, Work, PickUp, PutDown, Sweep, DoorPush, DoorPull, DoorSlide,
+       GestureOut, Salute, StumbleF, StumbleB, StumbleL, StumbleR, Rest, WalkBare, SitDownBare, SitBare, StandUpBare, TakeOff, PutOn)
+
+
+def moves_of(b, names=None):
+    """All clips of a person. A function of the same name in cast/pNN.py comes first."""
+    S, own = settings(b.person.i), person_module(b.person.i)
+    out = {}
+    for make in ALL:
+        name = make.__name__
+        if names and name not in names:
+            continue
+        out[name] = getattr(own, name, make)(b, S)
+        out[name].name = name
+    return out

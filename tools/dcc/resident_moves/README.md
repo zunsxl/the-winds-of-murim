@@ -1,0 +1,100 @@
+# Everyday movements of the 24 residents
+
+How the residents walk, turn, sit, eat, sleep, work, use doors, make room, stumble, ask somebody to leave and answer a salute. Fighting, injury and talking faces are not part of this.
+
+**Done when every movement plays without sliding feet or visible clipping.**
+
+## Who does what
+
+| Part | Where | Owns |
+|---|---|---|
+| Feet | Game, `MurimCore/MurimResidentStepModel` and the pose proxy | A planted foot is locked to its place in the world. It leaves that place only by a step. Starting, stopping, turning, making room and stumbling are steps, so nothing slides at any angle or speed |
+| Bodies | Here, in NumPy | One clip per person and move: pelvis, back, arms, hands, fingers, legs. Solved and measured offline, then written straight into Unreal sequences |
+| Loads and tools | `Content/Characters/Residents/<Key>/SM_…` and the surfaces | The delivered mesh keeps its load and tools. A move that sets them aside hides them on the body and shows the same thing as a mesh of its own, riding a spare joint and then resting on the floor |
+
+The delivered meshes, maps, rigs, and the `Idle` and `Walk` clips stay byte for byte.
+
+## Space and names
+
+Metres in the packed rig, +Z up, the person faces −Y, left is +X. Unreal: centimetres, `(x, y, z)` becomes `(100x, −100y, 100z)`, so the mesh faces +Y, and the actor turns the mesh by −90° so the person faces the actor's +X. A rotation `R` becomes `M R M` with `M = diag(1, −1, 1)`. The actor's origin is the ground between the feet of the stance.
+
+Assets: `/Game/Characters/Residents/<Key>/A_SJ2_<NN>_<Key>_<Move>`, 30 frames a second, no root motion.
+
+## The moves
+
+| Move | Kind | Notes |
+|---|---|---|
+| `Walk` | Gait, 1.4 m/s at most | Delivered clip |
+| `Loaded` | Gait, 1.0 m/s | Under the person's own back load. Whoever has none carries the shared bundle in both arms |
+| `Frail` | Gait, 0.6 m/s | Bent back, short flat steps |
+| `Snow` | Gait, 1.1 m/s | Knees high, feet set down flat, arms out for balance |
+| `SitDown` `Sit` `StandUp` | Once, loop, once | Seat top at 47 cm. The seat's middle lies `seatBackCm` behind the origin. The game moves the pelvis for other heights from 37 to 50 cm |
+| `Eat` | Loop, seated | Bowl on `ik_hand_l`, chopsticks on `ik_hand_r` |
+| `LieDown` `Sleep` `GetUp` | Once, loop, once | Bed top at 47.5 cm. The person sits on the long edge first, then lies along the bed |
+| `Work` | Loop, standing | The trade of each person with their own tool |
+| `PickUp` `PutDown` | Once | A bundle from and to the ground |
+| `Sweep` | Loop | Broom on `ik_hand_gun` |
+| `DoorPush` `DoorPull` `DoorSlide` | Once | The right or left hand reaches the leaf at 1.05 m. The game aims the hand at the real leaf |
+| `GestureOut` | Loop with a way in and out | An open hand shows the way out, the other stays with its load |
+| `Salute` | Once | By kind, see below |
+| `StumbleF` `StumbleB` `StumbleL` `StumbleR` | Once | Upper body only: thrown towards front, back, left, right. The feet catch the body in the game |
+| `TakeOff` `PutOn` | Once | Sets the load down beside the free hand and the tools in front, or takes them up again |
+
+| `Rest` `WalkBare` `SitDownBare` `SitBare` `StandUpBare` | As their namesakes | With load and tools put away, so both arms are free |
+
+Eating, lying down, sweeping, lifting and the bundle walk begin and end with load and tools put away. `TakeOff` leads there and `PutOn` back. The three people with a wide straw hat (2, 6, 17) cannot lie on their side and sleep sitting on the bed's edge.
+
+While somebody sits or lies, the surfaces raise whatever is under the seat or bed top onto it (`settle.py`). Coat backs and wide sleeves hang on no joint of their own.
+
+Turning on the spot, making room and the steps of a stumble have no clip. The feet do them under whatever the body plays.
+
+| Kind | People | Answer to a salute |
+|---|---|---|
+| Labourers | 1, 2, 3, 6, 7, 19, 20 | A short nod |
+| Shopkeepers and hosts | 5, 8, 12, 13, 14, 21 | A shallow bow |
+| Officials | 9, 10, 11 | A measured nod |
+| Fighters | 15, 16 | The full fist-and-palm salute |
+| Householders | 17, 18 | A bow, half a step back over the threshold |
+| Shrine and watch | 22, 23, 24 | 22 bows with joined palms, 23 and 24 raise a hand |
+| Den | 4 | Looks away with a crooked shrug |
+
+## Spare joints carry things
+
+Nothing is weighted to `ik_hand_l`, `ik_hand_r`, `ik_hand_gun` and `interaction`. A clip that shows something apart from the body moves one of them, and the game attaches a mesh to it. **The origin and axes of every such mesh are the origin and axes of the bind pose of the whole person** (own load and tools) or its own (bowl, chopsticks, broom, bundle). For own things the joint's motion `W` from the bind pose applies: a joint that carries the thing in the right hand has the same `W` as `hand_r`.
+
+| Joint | Own things | Shared things |
+|---|---|---|
+| `ik_hand_l` | What the left hand holds | Bowl |
+| `ik_hand_r` | What the right hand holds | Chopsticks |
+| `ik_hand_gun` | The load on back, shoulder or hip | Bundle, broom |
+
+## Clip files
+
+`clips.py` writes `Saved/ResidentMoves/clips/<NN>/<Move>.npz` (`turns` as quaternions w x y z per frame and joint in armature axes after the parent, `moves` in metres) and one `Saved/ResidentMoves/clips/<NN>/moves.json`:
+
+```json
+{"id": 1, "key": "Porter", "seatBackCm": 40.0, "moves": {"Loaded": {"frames": 36, "loop": true, "kind": "Gait",
+  "cycleCm": 96.0, "plant": {"l": [[0.0, 0.62]], "r": [[0.5, 1.12]]}, "aside": false, "carry": {}}}}
+```
+
+`plant` lists the shares of the clip in which a sole stays put. `aside` says that own load and tools are off the body. `carry` maps a spare joint to `Bowl`, `Chopsticks`, `Broom`, `Bundle`, `Left`, `Right` or `Load`.
+
+The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64 KiB, checked like the other data files).
+
+## Tools
+
+```powershell
+$env:MURIM_BLENDER = "<Blender 5.2.5>"
+python -B tools/dcc/shuangjin_r2/slot.py blender tools/dcc/resident_moves/dump.py     # once, reads the packed rigs
+```
+
+Everything after that runs without Blender. `person.py` reads a person, `render.py` draws contact sheets on the graphics card.
+
+`moves.py` holds every move once for any build. `cast/pNN.py` holds one person: `S`, the settings listed in `moves.DEFAULT`, and any function named like a move, `def Work(b, S)`, which then replaces the shared one.
+
+```powershell
+$v = "Saved/ResidentMoves/venv/Scripts/python.exe"          # NumPy, SciPy, Pillow and moderngl
+& $v -B tools/dcc/resident_moves/strip.py --ids 5 --moves Sit Eat        # pictures in Saved/ResidentMoves/look
+& $v -B tools/dcc/resident_moves/clips.py --ids 5                        # the clip files
+& $v -B tools/dcc/resident_moves/check.py --ids 5                        # sliding, clipping, joints
+```
