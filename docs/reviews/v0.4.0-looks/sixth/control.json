@@ -1,0 +1,906 @@
+{
+ "build": {
+  "commit": "441bf5aa62c08659a04223fe031dae35e48c6daf",
+  "gameModuleSha256": "4dc6bda982c373e37952ef48841815c4a07696304535b62778565c65a830c7d5",
+  "citySha256": "c1a1be55c2c58a23149718e17f3fd60d132f7c45b1b2cb279bb41049b84c1c92",
+  "sharedSha256": "682d80e2807d6949b1d389ba2cfa3e5e890e26343efe11d57a4212bb1e5a99df"
+ },
+ "sheets": {
+  "A": {
+   "models": [
+    9,
+    6
+   ],
+   "sha256": "c34934b4a76319331a8bb72bd1e3bddbaed16ffd0a506996e8e458378f641296",
+   "panels": [
+    {
+     "file": "captures/epic/09_Inspector/figure__noon.png",
+     "sha256": "41da026fc6cbc7184a62c9323df7281fd3093eba50d67347886dad0abfaacbe3",
+     "frameSeal": "9e38303fbebee1dc7b6a8b6af73338d6c21bdc8052dd26320713ff924d1ff382",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/09_Inspector/figure__night.png",
+     "sha256": "fcb8b86e0b73c0ba9a34ffabe3310656276d93b445991fbfcb4a0531f1299607",
+     "frameSeal": "d40e23d9e950257b67dc62c612c558a2bcfb9af8db5511496a502ae5cd393ab2",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/06_FishSeller/figure__noon.png",
+     "sha256": "fd909a9559f25afe76bce7e444f13b366b734aca392b0778198bc031d7b9181d",
+     "frameSeal": "5f430078526e405d030b398ff9420ab7df9549c84f1f74c185cf06a8fea99820",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/06_FishSeller/figure__night.png",
+     "sha256": "2c2187bbc22e642ed5c955e4f83dc47c1046e3abfa1d04f521eb4f2070f7f7e1",
+     "frameSeal": "f1c7e93ee8c97211b45f28f771bf54fc4d9671c3c8d175591a72915e57c29d18",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    }
+   ]
+  },
+  "B": {
+   "models": [
+    2,
+    3
+   ],
+   "sha256": "0e8ca2ec123fa1058bc659802ec9776042a4e9cc324b851f43e407f41090cf9e",
+   "panels": [
+    {
+     "file": "captures/epic/02_Pilot/figure__noon.png",
+     "sha256": "3ea987ea90e134e8b10a5a405456e3c11ce152f485f3a0174e328e1e63bff8d1",
+     "frameSeal": "144e8f19dadf8206791c7cb99ef84df45956d3ea952468ec7bd91c944a57d3b7",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/02_Pilot/figure__night.png",
+     "sha256": "a018b93aa23ed9097e0dca22737b0b5b330c866acdffeaee1063de91840b1941",
+     "frameSeal": "9aa92024ace35c56e4a01329143797c1dca8b70fa4bad2bbd574956481026ac7",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/03_Shipwright/figure__noon.png",
+     "sha256": "2658b5e1f1987ad6f05beb5338d7128ef63877558e5c88948330ded52c56ac22",
+     "frameSeal": "bb9d7782fa668159e4a17da1def387f1271d04f770533368f9e90a3d3f656028",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/03_Shipwright/figure__night.png",
+     "sha256": "f1a8d562752ada1ed5268027e57778aabef48006779c19e70c18baa239915ae0",
+     "frameSeal": "8df9ffd301745b92b57df3d276e5a8f306d346ded241dafb73816baa1ac414af",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    }
+   ]
+  },
+  "C": {
+   "models": [
+    22,
+    12
+   ],
+   "sha256": "2ebe03b4c5f754243743f776c6a6357b2b3b8013f7fcb7eaf987ea2fdae1a9f7",
+   "panels": [
+    {
+     "file": "captures/epic/22_Attendant/figure__noon.png",
+     "sha256": "590e424274ac2dc6a121d272f667458f8f9cb05f7146d4f033a2661d7f0dbfe4",
+     "frameSeal": "f93637a7d0eeeacff5587c7495b99571b32e97ae88aa4643b4c2992ca5764e69",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/22_Attendant/figure__night.png",
+     "sha256": "1cc86700cea178093555cb2d784f9104bbe8d0e9c6cecbb2d23bb4462feceaa3",
+     "frameSeal": "28c50b7565b4fcbe9caadef66c6d63028e144175cf45846bad9db2df5266e234",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/12_Broker/figure__noon.png",
+     "sha256": "defd202519e692e60d519a733a58eb5bcb20d0287cc69f714740b75ba68cb76e",
+     "frameSeal": "98b5aba19df0c860667d87cb18ffae30d3141c39c74fa75e1e228c0fce2167de",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/12_Broker/figure__night.png",
+     "sha256": "d757345b45b5e6009aa2d4af51de6180e43628b6cc5b1ea3021d209d647763c6",
+     "frameSeal": "42e25ab246fdb5300f1b5ab0e4ae3d54427d514b32030ad19047f156d7774e98",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    }
+   ]
+  },
+  "D": {
+   "models": [
+    24,
+    19
+   ],
+   "sha256": "2cbccfbccdd38fe70f2c9fb8684e2bef3bcfbd223cadd91836850deee89babd6",
+   "panels": [
+    {
+     "file": "captures/epic/24_Watchman/figure__noon.png",
+     "sha256": "420131907c008cfde7a49566c12382d5395e194a1dfa80573ed49c1708f7cdcc",
+     "frameSeal": "423d5a1ca53665be8b946aceec986f18f4846a6bc47233b1c8eeab1c7e077ab1",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/24_Watchman/figure__night.png",
+     "sha256": "805e29973e55d427ee2ee49334d3fabc87a4f8d2bf04a29d5127acf2520add5c",
+     "frameSeal": "fabc7ddcd98aa6a1b539004f12c6fcc5ccd2990cd817b996b7186096e3425acd",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/19_Mender/figure__noon.png",
+     "sha256": "68e5b9c120184988e1b7d9d8f2233f39e633ce23c033dfc4fdc985cb41bffe04",
+     "frameSeal": "75100534f69f9a497795e334a55f04821d0dd5040ec64c3ec9665834f329aa79",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/19_Mender/figure__night.png",
+     "sha256": "8f7d450b04d4f3c6592cd1a1d2609ea35b44a1ae43fc05336422e088d7a3ed8e",
+     "frameSeal": "6d3ec246927c7e4ae8af912b0111c61ec8587c307a5189083aa0716eec31ed73",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    }
+   ]
+  },
+  "E": {
+   "models": [
+    4,
+    11,
+    7,
+    8
+   ],
+   "sha256": "cf60290bb6e72013ddfe734cafcffa046d344c56a1d64b6df3252b8edaffd5e8",
+   "panels": [
+    {
+     "file": "captures/epic/04_Runner/figure__noon.png",
+     "sha256": "1ab25c8734083a1294127c09c4a49666507b49c27860a53edf43a57c1bdf91a8",
+     "frameSeal": "e5baa5827a2b9d64db545e004b631fcb994795c8b7d68aeb02d321ebd01599cd",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/04_Runner/figure__night.png",
+     "sha256": "a6fd31d3d567ba8349e6cf71ecc1ab35756a307ce50b07611ee9af52df85e2a7",
+     "frameSeal": "de8a4c642633eeb8aa06910dfc4ffdfbcab5631f6e6f8310198688a288626fba",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/11_Constable/figure__noon.png",
+     "sha256": "94103df3bea989b3311869cea0b8e05f64a5765d488419505b56529857993321",
+     "frameSeal": "14896eef1cf10894434353bd6e33d41688adc4a385b77899bf8c9d45aefca648",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/11_Constable/figure__night.png",
+     "sha256": "bae6ebedab705ac5a098e143c3babb246809211fe2ddf42a23ec56969c06507e",
+     "frameSeal": "ce2b96639f3030419818ff8ff6af33d83a59b3b0a5e2c9b5270f8ef5e8608e93",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/07_Dyer/figure__noon.png",
+     "sha256": "60e378d57e8de5198a5889c9361deeb62b3c82ec9e5f33f21fad551bf6685fd4",
+     "frameSeal": "3022ece18011029c5e4645dab8530a9a44b9148af6dfb27eddd083eff485f936",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      912,
+      560,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/07_Dyer/figure__night.png",
+     "sha256": "3b0a3f7f0a12ce9faf6bc9359290aabe115285eaabdff6c7f759214a7441b7c6",
+     "frameSeal": "73769ce7fe911c5a3d204c7e47eb250849695b24b75e33ea6849f8612cdb13ca",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      1026,
+      980,
+      1710
+     ]
+    },
+    {
+     "file": "captures/epic/08_Cook/figure__noon.png",
+     "sha256": "c8dc39dca94c5148715eccf013e1021cf07d04bcbdb50620dbc3c2412aa0c710",
+     "frameSeal": "6905b36ea9f79b66b75f9473122d156b0199bbd8dfd917135fc61e142a15c903",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      912,
+      1540,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/08_Cook/figure__night.png",
+     "sha256": "98a1ae7b64786a1f09d6c983b538654d27d62d12217665c02c392c24eb8b7329",
+     "frameSeal": "9fc38127d1892a0ff4151c486a21ea967e32295d2dec9d44cc791663d80920ad",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      1026,
+      1960,
+      1710
+     ]
+    }
+   ]
+  },
+  "F": {
+   "models": [
+    13,
+    20,
+    14,
+    17
+   ],
+   "sha256": "348fc055f02ef3288452a4afaac9c6d6f4f634608325386d4cec84f0b17b826f",
+   "panels": [
+    {
+     "file": "captures/epic/13_TeaHost/figure__noon.png",
+     "sha256": "fb79b1e97d6fb08312f7de909729072d15bfafbe7a0d7f90a9c13b9f178ec057",
+     "frameSeal": "f42d16234c500c9a1b52752d670bacd12b95ccff6772aa360628b7fc86cb71a2",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/13_TeaHost/figure__night.png",
+     "sha256": "c98fea9d98da6f26ec85a821575f3eac732d0c5cc235b3d95f9ee52ed25d8cc6",
+     "frameSeal": "1252c3d6c7ff13292a24161865e6f76f36ddd9a3fcb2c3d5176fab51a8d8f77c",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/20_WaterCarrier/figure__noon.png",
+     "sha256": "e535eb77c0bc918fac91dcb131ea09fae4e75808aef581f2d7e4c77e62a1d874",
+     "frameSeal": "5293a68df3787c6c63f921a74848fbe06a146a32e97552f95476160d33c57013",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/20_WaterCarrier/figure__night.png",
+     "sha256": "6424f254d91bfaf370f1f9b37214565583a239f3ca0d8bd79c2beb01e1135e65",
+     "frameSeal": "f03b01dda8549b9caa5d2b1a4c587668b02230c1c39c312082e2e1ccfd89dfe6",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/14_LanternMaker/figure__noon.png",
+     "sha256": "81c64849f6cf7b07ceacc12bbce33e2fab96473763d69893089e9327d1e19a82",
+     "frameSeal": "5de907df89da5338a090a7cc1b69017ec4e3236628593feac1fc22b99f9312f3",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      912,
+      560,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/14_LanternMaker/figure__night.png",
+     "sha256": "e598e2779e471dc7a8112fb1b3c75eec0aa63d28c4d56cf02e7d093857a9f400",
+     "frameSeal": "8a8b1dfb7eb9f29944c58452179a9b2383c4e37e70e4de1536f0d4b01df4c4bd",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      1026,
+      980,
+      1710
+     ]
+    },
+    {
+     "file": "captures/epic/17_Orchard/figure__noon.png",
+     "sha256": "a5a3af011164b911db8d6af8f0ffc48496f5464e705b9a0b0225eb7da2f943cc",
+     "frameSeal": "dc043947a6f45b1aa964157cd236f849edb8f5512b3338f83a22383ebd7f5d4a",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      912,
+      1540,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/17_Orchard/figure__night.png",
+     "sha256": "27c64be26c1f367120fcb1098f0f97c84f1a13b19d0091f491bcaa206a332386",
+     "frameSeal": "9d5cea1d9e8677fa8b9808071a3eff1464f8299816ea8c1b383017c630b55db0",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      1026,
+      1960,
+      1710
+     ]
+    }
+   ]
+  },
+  "G": {
+   "models": [
+    21,
+    5,
+    1,
+    18
+   ],
+   "sha256": "d4612b0dd0f35cbfc7a454b31fde09ec0b500f1d791c80aef461b46e4845d03c",
+   "panels": [
+    {
+     "file": "captures/epic/21_Florist/figure__noon.png",
+     "sha256": "590521077c2eeb4a67e3fada2143859dc64d3a6319c40865a7649851505dcdf0",
+     "frameSeal": "a3549d422c23943602bc84bb53b9ce81dc6826f35279fbd3c8c33567df55cf3c",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/21_Florist/figure__night.png",
+     "sha256": "61987c75d3224317c304f7fc39f2ffc7cc38fd419c19bc8b47fd69cb036e91ba",
+     "frameSeal": "b43c9d6ee6bc03953b4e45898e28e5ec2571f1bd089a2428faae81fbb92716d1",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/05_TeaFactor/figure__noon.png",
+     "sha256": "3cb6d8f02a84ccd2b4e2096d8d9b6e496786c444520d263373cdd26785325e3a",
+     "frameSeal": "a3ff88429a6f48ad19f7d246d136aeb8cce4ea1c5e1a97bb40f32bda3cf25954",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/05_TeaFactor/figure__night.png",
+     "sha256": "e0fd526fc29b3365e60f3a79503593e97156f6d707824d5e0c05103c19afa142",
+     "frameSeal": "f35fe3307df87f300b65d2815428df6d20e391f7543468bd5c8f60aa5e4b14d1",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/01_Porter/figure__noon.png",
+     "sha256": "32beb86ead615b5321d424424e9450f92968e70bf611f10ddff22b793276975b",
+     "frameSeal": "aa70f621a9f7c6e8ce26a51580afa9ebcb63e812d356cf98dacae2a7e5897398",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      912,
+      560,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/01_Porter/figure__night.png",
+     "sha256": "ac07f16f66d2be7ebdae9966ab9eed10ca737f4a581bc6d274533448dd189e81",
+     "frameSeal": "342b0321bd1d4c0d677f2b989b61656598a592314c895efa6562d06bb65acf8f",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      1026,
+      980,
+      1710
+     ]
+    },
+    {
+     "file": "captures/epic/18_Weaver/figure__noon.png",
+     "sha256": "dab101863e186133c65f05a9fa6b4f5e960ca7ced6684eae1be44a0b22e254f1",
+     "frameSeal": "c0730b3f36ef3fe051a5a9cbc5ed520a40a23860dd50f0ba7908e64996b26b78",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      912,
+      1540,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/18_Weaver/figure__night.png",
+     "sha256": "cc6bf34c7c605231e59280dd118e3681e25a8a18db9051b280fbbe646c3cd555",
+     "frameSeal": "6a2b6548dfe55284f5df879ff62f03350686d10ecf6edbf5143acc08cf16e433",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      1026,
+      1960,
+      1710
+     ]
+    }
+   ]
+  },
+  "H": {
+   "models": [
+    10,
+    15,
+    16,
+    23
+   ],
+   "sha256": "e368bee24008e65cc842786cd31309d5b84b8e28ddd8bbf417c3f7223e130562",
+   "panels": [
+    {
+     "file": "captures/epic/10_Scribe/figure__noon.png",
+     "sha256": "221663078fadc3dfc873092dbc9fc32ff8324c83d15952fe2ac46acbea3f7dbd",
+     "frameSeal": "5e0ec8f62be48696f6488f2e44214a08dd8bec7f49a796935eb348c66bc007a9",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      0,
+      560,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/10_Scribe/figure__night.png",
+     "sha256": "6a7acefc16093b380bed9e84872406c4a6cad13f8f0ee7141f7f95f6473c7f68",
+     "frameSeal": "92b9703291afb6c987488554ff88cf05b2c7886b3d664895b3b718006db9da3a",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      114,
+      980,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/15_Instructor/figure__noon.png",
+     "sha256": "85867a89b1ed8f3895950b9ffaf666b2fbc507520bc135657e832e790e2f4ad6",
+     "frameSeal": "6cb8afcaf051f68083b898c53c78b52541ca4f3c041fc9b35a658d483e0ad4d0",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      0,
+      1540,
+      912
+     ]
+    },
+    {
+     "file": "captures/low/15_Instructor/figure__night.png",
+     "sha256": "a641e5bfaf417c6e7d37a62345a11d19043b89094246e1d59ed13e4650355a46",
+     "frameSeal": "5b356cfc94791014de4c8a3c5acceac1dc2f6549fadeb1811b626433eb57912c",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      114,
+      1960,
+      798
+     ]
+    },
+    {
+     "file": "captures/epic/16_Escort/figure__noon.png",
+     "sha256": "24ed0a6ba16380d3d9f159930a8549d3d95612af0ee7db659f2aa53e295312c6",
+     "frameSeal": "4c06f0526039edc2ab7adef9636185e6cbe625ebd04d27f4aaf764afca315277",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      912,
+      560,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/16_Escort/figure__night.png",
+     "sha256": "eae7ee203fcb8536e94feb499c989d93108c9149010ff11cd7941b111a4f1b8a",
+     "frameSeal": "6748a10dce3d28fd3368e7674b03f620ea5431f560852e69c32d53b7dd1d3656",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      560,
+      1026,
+      980,
+      1710
+     ]
+    },
+    {
+     "file": "captures/epic/23_SignalKeeper/figure__noon.png",
+     "sha256": "25deafc56736a5e1430cc998ddc4318a6ee1787d8fe4295603b7a1ad6888885b",
+     "frameSeal": "a1aacb052008ed80128468b4068f92470fc4cea62ec33fe89b59793df4b09d99",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      980,
+      912,
+      1540,
+      1824
+     ]
+    },
+    {
+     "file": "captures/low/23_SignalKeeper/figure__night.png",
+     "sha256": "0eb8a7cc86405cf1eb31bc4895b5d274546f0d2504a64826780a0c58b7f74d3d",
+     "frameSeal": "bba378fcc6fefe924f643efc5963c87046b004c4757983b40b176c27bead2775",
+     "box": [
+      750,
+      198,
+      1170,
+      882
+     ],
+     "at": [
+      1540,
+      1026,
+      1960,
+      1710
+     ]
+    }
+   ]
+  }
+ }
+}

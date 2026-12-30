@@ -2,6 +2,8 @@
 
 [Look review](README.md) · [Cuts](../../../tools/ue_import/resident_loads.py) · [Shader tests](../../../tools/ue_import/test_resident_loads.py)
 
+The sheet letters and IDs below refer to the [fourth comparison](fourth/README.md).
+
 80 people go without a piece of equipment or the contents of a carrier. The hand keeps its support. Each pair below appears from behind on sheet **b**, full load on the left. A closer view on **d** (bottom of **08** for 05 and 12) shows the same pair from the side that exposes the item. The lighter look also appears at the three fixed detail levels on **b** and in rain on **c**. The numbers on the right count omitted triangles in the delivered meshes.
 
 | Model | Full → light ID | What comes off | What to protect | LOD 0 | LOD 1 | LOD 2 |

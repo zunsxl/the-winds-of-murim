@@ -20,11 +20,17 @@ Each study challenged the nearest pairs and the preceding failures. The samples 
 
 ## Integration
 
-The look work began from `441bf5aa6`. Commit `7a2e4c8b9` incorporates movement from `b236b4213`. It reserves slots 0–11 for weather, eyes, detail and movement, then writes the fourteen look values into slots 12–25. Detached equipment inherits the same appearance. Unreal rebuilt the eight parent materials, checked 96 bindings and reopened all 24 residents in two fresh verification runs. The masks and optional cuts do not change with the slot numbers. All earlier images use the old slot layout.
+The look work began from `441bf5aa6`. Commit `7a2e4c8b9` incorporates movement from `b236b4213`. It reserves slots 0–11 for weather, eyes, detail and movement, then writes the fourteen look values into slots 12–25. Detached equipment inherits the same appearance. Unreal rebuilt the eight parent materials, checked 96 bindings and reopened all 24 residents in two fresh verification runs. The masks and optional cuts do not change with the slot numbers. The first five studies use the old slot layout.
 
 The pilot, shrine attendant and headland watchman appear four times each including their originals. Of 286 alternate looks, 80 omit a complete optional item. The other 206 retain their loads. Hair counts are 115 black, 91 chestnut and 80 greying. Stature ranges from 97% to 103%. The [authoring guide](../../../tools/shuangjin/population/README.md) covers the population assignment, separation checks and palette.
 
-The next pass changed cloth dyes on 36 looks. Each of the 42 failed pairs includes at least one of those changes. The last column below identifies the differences from the contact sheets. A changed recipe needs another visual check.
+The next pass changed cloth dyes on 36 looks. Each of the 42 failed pairs includes at least one of those changes. The last column below identifies the differences from the contact sheets. The combined study below rechecks every changed recipe.
+
+### Combined build at `e3a9269da`
+
+The [sixth study](sixth/README.md) compares 84 pairs across all 24 models. It covers [110 looks](sixth/cast/README.md) including all 36 changes, with 440 dry player views and 52 additional detail views. Both readers distinguished 63 of 84 pairs, including 36 of the 42 previous objections and 16 of 18 rare model comparisons. The [individual decisions](sixth/pairs.tsv) record disagreements as well as agreements. Only 0 of 18 overall sample decisions passed. Neither a pair score nor an earlier appearance signs off a kind of change.
+
+On the combined movement and wardrobe code at `7a2e4c8b9`, 261 Unreal tests passed across Residents, Hero, Camera and Hook. After the last dye changes, all three focused Unreal tests for T-ENG-87 and T-ENG-88 passed again, along with the population and resident Python suites. These checks establish behaviour and catalogue constraints. Visual acceptance remains open.
 
 ## What changes
 
