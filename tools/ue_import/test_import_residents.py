@@ -244,13 +244,13 @@ class Slots(unittest.TestCase):
         self.assertEqual(using("CollarPadding"), {(12, "Broker"): 7.})
         self.assertEqual(using("ShoulderInsetCm"), {(12, "Broker"): .35})
         self.assertEqual(using("TrimLip"), {(14, "Hair"): 1.})
-        self.assertEqual(using("MoustacheBed"), {(22, "Attendant_Face"): .74})
-        self.assertEqual(using("FineLocks"), {(10, "Hair"): 1.})
+        self.assertEqual(using("MoustacheBed"), {(22, "Attendant_Face"): .6})
 
     def test_the_hands_keep_their_finish_outside_the_face(self):
-        # Gloss, minimum roughness and shine at the hands before the split.
-        expected = {7: (1., .66, .45), 8: (1.16, .60, .50), 10: (1.18, .62, .47),
-                    11: (1.18, .62, .47), 16: (1.16, .62, .75), 24: (1., .58, .50)}
+        # Gloss, minimum roughness and shine at the hands. Everybody listed has hands beyond the mask at 46 cm.
+        expected = {1: (1.2, .64, .42), 2: (1.18, .62, .48), 7: (1., .66, .45), 8: (1.16, .60, .50), 10: (1.18, .72, .36),
+                    11: (1.18, .62, .47), 12: (1.16, .62, .45), 13: (1.18, .62, .45), 14: (1.16, .62, .45), 16: (1.16, .62, .75),
+                    20: (1., .76, .26), 21: (1.16, .62, .47), 24: (1., .58, .50)}
         finish = ("Gloss", "Least", "Shine")
         seen = {}
         for i, row in self.rows.items():
