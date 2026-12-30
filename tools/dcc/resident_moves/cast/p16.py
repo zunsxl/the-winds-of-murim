@@ -80,6 +80,22 @@ Sit = _pressed('Sit', lambda t: 1.)
 StandUp = _pressed('StandUp', lambda t: 1. - ease((t - .18) / .52))
 
 
+def PickUp(b, S):
+    """His coat stands up over the knees. So the legs straighten sooner and the bundle passes above it, and on the way down the hands keep off his shoulders."""
+    clip = m.PickUp(b, S)
+    inner = clip.pose
+
+    def pose(t):
+        out, w = inner(t), np.sin(np.pi * np.clip((t - .50) / .46, 0., 1.)) ** 2
+        out.hips = out.hips[0], out.hips[1] - .03 * w, out.hips[2] + .10 * w
+        for t_ in 'lr':
+            rows = [(1., out.hands[t_])] if isinstance(out.hands[t_], Reach) else out.hands[t_]
+            rows = [(k, replace(r, at=(.60, .85, -.10)) if r.grip == 'open' else r) for k, r in rows]          # shared: made for an upright chest
+            out.hands[t_] = [(k, replace(r, at=tuple(np.add(r.at, np.array((0., .05, .10)) * w / (b.arm if r.space == 'chest' else 1.))))) for k, r in rows]
+        return out
+    return replace(clip, pose=pose, frames=84)
+
+
 def TakeOff(b, S):
     """The left hand, which rests on the sword anyway, lays it down on that side."""
     points = m.own_points(b, 'Load')[0]

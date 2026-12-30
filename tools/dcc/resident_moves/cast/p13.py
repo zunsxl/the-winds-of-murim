@@ -95,30 +95,31 @@ def TakeOff(b, S):
         g = goal[t].copy()
         g[:3, 3] += SIDES[t] * out, -ahead, .25 * out + up
         return Reach(fixed=tuple(g.ravel()), elbow=(.8, -.5, .1))
-    low, off, away = ({t: beside(t, out) for t in 'lr'} for out in (0., .05, .11))
+    low, off, away = ({t: beside(t, out) for t in 'lr'} for out in (0., .03, .09))
     free, down, out = m.bare(S), .44, .56
     zero = dict(hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
     k = Track().at(0., **zero)
     for t in 'lr':
-        k.at(.05, **{f'hands_{t}': m.keep(S, t)}).at(.29, through=True, **{f'hands_{t}': beside(t, 0., .08, .30)})
+        # The body goes first, or the arms lock straight. Then the hands pass in front of the skirt, going down and coming up.
+        k.at(.10, **{f'hands_{t}': m.keep(S, t)}).at(.30, through=True, **{f'hands_{t}': beside(t, 0., .06, .22)}).at(.38, through=True, **{f'hands_{t}': beside(t, 0., .09, .06)})
         k.at(down, **{f'hands_{t}': low[t]}).at(.5 * (down + out), through=True, **{f'hands_{t}': off[t]})
-        k.at(out, **{f'hands_{t}': away[t]}).at(.92, **{f'hands_{t}': m.keep(free, t)})
+        k.at(out, **{f'hands_{t}': away[t]}).at(.70, through=True, **{f'hands_{t}': beside(t, .15, .06, .24)}).at(.92, **{f'hands_{t}': m.keep(free, t)})
         k.at(0., **{f'knees_{t}': b.knee[t]}).at(1., **{f'knees_{t}': b.knee[t]})
 
     def things(b, t):
         sunk = above.copy()
-        sunk[2, 3] -= .055 * ease((t - down) / (out - down))
+        sunk[2, 3] -= .055 * ease((t - down) / .06)
         return {'ik_hand_r': b.rig.world()[b.rig.ids['hand_r']].copy() if t < down else sunk}
-    clip = folded(b, Clip('TakeOff', 60, k.pose, aside=(.5 * down, 1.), carry={'ik_hand_r': 'Right'}, things=things), (0., down - .03), (out + .03, 1.))
+    clip = folded(b, Clip('TakeOff', 82, k.pose, aside=(.5 * down, 1.), carry={'ik_hand_r': 'Right'}, things=things), (0., down - .03), (out + .03, 1.), tilt=(72., 0., 0.), head=(-40., 0., 0.))
     return level(b, clip)
 
 
-def folded(b, clip, down, up):
+def folded(b, clip, down, up, **more):
     """Bends from the hips where the shared move squats, because a squat pushes the calves out through a skirt.
 
-    down, up: (from, to) shares of the clip in which she goes down and comes up again.
+    down, up: (from, to) shares of the clip in which she goes down and comes up again. more: another tilt or head at the lowest point.
     """
-    inner, full = clip.pose, dict(hips=(m.over_feet(b), -.02, -.5 * b.leg), tilt=(65., 0., 0.), back=(75., 0., 0.), head=(-25., 0., 0.))
+    inner, full = clip.pose, {**dict(hips=(m.over_feet(b), -.02, -.5 * b.leg), tilt=(65., 0., 0.), back=(75., 0., 0.), head=(-25., 0., 0.)), **more}
 
     def pose(t):
         out = inner(t)

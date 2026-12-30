@@ -40,3 +40,32 @@ def LieDown(b, S):
 
 def GetUp(b, S):
     return nodding(S, m.GetUp(b, S), lambda t: 1. - ease(t / .26))
+
+
+def led(clip, change):
+    """The same move with the goals of each hand changed: change(rows, t) -> rows, a row is (weight, Reach)."""
+    inner = clip.pose
+
+    def pose(t):
+        out = inner(t)
+        out.hands = {t_: change([(1., rows)] if isinstance(rows, Reach) else rows, t) for t_, rows in out.hands.items()}
+        return out
+    return replace(clip, pose=pose)
+
+
+ROUND_THIGH = replace(m.ABOVE, at=(.68, .50, -.62))                       # her trousers are as wide as a barrel in the squat
+
+
+def TakeOff(b, S):
+    """On the way to the knee and up from the ground the hands go round the thighs."""
+    def change(rows, t):
+        if len(rows) == 2 and rows[0][1] != rows[1][1] and (t > .79 or any(r.space == 'knee' for _, r in rows)):
+            bow = 2. * max(rows[0][0], 0.) * max(rows[1][0], 0.)
+            rows = [(k * (1. - bow), r) for k, r in rows] + [(bow, ROUND_THIGH)]
+        return rows
+    return led(m.TakeOff(b, S), change)
+
+
+def PickUp(b, S):
+    """The open hands reach for the bundle in front of the knees. The shared way there is made for an upright chest."""
+    return led(m.PickUp(b, S), lambda rows, t: [(k, replace(r, at=(.60, .85, -.10)) if r.grip == 'open' else r) for k, r in rows])
