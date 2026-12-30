@@ -17,7 +17,8 @@ The steps: every point goes back along the line of sight by the level that tools
 moves it on the screen and only changes what stands in front of what, so an apron stays before its coat. The levels lie in a texture
 that steps.py writes, a perfect hash by resident and place in the bind pose. Whoever has no number, such as a bowl in the hand,
 takes one step towards the camera like the hands. Where shadows are drawn, a point goes back as far as the deepest clothes near it, or a
-patch would throw its shadow beside itself on a coat that stands behind it.
+patch would throw its shadow beside itself on a coat that stands behind it. The step ends before the seat, the bed or the ground of the
+seat's slots, or the furniture would come through a skirt that lies on it.
 """
 import json
 from pathlib import Path
@@ -95,6 +96,7 @@ def legs_code():
         return Shift - normalize(Normal) * deep;'''
 
 
+NARROW = 6.             # cm. The smaller, the better the order holds close to a seat, and the closer everything crowds onto it
 GAP, LEAST, SOFT = .1, .02, 6.          # cm above the top for what just touches it and for what hung deepest, and the depth that tells them apart
 
 SEAT = f'''
@@ -142,4 +144,22 @@ STEPS = f'''
         #undef STIR
         #undef TEXEL
         #undef WHOLE
-        return Shift + normalize(sight) * (step * level);'''
+        sight = normalize(sight);
+        float go = step * level;
+        // Never into the seat, the bed or the ground that the slots describe: where the line of sight enters that box, only part of the way.
+        [branch] if (SeatTop != 0 && go > 0)
+        {{
+            float3 p = World + Shift;
+            float s, c;
+            sincos(radians(SeatYaw), s, c);
+            float2 d = p.xy - float2(SeatX, SeatY);
+            float3 at = float3(c * d.x + s * d.y, c * d.y - s * d.x, p.z - SeatTop);
+            float3 way = float3(c * sight.x + s * sight.y, c * sight.y - s * sight.x, sight.z);
+            way = way + (abs(way) < 1e-5) * 1e-5;
+            float2 one = (-float2(SeatHalfX, SeatHalfY) - at.xy) / way.xy, two = (float2(SeatHalfX, SeatHalfY) - at.xy) / way.xy;
+            float top = -at.z / way.z;
+            float enter = max(max(min(one.x, two.x), min(one.y, two.y)), at.z > 0 ? (way.z < 0 ? top : 1e6) : -1e6);
+            float leave = min(min(max(one.x, two.x), max(one.y, two.y)), at.z <= 0 && way.z > 0 ? top : 1e6);
+            if (enter < leave && leave > 0) go = min(go, max(enter, 0) * (1 - exp(-go / {NARROW:g})));
+        }}
+        return Shift + sight * go;'''

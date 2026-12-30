@@ -720,11 +720,11 @@ def vertices(g, shift=None, things=False, legs=False, seat=True):
         both = set_aside(g, shift)
         shift, gone = (g.code(note, width, f'return Both.{part};', Both=both) for note, width, part in (('Where to', 3, 'xyz'), ('Set aside', 1, 'w')))
     place = g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    world = g.node('TruncateLWC')
+    g.feed(place, world, '')
+    bench = {name: slot(name, SEAT + k) for k, name in enumerate(SEAT_PARTS)}
     if seat:
-        world = g.node('TruncateLWC')
-        g.feed(place, world, '')
-        shift = g.code('Rests on the seat', 3, SEAT_CODE, World=Wire(world), Shift=shift, Gone=gone,
-                       **{name: slot(name, SEAT + k) for k, name in enumerate(SEAT_PARTS)})
+        shift = g.code('Rests on the seat', 3, SEAT_CODE, World=Wire(world), Shift=shift, Gone=gone, **bench)
     # Shadows are drawn with the player's camera as well, so a body and its shadow agree.
     away, sight = g.node('Subtract'), g.node('TruncateLWC')
     g.feed(place, away, 'A')
@@ -732,7 +732,7 @@ def vertices(g, shift=None, things=False, legs=False, seat=True):
     g.feed(Wire(away), sight, '')
     levels = g.node('TextureObject', texture=STEPS, sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     g.out(g.code('A step along the line of sight', 3, STEPS_CODE, Steps=Wire(levels), Rest=g.node_wire('PreSkinnedPosition'), Sight=Wire(sight),
-                 Shift=shift, Gone=gone, Strength=strength, Person=person), 'WORLD_POSITION_OFFSET')
+                 World=Wire(world), Shift=shift, Gone=gone, Strength=strength, Person=person, **bench), 'WORLD_POSITION_OFFSET')
 
 
 def set_aside(g, shift):

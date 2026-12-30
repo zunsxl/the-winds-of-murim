@@ -136,8 +136,10 @@ class Vertices(unittest.TestCase):
             f"{{{self.LAST.legs_code()}\n}}\n"
             "float4 main(float3 a : A, float3 b : B, float2 c : C, float2 d : D, float3 e : E, float3 g : G, float2 h : H) : SV_Position "
             "{ return float4(f(a, b, c, d, e, g, h.x, h.y), 1); }\n",
-            f"Texture2D Steps : register(t0); float3 f(float3 Rest, float3 Sight, float3 Shift, float Gone, float Strength, float Person) {{{self.LAST.STEPS}\n}}\n"
-            "float4 main(float3 a : A, float3 b : B, float3 c : C, float3 d : D) : SV_Position { return float4(f(a, b, c, d.x, d.y, d.z), 1); }\n",
+            "Texture2D Steps : register(t0); float3 f(float3 Rest, float3 Sight, float3 World, float3 Shift, float Gone, float Strength, float Person, "
+            f"float SeatTop, float SeatX, float SeatY, float SeatHalfX, float SeatHalfY, float SeatYaw) {{{self.LAST.STEPS}\n}}\n"
+            "float4 main(float3 a : A, float3 b : B, float3 c : C, float3 d : D, float3 e : E, float3 g : G, float3 h : H) : SV_Position "
+            "{ return float4(f(a, b, c, d, e.x, e.y, e.z, g.x, g.y, g.z, h.x, h.y, h.z), 1); }\n",
             "float3 f(float3 World, float3 Shift, float Gone, float SeatTop, float SeatX, float SeatY, float SeatHalfX, float SeatHalfY, float SeatYaw) "
             f"{{{self.LAST.SEAT}\n}}\n"
             "float4 main(float3 a : A, float3 b : B, float c : C, float3 d : D, float3 e : E) : SV_Position { return float4(f(a, b, c, d.x, d.y, d.z, e.x, e.y, e.z), 1); }\n")

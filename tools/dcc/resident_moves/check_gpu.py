@@ -28,8 +28,18 @@ void main(){ uint i = gl_GlobalInvocationID.x; if(i >= count) return;
  float z = o.z; if(rest[i].w > .5 && top.w > .5 && z < top.z && abs(o.x - top.x) <= span.x && abs(o.y - top.y) <= span.y) o.z = top.z;
  p[i] = vec4(o, z); }'''                                    # the last number is the height before settle.py raised the point
 
+STEPPED = '''uniform vec4 top; uniform vec2 span;
+vec3 stepped(vec3 p, float go, vec3 eye){                  // aside.py has the same for Unreal. eye: towards the camera
+ vec3 way = -eye; if(top.w > .5 && go > 0.){ way += vec3(lessThan(abs(way), vec3(1e-5))) * 1e-5; vec3 at = p - top.xyz;
+  vec2 one = (-span - at.xy) / way.xy, two = (span - at.xy) / way.xy; float z = -at.z / way.z;
+  float enter = max(max(min(one.x, two.x), min(one.y, two.y)), at.z > 0. ? (way.z < 0. ? z : 1e6) : -1e6);
+  float leave = min(min(max(one.x, two.x), max(one.y, two.y)), at.z <= 0. && way.z > 0. ? z : 1e6);
+  if(enter < leave && leave > 0.) go = min(go, max(enter, 0.) * (1. - exp(-go / .06))); }
+ return p + way * go; }
+'''
+
 VERTEX = '''#version 460
-in vec4 p; in float u; uniform mat4 m; uniform vec3 eye; void main(){ gl_Position = m * vec4(p.xyz - u * eye, 1.); }'''       # u: under.py
+''' + STEPPED + '''in vec4 p; in float u; uniform mat4 m; uniform vec3 eye; void main(){ gl_Position = m * vec4(stepped(p.xyz, u, eye), 1.); }'''       # u: under.py
 
 FRONT = '''#version 460
 layout(std430, binding=5) readonly buffer F { uint kind[]; };
@@ -119,7 +129,7 @@ void main(){ uint i = first + gl_GlobalInvocationID.x; if(i >= count) return;
  found[i] = vec4(wind / 12.5663706, sqrt(ds), sqrt(dc), side); near[i] = ivec4(ns, nc, 0, 0); }'''
 
 SHOW_V = '''#version 460
-in vec4 p; in vec3 c; in float u; uniform mat4 m; uniform vec3 eye; out vec3 vc; out vec3 vp; void main(){ gl_Position = m * vec4(p.xyz - u * eye, 1.); vc = c; vp = p.xyz; }'''
+''' + STEPPED + '''in vec4 p; in vec3 c; in float u; uniform mat4 m; uniform vec3 eye; out vec3 vc; out vec3 vp; void main(){ gl_Position = m * vec4(stepped(p.xyz, u, eye), 1.); vc = c; vp = p.xyz; }'''
 SHOW_F = '''#version 460
 layout(std430, binding=5) readonly buffer F { uint kind[]; };
 in vec3 vc; in vec3 vp; out vec4 f; uniform vec3 eye;
@@ -217,6 +227,7 @@ class Posed:
         skin['count'].value = self.count
         skin['top'].value = (top.x, top.y, top.z + GAP, 1.) if top else (0., 0., 0., 0.)
         skin['span'].value = (top.half_x, top.half_y) if top else (0., 0.)
+        self.bench = skin['top'].value, skin['span'].value
         skin.run((self.count + 127) // 128)
         gl.memory_barrier()
 
@@ -231,6 +242,7 @@ class Posed:
         m = m.T.astype('f4').tobytes()
         for program in (card.front, card.behind):
             program['eye'].write(eye.astype('f4').tobytes())
+            program['top'].value, program['span'].value = self.bench
         for k, b in ((5, self.kind), (6, self.layer), (7, self.over), (8, self.which), (15, self.steps)):
             b.bind_to_storage_buffer(k)
         (first, ids, deep), (second, back, far) = card.board('front'), card.board('back')
@@ -274,6 +286,7 @@ class Posed:
         m, _, _, eye = camera(view, middle, half)
         m = m.T.astype('f4').tobytes()
         card.peel['eye'].write(eye.astype('f4').tobytes())
+        card.peel['top'].value, card.peel['span'].value = self.bench
         self.kind.bind_to_storage_buffer(5)
         out, front, deep = [], [], []
         last = card.board('even', size)
@@ -309,6 +322,7 @@ class Posed:
         many.clear(*back, 1., depth=1.)
         card.show['m'].write(m.T.astype('f4').tobytes())
         card.show['eye'].write(eye.astype('f4').tobytes())
+        card.show['top'].value, card.show['span'].value = self.bench
         self.draw_show.render()
         gl.copy_framebuffer(flat, many)
         return np.frombuffer(flat.read(components=3), 'u1').reshape(size, size, 3)[::-1].copy()
