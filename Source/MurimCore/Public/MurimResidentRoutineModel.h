@@ -11,9 +11,9 @@ class FMurimClockModel;
 namespace MurimResidentRoutineModel
 {
 /**
- * One or two parts of each day differ from the habit, one stop in four on average, and no two days of a season
- * change the same parts. People set out up to 20 game minutes early or late, but nobody is up between 00:00 and
- * 05:00 for that reason.
+ * One or two parts of each day differ from the habit, one stop in four on average if at least four parts have an
+ * alternative, and no two days of a season change the same parts. People set out up to 20 game minutes early or late,
+ * but nobody is up between 00:00 and 05:00 for that reason.
  */
 MURIMCORE_API FMurimResidentDay PlanDay(uint64 Seed, const FMurimResidentRoutine& Routine, int64 Day,
                                         const FMurimClockConfig& Clock);

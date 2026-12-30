@@ -10,7 +10,10 @@
 #include "Misc/Paths.h"
 #include "MurimClockModel.h"
 #include "MurimResidentRoutineModel.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include "Residents/MurimRoutineData.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 
 /** The days of the 250 residents as the game reads them (v0.4.0). */
 namespace MurimRoutineRuntime
@@ -21,6 +24,7 @@ constexpr int32 Districts = 6;
 constexpr int32 Population = 250;
 constexpr uint64 Seed = 20260101;
 const TCHAR* const HauntsFile = TEXT("Haunts.json");
+const FString TooLong = FString::ChrN(65, TEXT('x'));
 
 FString FileOf(int32 District)
 {
@@ -49,7 +53,9 @@ struct FTempFolder
 			      TEXT("{\"schemaVersion\":1,\"rows\":[") + FString::Join(Mine, TEXT(",")) + TEXT("]}"));
 		}
 		// The well is the only haunt. The other rows have no usable id.
-		Write(HauntsFile, TEXT("{\"schemaVersion\":1,\"rows\":[{\"id\":\"Well\"},{\"id\":5},{\"name\":\"Inn\"},7]}"));
+		Write(HauntsFile,
+		      TEXT("{\"schemaVersion\":1,\"rows\":[{\"id\":\"Well\"},{\"id\":5},{\"name\":\"Inn\"},7,{\"id\":\"") +
+		          TooLong + TEXT("\"}]}"));
 	}
 	~FTempFolder()
 	{
@@ -80,6 +86,13 @@ FString PlacesText(const FMurimResidentRoutine& Routine)
 		Parts.Add(FString::Join(Places, TEXT(" ")));
 	}
 	return FString::Join(Parts, TEXT(", "));
+}
+
+FString PlacesOf(const TArray<FMurimResidentRoutine>& People, int32 Id)
+{
+	const FMurimResidentRoutine* const Person =
+	    People.FindByPredicate([Id](const FMurimResidentRoutine& R) { return R.ResidentId == Id; });
+	return Person ? PlacesText(*Person) : FString();
 }
 
 bool AreSame(const FMurimResidentWhereabouts& A, const FMurimResidentWhereabouts& B)
@@ -114,6 +127,109 @@ TMap<int32, FString> ReadNightPlaces()
 	}
 	return Out;
 }
+
+/** The shipped files in a folder of their own, where one record at a time can be broken. */
+struct FShippedCopy
+{
+	/** Who names an entry in their day. Unfit means that somebody could lose the day without it. */
+	struct FUse
+	{
+		TSet<int32> Visitors;
+		bool bUnfit = false;
+	};
+
+	FTempFolder Folder{{}};
+	TMap<FString, FString> Texts;
+	TMap<FString, FUse> Uses;
+
+	FShippedCopy()
+	{
+		TArray<FString> Files = {HauntsFile};
+		for (int32 District = 1; District <= Districts; ++District)
+		{
+			Files.Add(FileOf(District));
+		}
+		for (const FString& File : Files)
+		{
+			FString& Text = Texts.Add(File);
+			FFileHelper::LoadFileToString(Text,
+			                              *UMurimConfigFileLoader::ResolveDataFilePath(TEXT("Population") / File));
+			Folder.Write(File, Text);
+			ForEachRow(Parse(Text), [this](FJsonObject& Row) { NoteUses(Row); });
+		}
+	}
+
+	static TSharedPtr<FJsonObject> Parse(const FString& Text)
+	{
+		TSharedPtr<FJsonObject> Root;
+		FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root);
+		return Root;
+	}
+
+	static void ForEachRow(const TSharedPtr<FJsonObject>& Root, TFunctionRef<void(FJsonObject&)> Do)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+		if (Root.IsValid() && Root->TryGetArrayField(TEXT("rows"), Rows))
+		{
+			for (const TSharedPtr<FJsonValue>& Row : *Rows)
+			{
+				Do(*Row->AsObject());
+			}
+		}
+	}
+
+	void NoteUses(const FJsonObject& Row)
+	{
+		const TSharedPtr<FJsonObject>* Day = nullptr;
+		if (!Row.TryGetObjectField(TEXT("day"), Day))
+		{
+			return;
+		}
+		const int32 Id = Row.GetIntegerField(TEXT("id"));
+		for (const auto& Part : (*Day)->Values)
+		{
+			const TArray<TSharedPtr<FJsonValue>>& Entries = Part.Value->AsArray();
+			for (const TSharedPtr<FJsonValue>& Entry : Entries)
+			{
+				FUse& Use = Uses.FindOrAdd(Entry->AsString());
+				Use.bUnfit |= Use.Visitors.Contains(Id) || Entries.Num() == 1;
+				Use.Visitors.Add(Id);
+			}
+		}
+	}
+
+	/** Loads with one field missing from every row that matches, then puts the file back. */
+	void LoadWithout(const TCHAR* Field, TFunctionRef<bool(const FJsonObject&)> Matches,
+	                 TArray<FMurimResidentRoutine>& OutPeople, const FMurimClockConfig& Clock) const
+	{
+		for (const TPair<FString, FString>& Text : Texts)
+		{
+			int32 Broken = 0;
+			const TSharedPtr<FJsonObject> Root = Parse(Text.Value);
+			ForEachRow(Root,
+			           [&](FJsonObject& Row)
+			           {
+				           if (Matches(Row))
+				           {
+					           Row.RemoveField(Field);
+					           ++Broken;
+				           }
+			           });
+			if (Broken > 0)
+			{
+				FString Out;
+				FJsonSerializer::Serialize(Root.ToSharedRef(),
+				                           TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out));
+				Folder.Write(Text.Key, Out);
+			}
+		}
+		FMurimRoutineData::Load(OutPeople, Clock, Folder.Path);
+		for (const TPair<FString, FString>& Text : Texts)
+		{
+			Folder.Write(Text.Key, Text.Value);
+		}
+	}
+};
 } // namespace MurimRoutineRuntime
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimRoutineDataTest, "MurimGame.Runtime.Routine.T_ENG_67_Data",
@@ -124,6 +240,12 @@ bool FMurimRoutineDataTest::RunTest(const FString&)
 	const TArray<FString> Sound = {RowText(1, TEXT("Den"), 3), RowText(2, TEXT(""), 1), RowText(3, TEXT("Hall"), 1)};
 	const FMurimClockConfig Clock;
 	TArray<FMurimResidentRoutine> People;
+	// The whole line, so that anything more in it is a fault too
+	const auto Expect = [this](const FString& Warning, int32 Times = 1)
+	{
+		AddExpectedMessage(TEXT("Config 'Population': \\Q") + Warning + TEXT("\\E$"), ELogVerbosity::Warning,
+		                   EAutomationExpectedMessageFlags::Contains, Times);
+	};
 	{
 		const FTempFolder Folder(Sound);
 		TestTrue(TEXT("T-ENG-67 three rows in two files load"),
@@ -144,12 +266,16 @@ bool FMurimRoutineDataTest::RunTest(const FString&)
 		const TCHAR* Warning;
 	};
 	const FRowCase Rows[] = {
-	    {TEXT("\"@1\""), TEXT("\"@99\""),
-	     TEXT("02 Song Meilan: dusk, @99 is nobody and is dropped; "
+	    {TEXT("\"Well\""), TEXT("\"Tavern\""),
+	     TEXT("02 Song Meilan: dawn, Tavern is no place and is dropped; "
+	          "02 Song Meilan: morning, Tavern is no place and is dropped; "
+	          "02 Song Meilan: midday, Tavern is no place and is dropped; "
 	          "02 Song Meilan: too few parts with an alternative")},
-	    {TEXT("[\"Home\",\"@1\"]"), TEXT("[\"@99\",\"Home\"]"), TEXT("02 Song Meilan: dusk, @99 is nobody")},
-	    {TEXT("\"evening\":[\"Home\"]"), TEXT("\"evening\":[\"Tavern\"]"),
-	     TEXT("02 Song Meilan: evening, Tavern is no place")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("[\"@99\"]"),
+	     TEXT("02 Song Meilan: dusk, @99 is nobody and is dropped; 02 Song Meilan: dusk, no place")},
+	    {TEXT("\"evening\":[\"Home\"]"), TEXT("\"evening\":[\"Tavern\",\"@99\"]"),
+	     TEXT("02 Song Meilan: evening, Tavern is no place and is dropped; "
+	          "02 Song Meilan: evening, @99 is nobody and is dropped; 02 Song Meilan: evening, no place")},
 	    {TEXT("\"@1\""), TEXT("\"@2\""), TEXT("02 Song Meilan: dusk, a place is listed twice")},
 	    {TEXT("\"evening\""), TEXT("\"supper\""), TEXT("02 Song Meilan: evening")},
 	    {TEXT("[\"Bed\"]"), TEXT("\"Bed\""), TEXT("02 Song Meilan: night")},
@@ -167,8 +293,7 @@ bool FMurimRoutineDataTest::RunTest(const FString&)
 	};
 	for (const FRowCase& Case : Rows)
 	{
-		AddExpectedMessagePlain(FString(TEXT("Config 'Population': 2 of 3 residents have a day. ")) + Case.Warning,
-		                        ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+		Expect(FString(TEXT("2 of 3 residents have a day. ")) + Case.Warning);
 		TArray<FString> Broken = Sound;
 		Broken[1] = Sound[1].Replace(Case.From, Case.To);
 		const FTempFolder Folder(Broken);
@@ -176,81 +301,154 @@ bool FMurimRoutineDataTest::RunTest(const FString&)
 		         FMurimRoutineData::Load(People, Clock, Folder.Path) && People.Num() == 2);
 	}
 
-	// Two people with an alternative to spare visit a third. They only miss the visit when it leads nowhere.
+	// The second and the third visit the first at dusk. They only miss the visit when it leads nowhere.
 	struct FVisitCase
 	{
-		const TCHAR* Entry; // What the second has instead of "@1"
-		const TCHAR* From;  // In the row of the first, who is visited
-		const TCHAR* To;
+		FString Dusk; // Of the second, who is left with "Home" alone
+		FString From; // In the row of the first
+		FString To;
 		int32 Left;
-		const TCHAR* Warning;
+		FString Warning;
 	};
-	const TCHAR* const Same = TEXT("Den");
+	const FString Lost = TEXT("02 Song Meilan: dusk, @1 is nobody and is dropped; "
+	                          "03 Song Meilan: dusk, @1 is nobody and is dropped; ");
 	const FVisitCase Visits[] = {
-	    {TEXT("@99"), Same, Same, 3, TEXT("02 Song Meilan: dusk, @99 is nobody and is dropped")},
-	    {TEXT("Tavern"), Same, Same, 3, TEXT("02 Song Meilan: dusk, Tavern is no place and is dropped")},
-	    {TEXT("5"), Same, Same, 3, TEXT("02 Song Meilan: dusk, 5 is no place and is dropped")},
-	    {TEXT("@1"), TEXT("\"household\""), TEXT("\"house\""), 2,
-	     TEXT("02 Song Meilan: dusk, @1 is nobody and is dropped; "
-	          "03 Song Meilan: dusk, @1 is nobody and is dropped; 01 Song Meilan: household")},
-	    {TEXT("@1"), TEXT("\"household\":\"Lot1\""), TEXT("\"household\":\"\""), 2,
-	     TEXT("02 Song Meilan: dusk, @1 is nobody and is dropped; "
-	          "03 Song Meilan: dusk, @1 is nobody and is dropped; 01 Song Meilan: dawn, Home is no place")},
-	    {TEXT("@0"), TEXT("\"id\":1"), TEXT("\"id\":\"1\""), 2,
-	     TEXT("02 Song Meilan: dusk, @0 is nobody and is dropped; "
-	          "03 Song Meilan: dusk, @1 is nobody and is dropped; 00 Song Meilan: id")},
+	    {TEXT("[\"Home\",\"@99\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, @99 is nobody and is dropped")},
+	    {TEXT("[\"Home\",\"Tavern\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, Tavern is no place and is dropped")},
+	    {TEXT("[\"Home\",\"5\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, 5 is no place and is dropped")},
+	    {TEXT("[\"Home\",\"@97\",\"@97\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, @97 is nobody and is dropped")},
+	    {TEXT("[\"@98\",\"Home\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, @98 is nobody and is dropped")},
+	    {TEXT("[\"Inn\",\"Home\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, Inn is no place and is dropped")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("\"household\""), TEXT("\"house\""), 2,
+	     Lost + TEXT("01 Song Meilan: household")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("\"household\":\"Lot1\""), TEXT("\"household\":\"\""), 2,
+	     Lost + TEXT("01 Song Meilan: household")},
+	    {TEXT("[\"@1\",\"Home\"]"), TEXT("\"bed\""), TEXT("\"beds\""), 2, Lost + TEXT("01 Song Meilan: bed")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("\"day\""), TEXT("\"days\""), 2, Lost + TEXT("01 Song Meilan: day")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("\"afternoon\":[\"Work\"]"), TEXT("\"afternoon\":[]"), 2,
+	     Lost + TEXT("01 Song Meilan: afternoon, no place")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("\"Well\""), TEXT("\"Tavern\""), 2,
+	     TEXT("01 Song Meilan: dawn, Tavern is no place and is dropped; 01 Song Meilan: morning, Tavern is no place "
+	          "and is dropped; 01 Song Meilan: midday, Tavern is no place and is dropped; 02 Song Meilan: dusk, @1 is "
+	          "nobody and is dropped; 03 Song Meilan: dusk, @1 is nobody and is dropped; 01 Song Meilan: too few parts "
+	          "with an alternative")},
+	    {TEXT("[\"Home\",\"@0\"]"), TEXT("\"id\":1"), TEXT("\"id\":\"1\""), 2,
+	     TEXT("02 Song Meilan: dusk, @0 is nobody and is dropped; 03 Song Meilan: dusk, @1 is nobody and is dropped; "
+	          "00 Song Meilan: id")},
+	    {TEXT("[\"Home\",\"@0\"]"), TEXT("\"id\":1"), TEXT("\"id\":0"), 2,
+	     TEXT("02 Song Meilan: dusk, @0 is nobody and is dropped; 03 Song Meilan: dusk, @1 is nobody and is dropped; "
+	          "00 Song Meilan: id")},
+	    {TEXT("[\"Home\",\"@1\"]"), TEXT("\"household\":\"Lot1\""), TEXT("\"household\":\"") + TooLong + TEXT("\""), 2,
+	     Lost + TEXT("01 Song Meilan: household")},
+	    {TEXT("[\"Home\",\"") + TooLong + TEXT("\"]"), TEXT("Den"), TEXT("Den"), 3,
+	     TEXT("02 Song Meilan: dusk, ") + TooLong + TEXT(" is no place and is dropped")},
 	};
-	TArray<FString> Ample = Sound;
-	for (FString& Row : Ample)
-	{
-		Row.ReplaceInline(TEXT("\"evening\":[\"Home\"]"), TEXT("\"evening\":[\"Home\",\"Well\"]"));
-	}
-	const auto PlacesOfSecond = [&People]()
-	{
-		const FMurimResidentRoutine* const Second =
-		    People.FindByPredicate([](const FMurimResidentRoutine& R) { return R.ResidentId == 2; });
-		return Second ? PlacesText(*Second) : FString();
-	};
+	TMap<FString, int32> Expected;
 	for (const FVisitCase& Case : Visits)
 	{
-		AddExpectedMessagePlain(
-		    FString::Printf(TEXT("Config 'Population': %d of 3 residents have a day. %s"), Case.Left, Case.Warning),
-		    ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
-		TArray<FString> Broken = Ample;
-		Broken[0] = Ample[0].Replace(Case.From, Case.To);
-		Broken[1] = Ample[1].Replace(TEXT("@1"), Case.Entry);
-		const FTempFolder Folder(Broken);
-		TestTrue(FString::Printf(TEXT("T-ENG-67 \"%s\" leaves %d"), Case.Warning, Case.Left),
-		         FMurimRoutineData::Load(People, Clock, Folder.Path) && People.Num() == Case.Left);
-		TestEqual(TEXT("T-ENG-67 and the visitor keeps the rest of the day"), PlacesOfSecond(),
-		          FString(TEXT("Lot2 Well, Quay Well, Well Lot2 Quay, Quay, Lot2, Lot2 Well, Lot2_B1")));
+		++Expected.FindOrAdd(FString::Printf(TEXT("%d of 3 residents have a day. %s"), Case.Left, *Case.Warning));
 	}
-	// The number 1 comes twice, the second time from another household
+	for (const TPair<FString, int32>& Line : Expected)
+	{
+		Expect(Line.Key, Line.Value);
+	}
+	for (const FVisitCase& Case : Visits)
+	{
+		TArray<FString> Broken = Sound;
+		Broken[0] = Sound[0].Replace(*Case.From, *Case.To);
+		Broken[1] = Sound[1].Replace(TEXT("[\"Home\",\"@1\"]"), *Case.Dusk);
+		const FTempFolder Folder(Broken);
+		TestTrue(FString::Printf(TEXT("T-ENG-67 \"%s\" leaves %d"), *Case.Warning, Case.Left),
+		         FMurimRoutineData::Load(People, Clock, Folder.Path) && People.Num() == Case.Left);
+		TestEqual(TEXT("T-ENG-67 and the visitor keeps the rest of the day"), PlacesOf(People, 2),
+		          FString(TEXT("Lot2 Well, Quay Well, Well Lot2 Quay, Quay, Lot2, Lot2, Lot2_B1")));
+	}
+	{
+		// The third is broken. The first has no part to spare and is lost with them, so the second visits nobody
+		Expect(TEXT("1 of 3 residents have a day. 01 Song Meilan: dusk, @3 is nobody and is dropped; "
+		            "02 Song Meilan: dusk, @1 is nobody and is dropped; "
+		            "01 Song Meilan: too few parts with an alternative; 03 Song Meilan: bed"));
+		TArray<FString> Chain = Sound;
+		Chain[0].ReplaceInline(TEXT("\"dawn\":[\"Home\",\"Well\"]"), TEXT("\"dawn\":[\"Home\"]"));
+		Chain[2].ReplaceInline(TEXT("\"bed\""), TEXT("\"beds\""));
+		const FTempFolder Folder(Chain);
+		TestTrue(TEXT("T-ENG-67 a loss goes on along a chain of visits"),
+		         FMurimRoutineData::Load(People, Clock, Folder.Path) && People.Num() == 1);
+		TestEqual(TEXT("T-ENG-67 and ends with whoever can spare one"), PlacesOf(People, 2),
+		          FString(TEXT("Lot2 Well, Quay Well, Well Lot2 Quay, Quay, Lot2, Lot2, Lot2_B1")));
+	}
+
+	{
+		// Both are refused at once. Neither visit is possible after that, but this is not what was wrong.
+		Expect(TEXT("1 of 3 residents have a day. 03 Song Meilan: dusk, @1 is nobody and is dropped; "
+		            "01 Song Meilan: dusk, a place is listed twice; 02 Song Meilan: dusk, a place is listed twice"));
+		TArray<FString> Housemates = Sound;
+		Housemates[0].ReplaceInline(TEXT("@3"), TEXT("@2"));
+		Housemates[1].ReplaceInline(TEXT("\"Lot2\""), TEXT("\"Lot1\""));
+		const FTempFolder Folder(Housemates);
+		TestTrue(TEXT("T-ENG-67 nobody visits their own household"),
+		         FMurimRoutineData::Load(People, Clock, Folder.Path) && People.Num() == 1);
+
+		// With the first out of the way there is no visit that could cost the second the day
+		Expect(TEXT("2 of 3 residents have a day. ") + Lost + TEXT("01 Song Mei: bed"));
+		Housemates[0].ReplaceInline(TEXT("\"bed\""), TEXT("\"beds\""));
+		Housemates[0].ReplaceInline(TEXT("Meilan"), TEXT("Mei"));
+		const FTempFolder WithoutFirst(Housemates);
+		TestTrue(TEXT("T-ENG-67 a broken housemate costs nobody else the day"),
+		         FMurimRoutineData::Load(People, Clock, WithoutFirst.Path) && People.Num() == 2);
+	}
+
+	// The number 1 comes twice, the second time from another household and with an entry that leads nowhere
 	struct FTwiceCase
 	{
-		const TCHAR* Field; // Instead of "household" in the first of the two rows
+		const TCHAR* From; // In the first of the two rows
+		const TCHAR* To;
 		const TCHAR* Warning;
 		const TCHAR* Host; // Where the visitor goes
 	};
-	const FTwiceCase Twices[] = {{TEXT("\"household\""), TEXT("01 Song Meilan: listed twice"), TEXT("Lot1")},
-	                             {TEXT("\"house\""), TEXT("01 Song Meilan: household"), TEXT("Lot9")}};
+	const FTwiceCase Twices[] = {
+	    {TEXT("Den"), TEXT("Den"), TEXT("01 Song Meilan: listed twice"), TEXT("Lot1")},
+	    {TEXT("\"household\""), TEXT("\"house\""),
+	     TEXT("01 Song Meilan: dawn, Tavern is no place and is dropped; 01 Song Meilan: household"), TEXT("Lot9")},
+	    {TEXT("\"bed\""), TEXT("\"beds\""),
+	     TEXT("01 Song Meilan: dawn, Tavern is no place and is dropped; 01 Song Meilan: bed"), TEXT("Lot9")},
+	    {TEXT("\"day\""), TEXT("\"days\""),
+	     TEXT("01 Song Meilan: dawn, Tavern is no place and is dropped; 01 Song Meilan: day"), TEXT("Lot9")},
+	    {TEXT("[\"Bed\"]"), TEXT("[]"),
+	     TEXT("01 Song Meilan: dawn, Tavern is no place and is dropped; 01 Song Meilan: night, no place"),
+	     TEXT("Lot9")},
+	};
 	for (const FTwiceCase& Case : Twices)
 	{
-		AddExpectedMessagePlain(FString(TEXT("Config 'Population': 3 of 4 residents have a day. ")) + Case.Warning,
-		                        ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
-		TArray<FString> Twice = Ample;
-		Twice[0] = Ample[0].Replace(TEXT("\"household\""), Case.Field);
-		Twice.Add(Ample[0].Replace(TEXT("\"Lot1\""), TEXT("\"Lot9\"")));
+		Expect(FString(TEXT("3 of 4 residents have a day. ")) + Case.Warning);
+		TArray<FString> Twice = Sound;
+		Twice[0] = Sound[0].Replace(Case.From, Case.To);
+		Twice.Add(Sound[0]
+		              .Replace(TEXT("\"Lot1\""), TEXT("\"Lot9\""))
+		              .Replace(TEXT("\"dawn\":[\"Home\",\"Well\"]"), TEXT("\"dawn\":[\"Home\",\"Tavern\"]")));
 		const FTempFolder Folder(Twice);
 		TestTrue(TEXT("T-ENG-67 a number that comes twice costs only one of the rows"),
 		         FMurimRoutineData::Load(People, Clock, Folder.Path) && People.Num() == 3);
-		TestEqual(TEXT("T-ENG-67 and the visitor goes to the first with a household"), PlacesOfSecond(),
-		          FString::Printf(TEXT("Lot2 Well, Quay Well, Well Lot2 Quay, Quay, Lot2 %s, Lot2 Well, Lot2_B1"),
-		                          Case.Host));
+		TestEqual(
+		    TEXT("T-ENG-67 and the visitor goes to the first who has a day"), PlacesOf(People, 2),
+		    FString::Printf(TEXT("Lot2 Well, Quay Well, Well Lot2 Quay, Quay, Lot2 %s, Lot2, Lot2_B1"), Case.Host));
 	}
 	{
-		AddExpectedMessagePlain(TEXT("Config 'Population': 0 of 0 residents have a day. the files hold no rows"),
-		                        ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+		Expect(TEXT("no resident has a day. the clock has an hour, season or year without length"));
+		FMurimClockConfig Stopped;
+		Stopped.DaysPerSeason = 0;
+		const FTempFolder Folder(Sound);
+		TestTrue(TEXT("T-ENG-67 a clock without days leaves nobody"),
+		         !FMurimRoutineData::Load(People, Stopped, Folder.Path) && People.IsEmpty());
+	}
+	{
+		Expect(TEXT("0 of 0 residents have a day. the files hold no rows"));
 		const FTempFolder Folder({});
 		TestTrue(TEXT("T-ENG-67 files without rows leave nobody"),
 		         !FMurimRoutineData::Load(People, Clock, Folder.Path) && People.IsEmpty());
@@ -291,6 +489,116 @@ bool FMurimRoutineDataTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimRoutineOneFaultTest, "MurimGame.Runtime.Routine.T_ENG_67_OneFault",
+                                 MurimRoutineRuntime::Flags)
+bool FMurimRoutineOneFaultTest::RunTest(const FString&)
+{
+	using namespace MurimRoutineRuntime;
+	constexpr int32 MostHosts = 6;
+	const FMurimClockConfig Clock;
+	const FShippedCopy Copy;
+	TArray<FMurimResidentRoutine> Everybody;
+	if (!TestTrue(TEXT("T-ENG-67 a copy of the shipped files loads for all"),
+	              FMurimRoutineData::Load(Everybody, Clock, Copy.Folder.Path) && Everybody.Num() == Population))
+	{
+		return false;
+	}
+
+	// Hosts from all over the list, and the busiest haunt that everybody can do without
+	TArray<FString> Hosts;
+	FString Haunt;
+	int32 Busiest = 0;
+	for (const TPair<FString, FShippedCopy::FUse>& Use : Copy.Uses)
+	{
+		const bool bOwn = Use.Key == TEXT("Bed") || Use.Key == TEXT("Home") || Use.Key == TEXT("Work");
+		if (bOwn || Use.Value.bUnfit)
+		{
+			continue;
+		}
+		if (Use.Key.StartsWith(TEXT("@")))
+		{
+			Hosts.Add(Use.Key);
+		}
+		else if (Use.Value.Visitors.Num() > Busiest)
+		{
+			Haunt = Use.Key;
+			Busiest = Use.Value.Visitors.Num();
+		}
+	}
+	const int32 Tried = FMath::Min(MostHosts, Hosts.Num());
+	TestTrue(TEXT("T-ENG-67 somebody is visited"), Tried > 0);
+
+	// Who is missing, and whose places are no longer the same
+	TArray<FMurimResidentRoutine> People;
+	const auto Compare = [&Everybody, &People](TSet<int32>& OutMissing, TSet<int32>& OutChanged)
+	{
+		for (const FMurimResidentRoutine& Person : Everybody)
+		{
+			const FString Now = PlacesOf(People, Person.ResidentId);
+			if (Now.IsEmpty())
+			{
+				OutMissing.Add(Person.ResidentId);
+			}
+			else if (Now != PlacesText(Person))
+			{
+				OutChanged.Add(Person.ResidentId);
+			}
+		}
+	};
+	const auto AreEqual = [](const TSet<int32>& A, const TSet<int32>& B)
+	{ return A.Num() == B.Num() && A.Includes(B); };
+	if (Tried > 0)
+	{
+		AddExpectedMessagePlain(
+		    FString::Printf(TEXT("Config 'Population': %d of %d residents have a day."), Population - 1, Population),
+		    ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, Tried);
+	}
+	for (int32 Index = 0; Index < Tried; ++Index)
+	{
+		const FString& Host = Hosts[Index * Hosts.Num() / Tried];
+		const int32 Id = FCString::Atoi(*Host.RightChop(1));
+		Copy.LoadWithout(
+		    TEXT("bed"),
+		    [Id](const FJsonObject& Row)
+		    {
+			    int32 RowId = 0;
+			    return Row.TryGetNumberField(TEXT("id"), RowId) && RowId == Id;
+		    },
+		    People, Clock);
+		TSet<int32> Missing;
+		TSet<int32> Changed;
+		Compare(Missing, Changed);
+		TestTrue(FString::Printf(TEXT("T-ENG-67 without a bed for %s only they have no day"), *Host),
+		         AreEqual(Missing, TSet<int32>{Id}));
+		TestTrue(TEXT("T-ENG-67 and only their visitors do something else"),
+		         AreEqual(Changed, Copy.Uses[Host].Visitors));
+	}
+	if (Haunt.IsEmpty())
+	{
+		AddInfo(TEXT("T-ENG-67 there is no haunt that everybody could do without"));
+		return !HasAnyErrors();
+	}
+	AddExpectedMessagePlain(
+	    FString::Printf(TEXT("Config 'Population': %d of %d residents have a day."), Population, Population),
+	    ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+	Copy.LoadWithout(
+	    TEXT("id"),
+	    [&Haunt](const FJsonObject& Row)
+	    {
+		    FString RowId;
+		    return Row.TryGetStringField(TEXT("id"), RowId) && RowId == Haunt;
+	    },
+	    People, Clock);
+	TSet<int32> Missing;
+	TSet<int32> Changed;
+	Compare(Missing, Changed);
+	TestTrue(FString::Printf(TEXT("T-ENG-67 without %s everybody still has a day"), *Haunt), Missing.IsEmpty());
+	TestTrue(TEXT("T-ENG-67 and only those who go there do something else"),
+	         AreEqual(Changed, Copy.Uses[Haunt].Visitors));
+	TestEqual(TEXT("T-ENG-67 nothing else is wrong with the shipped files"), ExecutionInfo.GetWarningTotal(), 0);
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimRoutineResidentsTest, "MurimGame.Runtime.Routine.T_ENG_67_Residents",
                                  MurimRoutineRuntime::Flags)
 bool FMurimRoutineResidentsTest::RunTest(const FString&)
@@ -307,41 +615,61 @@ bool FMurimRoutineResidentsTest::RunTest(const FString&)
 
 	TestEqual(TEXT("T-ENG-67 and nothing had to be left out"), ExecutionInfo.GetWarningTotal(), 0);
 
-	// From the midnight before the game begins, because the first night belongs to day -1
-	const int32 FirstTick = Config.InitialTickInDay;
-	Config.InitialTickInDay = 0;
-
-	// The first season, played at 20 Hz and looked at every ten game minutes, against a jump to the same moment
+	// The first season, played at 20 Hz and looked at every ten game minutes, against a jump to the same moment. It
+	// starts at the midnight before the game begins, because the first night belongs to day -1.
 	const TMap<int32, FString> NightPlaces = ReadNightPlaces();
-	const int32 LookEvery = Config.TicksPerGameHour / 6;
-	FMurimClockModel Played(Config);
-	int32 Apart = 0;
-	int32 Astray = 0;
-	int32 Nights = 0;
-	int32 FirstNight = 0;
-	for (int32 Tick = 0; Tick <= FirstTick + Config.DaysPerSeason * Config.TicksPerGameDay; ++Tick)
+	const auto LookAtSeason = [&](FMurimClockConfig Clock)
 	{
-		if (Tick % LookEvery == 0)
+		const int32 NightTicks = 5 * Clock.TicksPerGameHour;
+		const int32 LastTick =
+		    FMath::Max(Clock.InitialTickInDay, NightTicks) + Clock.DaysPerSeason * Clock.TicksPerGameDay;
+		const int32 LookEvery = FMath::Max(1, Clock.TicksPerGameHour / 6);
+		const int32 LooksPerNight = FMath::DivideAndRoundUp(NightTicks, LookEvery);
+		const FString Who = FString::Printf(TEXT("T-ENG-67 %d ticks an hour: "), Clock.TicksPerGameHour);
+		Clock.InitialTickInDay = 0;
+		FMurimClockModel Played(Clock);
+		int32 Apart = 0;
+		int32 Astray = 0;
+		int32 Nights = 0;
+		int32 FirstNight = 0;
+		for (int32 Tick = 0; Tick <= LastTick; ++Tick)
 		{
-			FMurimClockModel Skipped(Config);
-			Skipped.AdvanceByTicks(static_cast<uint64>(Tick));
-			const bool bNight = Played.GetTickInDay() < 5 * Config.TicksPerGameHour;
-			for (const FMurimResidentRoutine& Person : People)
+			if (Tick % Clock.TicksPerGameDay % LookEvery == 0)
 			{
-				const FMurimResidentWhereabouts Now = MurimResidentRoutineModel::Where(Seed, Person, Played);
-				const FMurimResidentWhereabouts Then = MurimResidentRoutineModel::Where(Seed, Person, Skipped);
-				Apart += !Now.PlaceId.IsEmpty() && AreSame(Now, Then) ? 0 : 1;
-				Nights += bNight ? 1 : 0;
-				FirstNight += bNight && Now.Day == -1 && Now.Stop.Part == EMurimDayPart::Night ? 1 : 0;
-				Astray += bNight && Now.PlaceId != NightPlaces.FindRef(Person.ResidentId) ? 1 : 0;
+				FMurimClockModel Skipped(Clock);
+				Skipped.AdvanceByTicks(static_cast<uint64>(Tick));
+				const bool bNight = Played.GetTickInDay() < NightTicks;
+				for (const FMurimResidentRoutine& Person : People)
+				{
+					const FMurimResidentWhereabouts Now = MurimResidentRoutineModel::Where(Seed, Person, Played);
+					const FMurimResidentWhereabouts Then = MurimResidentRoutineModel::Where(Seed, Person, Skipped);
+					Apart += !Now.PlaceId.IsEmpty() && AreSame(Now, Then) ? 0 : 1;
+					Nights += bNight ? 1 : 0;
+					FirstNight += bNight && Now.Day == -1 && Now.Stop.Part == EMurimDayPart::Night ? 1 : 0;
+					Astray += bNight && Now.PlaceId != NightPlaces.FindRef(Person.ResidentId) ? 1 : 0;
+				}
 			}
+			Played.Step(Clock.BaseTickSeconds);
 		}
-		Played.Step(Config.BaseTickSeconds);
-	}
-	TestEqual(TEXT("T-ENG-67 played and skipped hours agree for everybody"), Apart, 0);
-	TestEqual(TEXT("T-ENG-67 the nights were looked at"), Nights, Population * 30 * (Config.DaysPerSeason + 1));
-	TestEqual(TEXT("T-ENG-67 the first of them too"), FirstNight, Population * 30);
-	TestEqual(TEXT("T-ENG-67 from midnight to five all are in bed and the night shift at work"), Astray, 0);
+		TestEqual(Who + TEXT("played and skipped hours agree for everybody"), Apart, 0);
+		TestEqual(Who + TEXT("the nights were looked at"), Nights,
+		          Population * LooksPerNight * (Clock.DaysPerSeason + 1));
+		TestEqual(Who + TEXT("the first of them too"), FirstNight, Population * LooksPerNight);
+		TestEqual(Who + TEXT("from midnight to five all are in bed and the night shift at work"), Astray, 0);
+	};
+	LookAtSeason(Config);
+
+	// An hour too short for a look every ten minutes
+	FMurimClockConfig Coarse = Config;
+	Coarse.TicksPerGameHour = 4;
+	Coarse.TicksPerGameDay = 96;
+	Coarse.InitialTickInDay = 32;
+	Coarse.TitleTickInDay = 36;
+	Coarse.DawnStartTick = 20;
+	Coarse.DayStartTick = 28;
+	Coarse.DuskStartTick = 72;
+	Coarse.NightStartTick = 80;
+	LookAtSeason(Coarse);
 
 	int32 Repeats = 0;
 	int32 Changes = 0;

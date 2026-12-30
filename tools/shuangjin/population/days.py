@@ -37,6 +37,7 @@ FRAME = {
 STEADY = {"Day": (("morning", "afternoon"), 1), "Late": (("afternoon", "dusk", "evening"), 2), "Night": ((), 0)}
 INDOORS = {"id": str, "name": str, "district": str, "lot": str, "open": list, "does": str}
 OUTDOORS = {**INDOORS, "atCm": list}
+SELLER = re.compile(r"\b(buy|barter|bargain|haggle|order|hire|pay)s?\b", re.I)  # outdoors this needs somebody at their post
 SPOT, DOES = re.compile(r"D[1-6]-\w{1,61}"), re.compile(r"[A-Z][^.\n]{8,118}[^.\s]")
 
 
@@ -184,7 +185,8 @@ def visit(row, part, host):
 
 
 def hours(rows, haunts):
-    """Haunts are used, only while they are open, and a room at somebody's work is open only while someone is sure to be there."""
+    """Haunts are used, only while they are open, and a room at somebody's work, or a place to buy outdoors, is open only while
+    someone is sure to be there."""
     out, used, staff = [], set(), defaultdict(list)
     for row in rows:
         staff[row["workplace"]].append(row.get("day"))
@@ -194,9 +196,11 @@ def hours(rows, haunts):
             out += [f"resident {row['id']}: {part} {e}: is open only at {', '.join(haunts[e]['open'])}"
                     for e in options if e in haunts and part not in haunts[e]["open"]]
     for name, haunt in haunts.items():
-        crew = staff.get(haunt["lot"], [])
-        if crew and all(map(readable, crew)):  # a missing day has its own line and could be the one that opens the door
-            out += [f"haunt {name}: nobody who works in {haunt['lot']} is sure to be there at {part}" for part in haunt["open"]
+        post = haunt["lot"] or name
+        crew = staff.get(post, [])
+        needs = crew if haunt["lot"] else SELLER.search(haunt["does"])
+        if needs and all(map(readable, crew)):  # a missing day has its own line and could be the one that opens the door
+            out += [f"haunt {name}: nobody who works in {post} is sure to be there at {part}" for part in haunt["open"]
                     if not any(day[part] == ["Work"] for day in crew)]
         if name not in used:
             out.append(f"haunt {name}: nobody goes there")
@@ -228,7 +232,7 @@ def walks(rows, plans):
 
 def copies(rows, plans):
     """Two people with one model stay COPIES apart all day. On haunts and visits also while one leaves and the other arrives:
-    only at home and at work may a copy follow the other, as when one constable relieves the next."""
+    only at work may a copy follow the other, as when one constable relieves the next."""
     out, by = [], defaultdict(list)
     for row in rows:
         if row["id"] in plans:
@@ -239,7 +243,8 @@ def copies(rows, plans):
                 out += [f"residents {one} and {two} share model {model} and can meet: "
                         f"{part} {a.entry} and {then} {b.entry}, {math.dist(a.node.at, b.node.at):.0f} m apart"
                         for part in PARTS for then in PARTS if part == then or part == after(then) or then == after(part)
-                        for a in plans[one][part] for b in plans[two][then] if (part == then or a.away or b.away) and close(a, b)]
+                        for a in plans[one][part] for b in plans[two][then]
+                        if (part == then or {a.entry, b.entry} != {"Work"}) and close(a, b)]
     return out
 
 

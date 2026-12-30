@@ -11,14 +11,23 @@ constexpr int32 Districts = 6;
 const TCHAR* const DayFields[MurimDayParts] = {TEXT("dawn"), TEXT("morning"), TEXT("midday"), TEXT("afternoon"),
                                                TEXT("dusk"), TEXT("evening"), TEXT("night")};
 
-/** A row with the entries of its day as they are written. */
+/** A row as it is written, and what comes of it. */
 struct FRoutineRow
 {
 	FMurimResidentRoutine Routine;
 	FString Household;
 	FString Bed;
 	FString Post; // The room, or the workplace outdoors
+	TArray<FString> Entries[MurimDayParts];
+	TArray<FString> Dropped; // One line for each entry that leads nowhere
+	FString Refusal;         // Why this person has no day, empty as long as they have one
 };
+
+/** Others go there too, so an id that the validator would refuse must not reach them. */
+bool ReadPlaceId(const FJsonObject& From, const TCHAR* Field, FString& Out)
+{
+	return MurimResidentJson::ReadString(From, Field, Out) && !Out.IsEmpty() && Out.Len() <= MurimMostPlaceIdChars;
+}
 
 /** Reads all it can, so that the validator can say who it was and which field is broken. */
 FRoutineRow ReadRoutineRow(const FJsonObject& From)
@@ -35,7 +44,7 @@ FRoutineRow ReadRoutineRow(const FJsonObject& From)
 	FString Workplace;
 	Need(MurimResidentJson::ReadWhole(From, TEXT("id"), Routine.ResidentId), TEXT("id"));
 	Need(MurimResidentJson::ReadString(From, TEXT("name"), Routine.Name), TEXT("name"));
-	Need(MurimResidentJson::ReadString(From, TEXT("household"), Out.Household), TEXT("household"));
+	Need(ReadPlaceId(From, TEXT("household"), Out.Household), TEXT("household"));
 	Need(MurimResidentJson::ReadString(From, TEXT("bed"), Out.Bed), TEXT("bed"));
 	Need(MurimResidentJson::ReadString(From, TEXT("workplace"), Workplace), TEXT("workplace"));
 	Need(MurimResidentJson::ReadString(From, TEXT("room"), Out.Post), TEXT("room"));
@@ -46,8 +55,9 @@ FRoutineRow ReadRoutineRow(const FJsonObject& From)
 	Need(bDay, TEXT("day"));
 	for (int32 Part = 0; bDay && Part < MurimDayParts; ++Part)
 	{
-		Need(MurimResidentJson::ReadStrings(**Day, DayFields[Part], Routine.Places[Part]), DayFields[Part]);
+		Need(MurimResidentJson::ReadStrings(**Day, DayFields[Part], Out.Entries[Part]), DayFields[Part]);
 	}
+	Out.Refusal = Routine.Unreadable;
 	return Out;
 }
 
@@ -82,9 +92,14 @@ bool ReadRows(const FString& Folder, const FString& File, TArray<TSharedPtr<FJso
 /** Where the entries that are not a person's own lead to. */
 struct FKnownPlaces
 {
-	TMap<FString, FString> Homes; // Every household by "@" and the number of somebody who lives there
+	TMap<FString, const FRoutineRow*> Hosts; // By the entry of a visit to them. Whoever has no day is not one
 	TSet<FString> Haunts;
 };
+
+FString VisitTo(const FRoutineRow& Row)
+{
+	return FString::Printf(TEXT("@%d"), Row.Routine.ResidentId);
+}
 
 /** The place id of an entry, empty if it leads nowhere. */
 FString ResolvePlace(const FString& Entry, const FRoutineRow& Row, const FKnownPlaces& Known)
@@ -103,38 +118,69 @@ FString ResolvePlace(const FString& Entry, const FRoutineRow& Row, const FKnownP
 	}
 	if (Entry.StartsWith(TEXT("@")))
 	{
-		return Known.Homes.FindRef(Entry);
+		const FRoutineRow* const Host = Known.Hosts.FindRef(Entry);
+		return Host ? Host->Household : FString();
 	}
 	const FString* const Haunt = Known.Haunts.Find(Entry);
 	return Haunt ? *Haunt : FString();
 }
 
-/** Turns the entries into place ids. An alternative that leads nowhere is dropped, a habit costs the person the day. */
-void ResolvePlaces(FRoutineRow& Row, const FKnownPlaces& Known, TArray<FString>& OutWarnings)
+/** Turns the entries into place ids and drops those that lead nowhere. Returns one line for each of them. */
+TArray<FString> ResolvePlaces(FRoutineRow& Row, const FKnownPlaces& Known)
 {
 	FMurimResidentRoutine& Routine = Row.Routine;
+	TArray<FString> Dropped;
 	for (int32 Part = 0; Part < MurimDayParts && Routine.Unreadable.IsEmpty(); ++Part)
 	{
-		TArray<FString> Places;
-		for (const FString& Entry : Routine.Places[Part])
+		Routine.Places[Part].Reset();
+		for (const FString& Entry : Row.Entries[Part])
 		{
 			const FString Place = ResolvePlace(Entry, Row, Known);
 			if (!Place.IsEmpty())
 			{
-				Places.Add(Place);
+				Routine.Places[Part].Add(Place);
 				continue;
 			}
-			const FString Fault = FString::Printf(TEXT("%s, %s is %s"), DayFields[Part], *Entry,
-			                                      Entry.StartsWith(TEXT("@")) ? TEXT("nobody") : TEXT("no place"));
-			if (Places.IsEmpty())
-			{
-				Routine.Unreadable = Fault;
-				break;
-			}
-			OutWarnings.Add(
-			    FString::Printf(TEXT("%02d %s: %s and is dropped"), Routine.ResidentId, *Routine.Name, *Fault));
+			Dropped.Add(FString::Printf(TEXT("%02d %s: %s, %s is %s and is dropped"), Routine.ResidentId, *Routine.Name,
+			                            DayFields[Part], *Entry,
+			                            Entry.StartsWith(TEXT("@")) ? TEXT("nobody") : TEXT("no place")));
 		}
-		Routine.Places[Part] = MoveTemp(Places);
+	}
+	return Dropped;
+}
+
+/**
+ * Whoever turns out to have no day cannot be visited, which can cost somebody else theirs. So this starts again from
+ * the entries until nobody else is refused. It ends, because whoever is refused stays so.
+ */
+void SettleDays(TArray<FRoutineRow>& Rows, FKnownPlaces& Known, const FMurimClockConfig& Clock)
+{
+	for (bool bSettled = false; !bSettled;)
+	{
+		Known.Hosts.Reset();
+		for (const FRoutineRow& Row : Rows)
+		{
+			// The first one counts, as in the validator
+			const FString Visit = VisitTo(Row);
+			if (Row.Refusal.IsEmpty() && !Known.Hosts.Contains(Visit))
+			{
+				Known.Hosts.Add(Visit, &Row);
+			}
+		}
+		bSettled = true;
+		for (FRoutineRow& Row : Rows)
+		{
+			TArray<FString> Dropped = ResolvePlaces(Row, Known);
+			FString Fault;
+			const bool bValid = MurimResidentRoutineValidator::IsValidRoutine(Row.Routine, Clock, Fault);
+			if (bValid && !Row.Refusal.IsEmpty())
+			{
+				continue; // Two people of one household who visit each other. The first reason still holds
+			}
+			bSettled &= bValid || !Row.Refusal.IsEmpty();
+			Row.Dropped = MoveTemp(Dropped);
+			Row.Refusal = Fault;
+		}
 	}
 }
 } // namespace
@@ -143,6 +189,13 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
                              const FString& OverrideFolder)
 {
 	OutRoutines.Reset();
+	FString ClockFault;
+	if (!MurimResidentRoutineValidator::IsValidClock(Clock, ClockFault))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Config '%s': no resident has a day. %s"), MurimDataFiles::PopulationFolder,
+		       *ClockFault);
+		return false;
+	}
 	const FString Folder = OverrideFolder.IsEmpty()
 	                           ? UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::PopulationFolder)
 	                           : OverrideFolder;
@@ -165,7 +218,7 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
 	{
 		const TSharedPtr<FJsonObject>* Object = nullptr;
 		FString Id;
-		if (Value.IsValid() && Value->TryGetObject(Object) && MurimResidentJson::ReadString(**Object, TEXT("id"), Id))
+		if (Value.IsValid() && Value->TryGetObject(Object) && ReadPlaceId(**Object, TEXT("id"), Id))
 		{
 			Known.Haunts.Add(Id);
 		}
@@ -174,15 +227,10 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
 	for (const TSharedPtr<FJsonValue>& Value : ResidentRows)
 	{
 		const TSharedPtr<FJsonObject>* Object = nullptr;
-		const FRoutineRow& Row =
-		    Rows.Add_GetRef(Value.IsValid() && Value->TryGetObject(Object) ? ReadRoutineRow(**Object) : FRoutineRow{});
-		const FString Visit = FString::Printf(TEXT("@%d"), Row.Routine.ResidentId);
-		// The first one counts, as in the validator
-		if (Row.Routine.ResidentId >= 1 && !Row.Household.IsEmpty() && !Known.Homes.Contains(Visit))
-		{
-			Known.Homes.Add(Visit, Row.Household);
-		}
+		const bool bObject = Value.IsValid() && Value->TryGetObject(Object);
+		Rows.Add(ReadRoutineRow(bObject ? **Object : FJsonObject()));
 	}
+	SettleDays(Rows, Known, Clock);
 
 	TArray<FString> Warnings;
 	if (Rows.IsEmpty())
@@ -191,7 +239,15 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
 	}
 	for (FRoutineRow& Row : Rows)
 	{
-		ResolvePlaces(Row, Known, Warnings);
+		// Of a sound row whose number is taken, the validator only says that it is listed twice
+		if (!Row.Refusal.IsEmpty() || Known.Hosts.FindRef(VisitTo(Row)) == &Row)
+		{
+			for (const FString& Dropped : Row.Dropped)
+			{
+				Warnings.AddUnique(Dropped);
+			}
+		}
+		Row.Routine.Unreadable = Row.Refusal;
 		OutRoutines.Add(MoveTemp(Row.Routine));
 	}
 	const FMurimConfigValidationResult Checked = MurimResidentRoutineValidator::ValidateRoutines(OutRoutines, Clock);

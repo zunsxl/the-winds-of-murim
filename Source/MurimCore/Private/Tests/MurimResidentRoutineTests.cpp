@@ -339,7 +339,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimRoutineDaysDifferTest, "MurimCore.Routine
 bool FMurimRoutineDaysDifferTest::RunTest(const FString&)
 {
 	using namespace MurimResidentRoutineTest;
-	for (const int32 Varying : {4, 5, 7})
+	for (const int32 Varying : {3, 4, 5, 7})
 	{
 		for (const int32 Alternatives : {1, 3})
 		{
@@ -350,6 +350,16 @@ bool FMurimRoutineDaysDifferTest::RunTest(const FString&)
 			const double Single = static_cast<double>(Tally.SingleDays) / Tally.Days;
 			TestEqual(Who + TEXT("days of a season with the same places"), Tally.Repeats, 0);
 			TestEqual(Who + TEXT("days without one or two changes"), Tally.WrongCounts, 0);
+			if (Varying == 3)
+			{
+				// Three singles and three pairs just fill the season, and the habit only keeps half the days
+				TestEqual(Who + TEXT("days that change one part"), 2 * Tally.SingleDays, Tally.Days);
+				for (int32 Part = 0; Part < Varying; ++Part)
+				{
+					TestEqual(Who + TEXT("days with the habit"), 2 * Tally.Options[Part][0], Tally.Days);
+				}
+				continue;
+			}
 			TestTrue(Who + FString::Printf(TEXT("%.4f of the stops change"), Share), FMath::Abs(Share - 0.25) < 0.01);
 			TestTrue(Who + FString::Printf(TEXT("%.3f of the days change one part"), Single),
 			         FMath::Abs(Single - 0.25) < 0.02);
@@ -401,7 +411,11 @@ bool FMurimRoutineValidatorTest::RunTest(const FString&)
 	    {TEXT("02 Song Meilan: midday, a place is listed twice"),
 	     [](FMurimResidentRoutine& R) { R.Places[2][1] = R.Places[2][0]; }},
 	    {TEXT("02 Song Meilan: too few parts with an alternative"),
-	     [](FMurimResidentRoutine& R) { R.Places[1].Pop(); }},
+	     [](FMurimResidentRoutine& R)
+	     {
+		     R.Places[0].Pop();
+		     R.Places[1].Pop();
+	     }},
 	};
 	for (const FCase& Case : Cases)
 	{
@@ -426,6 +440,10 @@ bool FMurimRoutineValidatorTest::RunTest(const FString&)
 	};
 	FMurimClockConfig Clock;
 	TestEqual(TEXT("T-CORE-48 the longest ids and lists pass"), CountValid(Clock, 7), 1);
+	TestEqual(TEXT("T-CORE-48 three parts are enough for six days"), CountValid(Clock, 3), 1);
+	TestEqual(TEXT("T-CORE-48 and two are not"), CountValid(Clock, 2), 0);
+	Clock.DaysPerSeason = 7;
+	TestEqual(TEXT("T-CORE-48 nor three for seven"), CountValid(Clock, 3), 0);
 	Clock.DaysPerSeason = 10;
 	TestEqual(TEXT("T-CORE-48 four parts are enough for ten days"), CountValid(Clock, 4), 1);
 	Clock.DaysPerSeason = 11;
@@ -448,6 +466,9 @@ bool FMurimRoutineValidatorTest::RunTest(const FString&)
 		Clock.SeasonsPerYear = Bad[3];
 		const FString Which = FString::Printf(TEXT("T-CORE-48 clock %d %d %d %d "), Bad[0], Bad[1], Bad[2], Bad[3]);
 		FString Fault;
+		TestFalse(Which + TEXT("is no good"), MurimResidentRoutineValidator::IsValidClock(Clock, Fault));
+		TestTrue(Which + TEXT("has a fault of its own"), Fault.StartsWith(TEXT("the clock")));
+		Fault.Reset();
 		TestFalse(Which + TEXT("plans nobody's day"),
 		          MurimResidentRoutineValidator::IsValidRoutine(MakeRoutine(1, 7), Clock, Fault));
 		TestTrue(Which + TEXT("is what is at fault"), Fault.StartsWith(TEXT("the clock")));

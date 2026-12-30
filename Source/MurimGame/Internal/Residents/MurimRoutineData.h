@@ -7,10 +7,10 @@
 struct MURIMGAME_API FMurimRoutineData
 {
 	/**
-	 * False when one of the files, or Haunts.json beside them, is no good as a whole: nobody has a day then. A fault in
-	 * one row leaves out that person only. Others lose just the alternatives that lead nowhere without it, and their
-	 * own day only if a habit does or too few alternatives remain. Either way one warning says who and why, without a
-	 * local path.
+	 * False when the clock, one of the files or Haunts.json beside them is no good as a whole: nobody has a day then. A
+	 * fault in one row leaves out that person. An entry that leads nowhere, or to somebody without a day, is dropped
+	 * and the next one of that part takes its place. That costs somebody their own day only if a part has no entry left
+	 * or too few parts vary. One warning says who and why as it stands in the end, without a local path.
 	 */
 	static bool Load(TArray<FMurimResidentRoutine>& OutRoutines, const FMurimClockConfig& Clock,
 	                 const FString& OverrideFolder = FString());

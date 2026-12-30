@@ -5,22 +5,6 @@ namespace
 const TCHAR* const PartNames[MurimDayParts] = {TEXT("dawn"), TEXT("morning"), TEXT("midday"), TEXT("afternoon"),
                                                TEXT("dusk"), TEXT("evening"), TEXT("night")};
 constexpr int32 MostPlaces = 4;
-constexpr int32 MostPlaceIdChars = 64;
-constexpr int32 LeastVaryingParts = 4; // With fewer, the habit is no longer the usual place
-
-/** Why no day can be planned by this clock, or nullptr. */
-const TCHAR* FindFault(const FMurimClockConfig& Clock)
-{
-	if (Clock.TicksPerGameHour <= 0 || Clock.DaysPerSeason <= 0 || Clock.SeasonsPerYear <= 0)
-	{
-		return TEXT("the clock has an hour, season or year without length");
-	}
-	if (Clock.TicksPerGameDay != int64{24} * Clock.TicksPerGameHour)
-	{
-		return TEXT("the clock's day is not 24 of its hours long");
-	}
-	return nullptr;
-}
 
 /** What is wrong with the places of one part, or nullptr. */
 const TCHAR* FindFault(const TArray<FString>& Places)
@@ -35,7 +19,7 @@ const TCHAR* FindFault(const TArray<FString>& Places)
 	}
 	for (int32 Index = 0; Index < Places.Num(); ++Index)
 	{
-		if (Places[Index].IsEmpty() || Places[Index].Len() > MostPlaceIdChars)
+		if (Places[Index].IsEmpty() || Places[Index].Len() > MurimMostPlaceIdChars)
 		{
 			return TEXT("a place id is empty or too long");
 		}
@@ -48,12 +32,26 @@ const TCHAR* FindFault(const TArray<FString>& Places)
 }
 } // namespace
 
+bool MurimResidentRoutineValidator::IsValidClock(const FMurimClockConfig& Clock, FString& OutFault)
+{
+	if (Clock.TicksPerGameHour <= 0 || Clock.DaysPerSeason <= 0 || Clock.SeasonsPerYear <= 0)
+	{
+		OutFault = TEXT("the clock has an hour, season or year without length");
+		return false;
+	}
+	if (Clock.TicksPerGameDay != int64{24} * Clock.TicksPerGameHour)
+	{
+		OutFault = TEXT("the clock's day is not 24 of its hours long");
+		return false;
+	}
+	return true;
+}
+
 bool MurimResidentRoutineValidator::IsValidRoutine(const FMurimResidentRoutine& Routine, const FMurimClockConfig& Clock,
                                                    FString& OutFault)
 {
-	if (const TCHAR* Fault = FindFault(Clock))
+	if (!IsValidClock(Clock, OutFault))
 	{
-		OutFault = Fault;
 		return false;
 	}
 	if (!Routine.Unreadable.IsEmpty() || Routine.ResidentId < 1)
@@ -71,8 +69,9 @@ bool MurimResidentRoutineValidator::IsValidRoutine(const FMurimResidentRoutine& 
 		}
 		Varying += Routine.Places[Part].Num() > 1 ? 1 : 0;
 	}
-	// Each day of a season changes another part or another pair of parts
-	if (Varying < LeastVaryingParts || Varying * (Varying + 1) / 2 < Clock.DaysPerSeason)
+	// Each day of a season changes another part or another pair of parts, so six days need three that vary. The data
+	// must have four (tools/shuangjin/population/days.py): only then does about one stop in four differ.
+	if (Varying * (Varying + 1) / 2 < Clock.DaysPerSeason)
 	{
 		OutFault = TEXT("too few parts with an alternative");
 		return false;
@@ -85,10 +84,11 @@ MurimResidentRoutineValidator::ValidateRoutines(TArray<FMurimResidentRoutine>& I
                                                 const FMurimClockConfig& Clock)
 {
 	FMurimConfigValidationResult Result;
-	if (const TCHAR* Fault = FindFault(Clock))
+	FString ClockFault;
+	if (!IsValidClock(Clock, ClockFault))
 	{
 		Result.bValid = false;
-		Result.Warnings.Add(Fault);
+		Result.Warnings.Add(ClockFault);
 		InOutRoutines.Reset();
 		return Result;
 	}

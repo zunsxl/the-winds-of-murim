@@ -19,6 +19,8 @@ inline constexpr int32 MurimDayParts = static_cast<int32>(EMurimDayPart::Count);
 /** The hour at which each part begins. 24 is the midnight after. */
 inline constexpr int32 MurimDayPartHours[MurimDayParts] = {5, 7, 11, 13, 18, 20, 24};
 
+inline constexpr int32 MurimMostPlaceIdChars = 64;
+
 /** Where one person spends their days, as place ids. */
 struct MURIMCORE_API FMurimResidentRoutine
 {

@@ -145,6 +145,14 @@ class Spots(Made):
         self.by[86]["day"].update(afternoon=["Work"], dusk=["Work", "Home"])
         self.assertOnly(f"haunt {PORCH}: nobody who works in D4-06 is sure to be there at dusk")
 
+    def test_a_stall_without_a_seller(self):
+        """Whoever only sits, washes or plays outdoors needs nobody. Whoever buys needs somebody at the post there."""
+        self.spot[LANDING]["does"] = "Buys fried fish on the steps"
+        self.assertEqual(self.found(), [f"haunt {LANDING}: nobody who works in {LANDING} is sure to be there at {p}" for p in ("dawn", "midday")])
+        self.by[85]["workplace"], self.by[85]["room"] = LANDING, ""
+        self.by[85]["day"].update(dawn=["Work"], midday=["Work"])
+        self.assertNotIn("is sure to be there", " | ".join(self.found()))
+
     def test_a_haunt_nobody_visits(self):
         self.haunts.append({**self.spot[SHOP], "id": "D4-07_R2"})
         self.assertOnly("haunt D4-07_R2: nobody goes there")
@@ -284,6 +292,8 @@ class Copies(Made):
     def test_a_copy_at_work_in_the_house_of_the_other(self):
         self.by[83]["model"] = self.by[85]["model"]
         self.assertFault("residents 83 and 85 share model 14 and can meet: afternoon Work and afternoon Home")
+        self.by[85]["day"].update(morning=[SHOP], midday=["Home"], afternoon=[SHOP])
+        self.assertFault("residents 83 and 85 share model 14 and can meet: morning Work and midday Home")
 
 
 class Near(Made):
