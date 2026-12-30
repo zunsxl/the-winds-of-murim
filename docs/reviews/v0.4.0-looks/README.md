@@ -1,6 +1,28 @@
 # Shuangjin · ordinary looks
 
-[Product scope and acceptance](../../specs/v0.4.0.md#art-048) · [Implementation](../../specs/v0.4.0-technical-spec.md#9-permanent-looks) · [Source ledger](../../../ArtSource/ART_README.md#shuangjin-residents--29-december-2026--v040-first-slice)
+[Product scope and acceptance](../../specs/v0.4.0.md#art-050) · [Implementation](../../specs/v0.4.0-technical-spec.md#10-permanent-looks) · [Source ledger](../../../ArtSource/ART_README.md#shuangjin-residents--29-december-2026--v040-first-slice)
+
+## Decision
+
+**Visual acceptance is open.** The catalogue has 310 distinct entries on the existing 24 models. Its [fifth comparison](fifth/README.md) still found 42 pairs that were difficult to tell apart in at least one setting. The last full [Designer and Art Reviewer pass](fourth/README.md#review-of-the-archived-figures) also found problems with colour, eyebrows and cloth edges. AC-022 needs both independent readings for each kind of change on the combined build. No earlier approval transfers.
+
+The [contact sheets](fifth/cast/README.md) show the last complete capture of all 310 looks at `32e0793b7`. The [pair readings](fifth/pair-readings.md#pair-decisions) include all 93 earlier pair rejections. They cleared 88. That study predates the movement integration. The cast, cameras, world lighting and mesh cuts stay fixed across the dye revisions.
+
+| Captured version | Full role decisions passed | Pair comparisons passed |
+|---|---:|---:|
+| [First · `ef7b93ca4`](first/README.md) | 3 of 48 | 26 of 32 |
+| [Second · `21c71e89a`](second/README.md) | 22 of 48 | 57 of 96 |
+| [Third · `bf901aa02`](third/README.md) | 23 of 48 | 110 of 144 |
+| [Fourth · `ea2a849e5`](fourth/README.md) | 12 of 48 | 119 of 144 |
+| [Fifth · `32e0793b7`](fifth/README.md) | Full roles not repeated | 198 of 240 |
+
+Each study challenged the nearest pairs and the preceding failures. The samples differ. Their pass fractions cannot be compared as estimates for all 47,895 pairs.
+
+## Integration
+
+The look work began from `441bf5aa6`. Commit `7a2e4c8b9` incorporates movement from `b236b4213`. It reserves slots 0–11 for weather, eyes, detail and movement, then writes the fourteen look values into slots 12–25. Detached equipment inherits the same appearance. Unreal rebuilt the eight parent materials, checked 96 bindings and reopened all 24 residents in two fresh verification runs. The masks and optional cuts do not change with the slot numbers. All earlier images use the old slot layout.
+
+The pilot, shrine attendant and headland watchman appear four times each including their originals. Of 286 alternate looks, 80 omit a complete optional item. The other 206 retain their loads. Hair counts are 115 black, 91 chestnut and 80 greying. Stature ranges from 97% to 103%. The [authoring guide](../../../tools/shuangjin/population/README.md) covers the population assignment, separation checks and palette.
 
 ## What changes
 
@@ -8,9 +30,40 @@ The first 24 IDs select the standing appearances. IDs 25–250 dress the remaini
 
 The rule for [ordinary residents and visitors](../../decisions.md#character-direction) allows a recurring face. It leaves the rest of the character standard in place. [DEC-180](../v0.4.0-residents/README.md) covers the standing cast at `44bfa58c8` only. The question here is whether the changes keep those people recognisable and distinct within the [Dark wuxia direction](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/character-art.md).
 
-The shipwright keeps the stained hide apron, the pilot the reed backing, the attendant the gilt crown and the watchman the rows of scales. Only the colour of cloth changes beneath them. A tea host can carry a cleared tray. An orchard worker can bring back an empty hamper and still hold a piece of fruit. The fish stay in the creel because the middle mesh loses most of its lining. The [15 optional loads](loads.md) leave supplies in a hand, hats, tools that support a grip, and the hand pose itself in place.
+The shipwright keeps the stained hide apron, the pilot the reed backing, the attendant the gilt crown and the watchman the rows of scales. Cloth can change colour and show wear beneath the equipment. A tea host can carry a cleared tray. The grower keeps the fruit, the florist keeps the peonies and the fish stay in the creel. Emptying the baskets would expose a flat surface or a missing lining. The [13 optional loads](loads.md) leave hand poses, hats and anything needed to support a grip in place.
 
-The constable's six long panels take the second dye where they join the padded jacket under the belt. The collar and linen stay in their original colours. On the older shipwright, lantern maker and mender, some of the original grey stays in both dark hair tones.
+The constable's six long panels take the second dye where they join the padded jacket under the belt. The collar and linen stay in their original colours. The instructor's four lower panels meet the jacket behind the sash. The pale end of the left sleeve takes the jacket dye while the wrist wraps stay separate. The inspector's facing follows the robe and the sash keeps its original oxblood beside the leather. On the older shipwright, lantern maker and mender, some of the original grey stays in both dark hair tones.
+
+## Results by model
+
+Each name links to its fifth-build sheet. The two role columns refer to the fourth build. The letters link to the first impressions and the decisions link to the comparisons. The pair column reports the fifth study.
+
+| Model | Looks | Fourth Designer | Fourth Art Reviewer | Fifth pairs passed | Changed since fifth |
+|---|---:|---|---|---:|---|
+| [01 Freight porter](fifth/cast/01.webp) | 15 | [D03](fourth/D-blind.md#d03--model-01) → [PASS](fourth/D-final.md#d03--model-01) | [R16](fourth/R-blind.md#r16--model-01) → [FAIL](fourth/R-final.md#r16--model-01) | 6 of 7 | — |
+| [02 Lighter pilot](fifth/cast/02.webp) | 4 | [D24](fourth/D-blind.md#d24--model-02) → [PASS](fourth/D-final.md#d24--model-02) | [R04](fourth/R-blind.md#r04--model-02) → [PASS](fourth/R-final.md#r04--model-02) | 6 of 6 | — |
+| [03 Shipwright](fifth/cast/03.webp) | 14 | [D05](fourth/D-blind.md#d05--model-03) → [FAIL](fourth/D-final.md#d05--model-03) | [R19](fourth/R-blind.md#r19--model-03) → [FAIL](fourth/R-final.md#r19--model-03) | 14 of 17 | — |
+| [04 Den runner](fifth/cast/04.webp) | 14 | [D23](fourth/D-blind.md#d23--model-04) → [FAIL](fourth/D-final.md#d23--model-04) | [R22](fourth/R-blind.md#r22--model-04) → [FAIL](fourth/R-final.md#r22--model-04) | 8 of 11 | — |
+| [05 Tea factor](fifth/cast/05.webp) | 15 | [D13](fourth/D-blind.md#d13--model-05) → [FAIL](fourth/D-final.md#d13--model-05) | [R02](fourth/R-blind.md#r02--model-05) → [FAIL](fourth/R-final.md#r02--model-05) | 5 of 6 | — |
+| [06 Fish seller](fifth/cast/06.webp) | 14 | [D17](fourth/D-blind.md#d17--model-06) → [FAIL](fourth/D-final.md#d17--model-06) | [R05](fourth/R-blind.md#r05--model-06) → [FAIL](fourth/R-final.md#r05--model-06) | 4 of 5 | — |
+| [07 Skein dyer](fifth/cast/07.webp) | 14 | [D11](fourth/D-blind.md#d11--model-07) → [FAIL](fourth/D-final.md#d11--model-07) | [R07](fourth/R-blind.md#r07--model-07) → [FAIL](fourth/R-final.md#r07--model-07) | 6 of 7 | — |
+| [08 Dumpling cook](fifth/cast/08.webp) | 14 | [D12](fourth/D-blind.md#d12--model-08) → [PASS](fourth/D-final.md#d12--model-08) | [R09](fourth/R-blind.md#r09--model-08) → [PASS](fourth/R-final.md#r09--model-08) | 5 of 6 | — |
+| [09 Scales inspector](fifth/cast/09.webp) | 14 | [D10](fourth/D-blind.md#d10--model-09) → [FAIL](fourth/D-final.md#d10--model-09) | [R14](fourth/R-blind.md#r14--model-09) → [FAIL](fourth/R-final.md#r14--model-09) | 12 of 19 | — |
+| [10 Scribe](fifth/cast/10.webp) | 14 | [D02](fourth/D-blind.md#d02--model-10) → [FAIL](fourth/D-final.md#d02--model-10) | [R15](fourth/R-blind.md#r15--model-10) → [PASS](fourth/R-final.md#r15--model-10) | 8 of 10 | — |
+| [11 Constable](fifth/cast/11.webp) | 14 | [D21](fourth/D-blind.md#d21--model-11) → [FAIL](fourth/D-final.md#d21--model-11) | [R03](fourth/R-blind.md#r03--model-11) → [FAIL](fourth/R-final.md#r03--model-11) | 9 of 12 | — |
+| [12 Broker](fifth/cast/12.webp) | 15 | [D04](fourth/D-blind.md#d04--model-12) → [FAIL](fourth/D-final.md#d04--model-12) | [R17](fourth/R-blind.md#r17--model-12) → [FAIL](fourth/R-final.md#r17--model-12) | 7 of 11 | — |
+| [13 Tea host](fifth/cast/13.webp) | 14 | [D22](fourth/D-blind.md#d22--model-13) → [FAIL](fourth/D-final.md#d22--model-13) | [R18](fourth/R-blind.md#r18--model-13) → [FAIL](fourth/R-final.md#r18--model-13) | 6 of 8 | — |
+| [14 Lantern maker](fifth/cast/14.webp) | 14 | [D01](fourth/D-blind.md#d01--model-14) → [FAIL](fourth/D-final.md#d01--model-14) | [R12](fourth/R-blind.md#r12--model-14) → [FAIL](fourth/R-final.md#r12--model-14) | 12 of 12 | — |
+| [15 Instructor](fifth/cast/15.webp) | 14 | [D16](fourth/D-blind.md#d16--model-15) → [PASS](fourth/D-final.md#d16--model-15) | [R23](fourth/R-blind.md#r23--model-15) → [FAIL](fourth/R-final.md#r23--model-15) | 19 of 22 | — |
+| [16 Escort](fifth/cast/16.webp) | 15 | [D08](fourth/D-blind.md#d08--model-16) → [FAIL](fourth/D-final.md#d08--model-16) | [R21](fourth/R-blind.md#r21--model-16) → [FAIL](fourth/R-final.md#r21--model-16) | 11 of 13 | — |
+| [17 Orchard grower](fifth/cast/17.webp) | 14 | [D06](fourth/D-blind.md#d06--model-17) → [FAIL](fourth/D-final.md#d06--model-17) | [R01](fourth/R-blind.md#r01--model-17) → [FAIL](fourth/R-final.md#r01--model-17) | 6 of 6 | — |
+| [18 Weaver](fifth/cast/18.webp) | 14 | [D15](fourth/D-blind.md#d15--model-18) → [FAIL](fourth/D-final.md#d15--model-18) | [R20](fourth/R-blind.md#r20--model-18) → [FAIL](fourth/R-final.md#r20--model-18) | 6 of 6 | — |
+| [19 Pot mender](fifth/cast/19.webp) | 14 | [D09](fourth/D-blind.md#d09--model-19) → [FAIL](fourth/D-final.md#d09--model-19) | [R08](fourth/R-blind.md#r08--model-19) → [PASS](fourth/R-final.md#r08--model-19) | 21 of 25 | — |
+| [20 Water carrier](fifth/cast/20.webp) | 14 | [D19](fourth/D-blind.md#d19--model-20) → [PASS](fourth/D-final.md#d19--model-20) | [R11](fourth/R-blind.md#r11--model-20) → [FAIL](fourth/R-final.md#r11--model-20) | 6 of 8 | — |
+| [21 Offering florist](fifth/cast/21.webp) | 14 | [D20](fourth/D-blind.md#d20--model-21) → [FAIL](fourth/D-final.md#d20--model-21) | [R13](fourth/R-blind.md#r13--model-21) → [FAIL](fourth/R-final.md#r13--model-21) | 4 of 5 | — |
+| [22 Temple attendant](fifth/cast/22.webp) | 4 | [D07](fourth/D-blind.md#d07--model-22) → [FAIL](fourth/D-final.md#d07--model-22) | [R06](fourth/R-blind.md#r06--model-22) → [PASS](fourth/R-final.md#r06--model-22) | 6 of 6 | — |
+| [23 Signal keeper](fifth/cast/23.webp) | 14 | [D18](fourth/D-blind.md#d18--model-23) → [FAIL](fourth/D-final.md#d18--model-23) | [R10](fourth/R-blind.md#r10--model-23) → [FAIL](fourth/R-final.md#r10--model-23) | 6 of 6 | — |
+| [24 Headland watchman](fifth/cast/24.webp) | 4 | [D14](fourth/D-blind.md#d14--model-24) → [PASS](fourth/D-final.md#d14--model-24) | [R24](fourth/R-blind.md#r24--model-24) → [PASS](fourth/R-final.md#r24--model-24) | 5 of 6 | — |
 
 ## Reproduction
 
@@ -21,7 +74,7 @@ python -B -m tools.shuangjin.population.looks --check --coverage
 python -B -m tools.shuangjin.residents.garment_masks --check
 python -B tools/shuangjin/common/dcc.py blender tools/shuangjin/residents/garment_charts.py --check
 python -B tools/shuangjin/engine/build_cpp.py
-python -B tools/ue_import/import_residents.py prepare wardrobe verify
+python -B tools/ue_import/import_residents.py prepare wardrobe verify --masters Body Tile Lock Strand Card Eye Wet Mouth
 python -B tools/shuangjin/engine/tests.py Residents+Hero+Camera+Hook
 python -B -m tools.shuangjin.residents.capture_looks
 python -B -m tools.shuangjin.residents.capture_looks --details
@@ -37,9 +90,9 @@ The audit lists the closest pair on each model in one setting. The last command 
 
 ## How to read the evidence
 
-The comparison uses the art from `441bf5aa6` with the capture harness in development. Its game module and the candidate's have different hashes. The two runs use the same models and camera poses. The original materials were still in place for all 216 comparison frames. Each control sheet uses seven of those frames, 168 in all.
+The first four full reviews used the art from `441bf5aa6` with the capture harness in development. The candidate and the controls have different module hashes. They use the same models and camera poses. The original materials were still in place for all 216 comparison frames. Each control sheet uses seven of those frames, 168 in all.
 
-For a new comparison, follow [look_packets.py](../../../tools/shuangjin/residents/look_packets.py) on the build being protected **before** updating the surfaces. After capturing the candidate, run `python -B -m tools.shuangjin.residents.look_packets --round first`. Output stays under `Saved/Residents/wardrobe`. A new reading gets a new name.
+For a new comparison, follow [look_packets.py](../../../tools/shuangjin/residents/look_packets.py) on the build being protected **before** updating the surfaces. After capturing the candidate, run `python -B -m tools.shuangjin.residents.look_packets --round new-candidate`. Output stays under `Saved/Residents/wardrobe`. A new reading gets a new name.
 
 | Sheet | Reading order, left to right |
 |---|---|
@@ -50,13 +103,13 @@ For a new comparison, follow [look_packets.py](../../../tools/shuangjin/resident
 | d or second row of 08 | For models with removable items, a closer angle on the load, first full and then light |
 | Control | The original figure on both presets in both lights. Below, the original rear and both portraits on Epic |
 
-All panels use native pixels. The crops are centred except for the new close portraits, which retain the top of the frame for tall hats. Epic is 2560 × 1440, Low 1920 × 1080, both at 100% resolution. The hero, map, lamps and weather settings stay as in the standing study. Check Low for completeness. Use the 75° views to decide player visibility and the narrower lens and forced levels to diagnose. The actor, mesh parameters, scale, camera, time, weather, detail level and PNG bytes are checked for every requested look.
+All review panels use native pixels. Portraits on the new sheets include the top of the frame for tall hats. The other crops are centred. Epic is 2560 × 1440, Low 1920 × 1080, both at 100% resolution. The hero, map, lamps and weather settings stay as in the standing study. Check Low for completeness. Use the 75° views to decide player visibility and the narrower lens and forced levels to diagnose. The actor, mesh parameters, scale, camera, time, weather, detail level and PNG bytes are checked for every requested look.
 
 ## Independent readings
 
 1. Give the Designer and the independent Art Reviewer separate aliases. Start a fresh read-only session for each role and model. Supply only the paths of the anonymous images. Keep the identity, brief, controls, guides, key and other readings out. Have each reader record specific observations, any apparent repeats, uncertainty, missing evidence and a provisional decision.
 2. Freeze both records before revealing the IDs or controls for that model. Give each reader the same comparisons in their own session. These are the original sheet, the [approved lineup](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/references/characters/shuangjin-dark.png), the [field](../../references/visual-fidelity/field.webp) and the [street](../../references/visual-fidelity/street.webp). This keeps each reading to at most 11 anonymous sheets and four comparisons.
-3. Complete the [repository review](../../decisions.md#repository-review) and judge the variations under [ART-048](../../specs/v0.4.0.md#art-048). Record separate decisions for dyes and masks, hair, skin, wear, loads and stature. Check for repeated looks and the Dark wuxia direction. Distinguish an inherited concern visible on the control from a defect the variation introduces or exposes. Cite a row and sheet for a failure. Missing evidence blocks a decision.
+3. Complete the [repository review](../../decisions.md#repository-review) and judge the variations under [ART-050](../../specs/v0.4.0.md#art-050). Record separate decisions for dyes and masks, hair, skin, wear, loads and stature. Check for repeated looks and the Dark wuxia direction. Distinguish an inherited concern visible on the control from a defect the variation introduces or exposes. Cite a row and sheet for a failure. Missing evidence blocks a decision.
 4. Retain each verdict independently. Follow [PROC-004](../../decisions.md#standing-rules) for repairs and repeat the affected comparisons.
 
 The evidence concerns ordinary appearance changes in the editor. Spacing a moving crowd over a season, visitor arrivals, new performances, packaged play and promotion of a current baseline remain separate work.
