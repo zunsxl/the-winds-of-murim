@@ -5,6 +5,7 @@ The 250 records describe who lives in Shuangjin, where they sleep and work and h
 ```
 python -B -m tools.shuangjin.population.check                      every rule, then the beds
 python -B -m tools.shuangjin.population.looks --check --coverage    outfits, model counts and colour separation
+python -B -m tools.shuangjin.population.looks --night-review       all same-model pairs by lamp contrast
 python -B -m tools.shuangjin.population.days --near 26             what lies near resident 26, and when they can go there
 python -B -m unittest discover -s tools/shuangjin/population -t .  each rule against a broken record
 ```
@@ -14,6 +15,8 @@ python -B -m unittest discover -s tools/shuangjin/population -t .  each rule aga
 All in [`Content/Data/Population`](../../../Content/Data/Population). Edit the district files, workplaces and haunts by hand and run the check. Rebuild `Beds.json` with `--beds` after furnishing the rooms anew.
 
 For a change of dress, edit [look_outfits.py](look_outfits.py), then run `python -B -m tools.shuangjin.population.looks --write`. Keep the person's model and ID. The first 24 use the original maps. The remaining rows select three dry thread colours, hair, skin exposure, cloth wear, an optional lighter load and height. The colour check works before lighting and wear. It cannot replace the [city readings](../../../docs/reviews/v0.4.0-looks/README.md).
+
+The lamp check uses the dry dye transfer at reference depth on the original painted panels under a 2850 K light. Every pair on the same model has a minimum CIE76 of 2 on the main panel and 8 across main and layer together. These conservative limits protect the measured minimum against regressions. The trim cannot satisfy either limit. The additional check for long coats and aprons still applies. Always include the [failed comparisons](../../../docs/reviews/v0.4.0-looks/sixth/pairs.tsv) in a fresh reading regardless of rank. For example, the pilot's reed cape can cover two quite different cloth colours.
 
 | File | One row is |
 |---|---|

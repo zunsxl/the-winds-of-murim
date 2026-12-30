@@ -15,6 +15,28 @@ PEOPLE = check.load()[0]
 
 
 class Outfits(unittest.TestCase):
+    def test_lamp_comparison_includes_painted_originals_and_every_cut(self):
+        rows = looks.build()
+        pairs = list(looks.night_pairs(rows))
+        counts = Counter(r["model"] for r in rows)
+        self.assertEqual(len(pairs), sum(math.comb(n, 2) for n in counts.values()))
+        self.assertEqual({m for m, a, *_ in pairs if a == m}, set(range(1, 25)))
+        self.assertEqual({b for m, a, b, *_ in pairs if a == m}, set(range(25, 311)))
+        self.assertEqual(len({(a, b) for _, a, b, *_ in pairs}), len(pairs))
+
+    def test_bright_trim_cannot_rescue_matching_panels_on_a_rare_cut(self):
+        row = looks.build()[44]
+        self.assertEqual(row["model"], 2)
+        other = dict(row, id=231, trim="ad9e8b")
+        with self.assertRaisesRegex(ValueError, "45 and 231 .*lantern"):
+            looks.check_night_panels([dict(row, trim="20273c"), other])
+
+    def test_lamp_main_and_combined_floors_apply_independently(self):
+        for main, layer in ((1, 36), (5, 5)):
+            with self.subTest(main=main), patch.object(looks, "night_pairs", return_value=[(9, 9, 129, main, layer)]):
+                with self.assertRaisesRegex(ValueError, "9 and 129 .*lantern"):
+                    looks.check_night_panels([])
+
     def test_page_rebuilds_byte_for_byte(self):
         data = looks.PAGE.read_bytes()
         self.assertLessEqual(len(data), 64 * 1024)

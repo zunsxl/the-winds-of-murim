@@ -1,10 +1,18 @@
 # Combined build · targeted comparisons
 
-[Look review](../README.md) · [Capture key](capture.json) · [Frame index](frames.tsv) · [Pair decisions](pairs.tsv) · [Sheet and reading hashes](sheets.json)
+[Look review](../README.md) · [Contact sheets](cast/README.md) · [Capture key](capture.json) · [Frame index](frames.tsv) · [Pair decisions](pairs.tsv) · [Sheet and reading hashes](sheets.json)
 
 At `e3a9269da` both readers distinguished **63 of 84 pairs** in every setting. They agreed on 36 of the 42 comparisons rejected in the fifth study, and 16 of the 18 pairs on the reed cape, gold crown and scaled armour models. The overall sample decisions were 0 passes, 18 failures and 0 blocked. A reader can distinguish two looks and still reject a colour, a visible defect or an incomplete view.
 
 The four runs cover 110 looks, including all 36 new dye recipes and every model. Each has a dry full figure at noon and night on Epic and Low at the 75° player lens. Each pair uses the same camera. Selection includes all fifth-build failures, nearby colours and the rare models. The remaining 200 looks have no role decision on this build. The observations below do not approve the catalogue, the standing cast or any new baseline.
+
+## What remains open
+
+Both readers rejected 20 pairs. Only the Designer rejected 211/99. Six earlier problems persist on 100/167, 9/148, 124/289, 211/99, 36/29 and 282/75. The 15 other findings include the pilot 2/231 and the watchman 213/219. All 21 need a repeat alongside their same-model neighbours. An objection on either side stays open.
+
+The [lamp comparison](../../../../tools/shuangjin/population/README.md) ranks 1,985 same-model pairs, including the painted originals. It misses important effects of geometry. In the measured reference cloth approximation, 2/231 score 20.2 on the main panel and 21.6 on the layer. Both readers still lost them under lamps. Small colour distances help select comparisons. Large distances cannot dismiss an objection.
+
+The [Designer](D-final.md#d09) and [Art Reviewer](R-final.md#r09) both saw pale brow patches on 165 and 257, dark brows against the grey beard on 129, two residual shadows on the emptied tray on 29 and a bright armhole seam on 160. Compare 160, 197 and 201 to the original weaver side by side. The readers disagree on whether the inner collar defect is inherited. Check the exposed chest on 71 and the host's greying hair separately. The detailed set covers four models at Epic noon. It leaves the other 20 models and nine other optional items without equivalent close evidence on this build.
 
 ## Readings
 

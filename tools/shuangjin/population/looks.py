@@ -12,7 +12,9 @@ import math
 import re
 from collections import Counter, defaultdict
 from functools import cache
-from itertools import product
+from itertools import combinations, product
+
+import numpy as np
 
 from tools.dcc.shuangjin_r2 import surface_palette
 from tools.shuangjin.population import check, look_outfits
@@ -89,6 +91,47 @@ def original_dyes(model):
 
     raw = [lab(surface["garments"][name]["dye"]) for name in main.split()]
     return raw, list(product(map(lifted, main.split()), map(lifted, layer.split())))
+
+
+@cache
+def lamp_panel(original, dye):
+    """Approximate DYE at reference depth, before wear, on a single lit thread."""
+    base = surface_palette.from_lab(np.asarray(original))
+    if dye is not None:
+        thread = surface_palette.linear(dye)
+        dry = thread @ (.2126, .7152, .0722)
+        t = min(1., max(0., (dry - .027) / (.143 - .027)))
+        gain = .73 + .30 * t * t * (3 - 2 * t)
+        thread = (.885 * thread + .115 * dry) * gain / (1 + 2.8 * dry)
+        base = .05 * base + .95 * thread
+    return tuple(surface_palette.lab(base * (1., .45, .125)))
+
+
+def night_pairs(rows):
+    """Measure all same-cut pairs, including the painted original. Trim cannot hide a close pair."""
+    by_model = defaultdict(list)
+    for row in rows:
+        by_model[row["model"]].append(row)
+    for model, group in by_model.items():
+        _, pieces = original_dyes(model)
+        for left, right in combinations(group, 2):
+            def separation(field, original):
+                a, b = (lamp_panel(original, None if r["id"] == model else r[field]) for r in (left, right))
+                return math.dist(a, b)
+
+            main = min(separation("main", a) for a, _ in pieces)
+            layer = min(separation("layer", b) for _, b in pieces)
+            yield model, left["id"], right["id"], main, layer
+
+
+def check_night_panels(rows):
+    """Protect the minimum main and joint separation of the delivered set on every cut."""
+    for model, left, right, main, layer in night_pairs(rows):
+        # Conservative regression limits, rounded down from the measured 2.24 and 8.78.
+        # Occlusion, wear and local lighting can still erase much larger differences.
+        if main < 2 or math.hypot(main, layer) < 8:
+            raise ValueError(f"looks {left} and {right} on model {model} lose their large panels in lantern light "
+                             f"(main {main:.2f}, layer {layer:.2f})")
 
 
 def check_row(row, who):
@@ -178,6 +221,7 @@ def check_colours(rows):
         if key in combinations:
             raise ValueError(f"looks {combinations[key]} and {who} reuse the same main and layer")
         combinations[key] = who
+    check_night_panels(rows)
     return closest_main, closest_pair
 
 
@@ -219,6 +263,7 @@ def main():
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true", help="compare to the checked-in page (default)")
     parser.add_argument("--coverage", action="store_true", help="report counts by kind, model and variant field")
+    parser.add_argument("--night-review", action="store_true", help="rank all same-model pairs under warm light")
     args = parser.parse_args()
     try:
         rows = build()
@@ -235,6 +280,10 @@ def main():
     print(f"{len(rows)} looks, {len(data)} bytes. Minimum same-model CIE76 {field:.3f} main, {pair:.3f} combined.")
     if args.coverage:
         print("\n".join(coverage(rows)))
+    if args.night_review:
+        print("model first second main layer combined (lamp CIE76, reference depth)")
+        for model, a, b, main, layer in sorted(night_pairs(rows), key=lambda p: math.hypot(*p[3:])):
+            print(f"{model:02d} {a:3d} {b:3d} {main:5.2f} {layer:5.2f} {math.hypot(main, layer):5.2f}")
 
 
 if __name__ == "__main__":
