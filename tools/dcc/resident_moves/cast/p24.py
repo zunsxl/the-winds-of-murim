@@ -73,9 +73,20 @@ def drowsy(c, sunk):
     def heavy(t):
         out, w = pose(t), sunk(t)
         out.back = out.back[0] + 15. * w, out.back[1] + 1.5 * w, out.back[2]
-        out.head = out.head[0] + 22. * w, out.head[1] + 3. * w, out.head[2]
+        out.head = out.head[0] + 12. * w, out.head[1] + 1. * w, out.head[2]          # lower, and the neck comes through its band
         return out
     return replace(c, pose=heavy)
+
+
+def Sleep(b, S):
+    c = m.Sleep(b, S)
+    pose = c.pose
+
+    def dozes(t):
+        out = pose(t)
+        out.head = out.head[0] - 10., out.head[1] - 2., out.head[2]                       # as `drowsy` leaves it
+        return out
+    return replace(c, pose=dozes)
 
 
 def LieDown(b, S): return drowsy(m.LieDown(b, S), lambda t: ease((t - .70) / .30))              # noqa: E704

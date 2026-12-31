@@ -40,6 +40,7 @@ DEFAULT = dict(
     doze=False,             # sleeps sitting up, because a wide hat cannot lie down
     squat=SQUAT,            # the deep stoop, from fit_crouch.py
     lie=-1.,                # head to the person's right (-1), where the city's beds have the bolster for somebody on the open edge, or left (+1)
+    bed_hands={},           # {'l': .04}: hands that lie higher on the belly, in arm lengths, over a thick sash
     rest='lying',           # own tools on the floor: 'lying', 'upright', or one for each hand {'l': ..., 'r': ...}
     rest_at=(.34, .36),     # where they lie: out to the side of their hand, ahead
     rest_load=None,         # rotation (3, 3) of the load on the ground if it does not stand as on the bind pose
@@ -506,6 +507,7 @@ def bed(b, S):
             tree = cKDTree(np.concatenate([b.rig.skin(q.v[k], q.ids[k], q.w[k]) for q, k in trunk_of]))
             if tree.query(b.rig.skin(skin.v[mine], skin.ids[mine], skin.w[mine]))[0].min() < .012:
                 break
+        b.bed_hands[t] += S['bed_hands'].get(t, 0.)
 
 
 def bed_shift(b):

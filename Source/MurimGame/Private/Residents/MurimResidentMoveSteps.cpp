@@ -18,6 +18,9 @@ constexpr double WayEase = 260.0;  // Centimetres per second, each second
 constexpr double StuckLimitSec = 0.6;
 constexpr double LeaveLimitSec = 8.0; // At a seat, for the way off it to come free
 constexpr double SwayBackSec = 0.55;
+constexpr double BackOffCm = 40.0; // From a leaf that swings towards the thing in their hand
+constexpr double BackOffSec = 0.25;
+constexpr double BackOffCmPerSec = 340.0;
 constexpr double DoorBackSec = 0.30;
 constexpr double UsualStepSec = 0.30;
 constexpr double ShoulderOverHandCm = 33.0;
@@ -265,6 +268,36 @@ void UMurimResidentMoveSubsystem::FadeHand(AMurimResidentActor& Person, FErrand&
 	Person.GetAnim()->SetReach(Reach);
 }
 
+void UMurimResidentMoveSubsystem::BackOff(AMurimResidentActor& Person, FErrand& Errand, const FVector& Away)
+{
+	using namespace MurimResidentErrandSteps;
+	FVector Feet;
+	const FVector Way = Away.GetSafeNormal2D();
+	Errand.SwayCm = Way * RoomTowards(Person, Way, BackOffCm, Feet);
+	Errand.bBacksOff = true;
+	// After a long step up to the leaf this takes longer, or the feet would be whipped along.
+	const double Cm = FVector::Dist2D(Errand.SwayCm, Person.GetAnim()->GetSway());
+	Person.GetAnim()->SetSway(Errand.SwayCm, FMath::Max(BackOffSec, Cm / BackOffCmPerSec));
+	Person.GetAnim()->SetStepSeconds(FMath::Max(UsualStepSec, Cm / BackOffCmPerSec));
+}
+
+void UMurimResidentMoveSubsystem::StepBackOff(AMurimResidentActor& Person, FErrand& Errand)
+{
+	using namespace MurimResidentErrandSteps;
+	const AMurimDoorActor* Door = Errand.TurnedTo.Get();
+	if (!Errand.bBacksOff || (Door && Door->GetDoorModel().IsMoving()))
+	{
+		return;
+	}
+	Errand.bBacksOff = false;
+	if (Errand.SwaySec <= 0.0) // A stumble has a lean of its own
+	{
+		Errand.SwayCm = FVector::ZeroVector;
+		Person.GetAnim()->SetSway(FVector::ZeroVector, DoorBackSec);
+		Person.GetAnim()->SetStepSeconds(UsualStepSec);
+	}
+}
+
 void UMurimResidentMoveSubsystem::LeaveDoor(AMurimResidentActor& Person, FErrand& Errand)
 {
 	using namespace MurimResidentErrandSteps;
@@ -273,7 +306,7 @@ void UMurimResidentMoveSubsystem::LeaveDoor(AMurimResidentActor& Person, FErrand
 	Errand.Door.Reset();
 	Errand.Stand.Reset();
 	Errand.bAtDoor = false;
-	if (Errand.SwaySec <= 0.0) // A stumble has a lean of its own
+	if (Errand.SwaySec <= 0.0 && !Errand.bBacksOff) // A stumble has a lean of its own
 	{
 		Errand.SwayCm = FVector::ZeroVector;
 		Person.GetAnim()->SetSway(FVector::ZeroVector, DoorBackSec);
@@ -322,6 +355,13 @@ void UMurimResidentMoveSubsystem::StepHand(AMurimResidentActor& Person, FErrand&
 	if (!bMoves)
 	{
 		LeanIn(Person, Errand, Palm, -Away);
+	}
+	else if (Errand.bPulls && TurnsAtDoor(Person) && !Person.GetMoves().HoldsBundle())
+	{
+		if (!Errand.bBacksOff)
+		{
+			BackOff(Person, Errand, Away);
+		}
 	}
 	else if (!Errand.SwayCm.IsZero())
 	{
@@ -484,5 +524,6 @@ void UMurimResidentMoveSubsystem::StepPerson(AMurimResidentActor& Person, FErran
 	}
 	StepSway(Person, Errand, DeltaSeconds);
 	StepHand(Person, Errand, DeltaSeconds);
+	StepBackOff(Person, Errand);
 	StepSeat(Person, Errand, DeltaSeconds);
 }

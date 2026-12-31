@@ -110,6 +110,8 @@ Whether a clip loops follows from its name. `Walk` needs no row: the game measur
 | One looks into a cape or under a coat in a deep bend | A deeper squat with a straighter back in `S['squat']` (02) |
 | The load goes down with no hand on it | `p07.by_the_loop`: the hand holds its highest loop |
 | A thing falls through the open palm | `p07.drawn_out`: the hand draws out from under it first |
+| The neck of somebody who dozes comes through a collar | A head that sinks less, see `drowsy` (24) |
+| A forearm comes through its own sleeve at a meal | The bowl held farther out, `stout` (06) |
 | A hand comes up through skirt or coat | `p01.detour`, `p07.curved` or `p19.round_by` lead it round |
 
 ## Tools
