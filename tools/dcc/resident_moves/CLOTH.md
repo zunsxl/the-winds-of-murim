@@ -22,7 +22,7 @@ Points that no file names keep their weights. Detail levels 1 and 2 keep their o
 
 ## Clips
 
-`clips.py` writes bodies to `Saved/ResidentMoves/clips_body`. [cloth_solve.py](cloth_solve.py) reads them, solves the cloth on the graphics card (NVIDIA Warp, `pip install warp-lang`) and writes `Saved/ResidentMoves/clips`, which is what `check.py` and the importer read. About one minute a person:
+`clips.py` writes bodies to `Saved/ResidentMoves/clips_body`. [cloth_solve.py](cloth_solve.py) reads them, solves the cloth on the graphics card (NVIDIA Warp, `pip install warp-lang`) and writes `Saved/ResidentMoves/clips`, which is what `check.py` and the importer read. About one minute a person. [cloth_join.py](cloth_join.py) then leads the cloth of each clip into the pose with which the next one begins, and `check_chain.py` measures these hand-overs with the cloth:
 
 ```powershell
 $v = "Saved/ResidentMoves/venv/Scripts/python.exe"
