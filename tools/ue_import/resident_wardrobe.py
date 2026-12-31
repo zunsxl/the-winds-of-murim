@@ -74,14 +74,46 @@ DYE = '''
     float x = abs(Rest.x), z = Rest.z + 6 * ripple;
     float tone = dot(dyed, float3(.2126, .7152, .0722));
     if (Wear == 1) {
-        // Many short jackets and split smocks end near the knee (60 cm).
         float dust = 1 - smoothstep(40, 83, z - .35 * Rest.y);
-        dyed = lerp(dyed, float3(.120, .084, .049) * contrast, .57 * dust * strength);
+        float3 soil = float3(.120, .084, .049) * contrast;
+        if (Model == 1 || Model == 23) {
+            // The porter's trousers meet the wraps at 60 cm. The signal
+            // keeper's short tunic ends another 8 cm above that line.
+            float hem = Model == 1 ? 62 : 70;
+            dust = 1 - smoothstep(hem, hem + 17, z + 2 * ripple);
+            soil = (.79 * tone + .087 * contrast) * float3(1.12, 1., .87);
+        } else if (Model == 13) {
+            // Follow the host's skirt from 19 cm, below the apron at 59.
+            dust = 1 - smoothstep(24, 46, z + 2 * ripple);
+            soil = (.94 * tone + .025 * contrast) * float3(1.19, 1., .73);
+        } else if (Model == 9) {
+            // Silt settles in the two borders about 35 cm above the soles.
+            dust = 1 - smoothstep(43, 64, z);
+            soil = float3(.174, .128, .078) * contrast;
+        } else if (Model == 21) {
+            // Dry pale silt against the florist's earth-coloured skirt.
+            dust = 1 - smoothstep(36, 58, z + 2 * ripple);
+            soil = (.80 * tone + .077 * contrast) * float3(1.13, 1., .84);
+        } else if (Model == 16) {
+            // Keep the escort's mantle above the knee clear of road dust.
+            dust = 1 - smoothstep(40, 59, z + 2 * ripple);
+            soil = .36 * dyed + (.63 * tone + .044 * contrast) * float3(1.32, 1., .65);
+        }
+        dyed = lerp(dyed, soil, .57 * dust * strength);
     } else if (Wear == 2) {
         float sun = max(smoothstep(108, 144, z), smoothstep(22, 48, x) * smoothstep(98, 136, z));
         // The pilot's reed cape shades the shoulders, leaving the lap exposed.
         if (Model == 2)
             sun = max(sun, .83 * smoothstep(45, 62, z) * (1 - smoothstep(69, 98, z)) * smoothstep(3, 13, Rest.y));
+        // The constable's yoke covers the shoulder. Sun reaches the
+        // sleeves and the front panels of the skirt below the belt.
+        if (Model == 11) {
+            float lap = smoothstep(57, 79, z) * (1 - smoothstep(90, 106, z)) * smoothstep(2, 13, Rest.y);
+            sun = max(sun, max(.86 * lap, smoothstep(109, 134, z + 10 * smoothstep(19, 42, x))));
+        }
+        // The tea host's shoulder and upper arm slope from 132 cm to 116.
+        if (Model == 13)
+            sun = max(sun, smoothstep(109, 134, z + 12 * smoothstep(18, 45, x)));
         float3 faded = .60 * dyed + (.74 * tone + .016 * contrast) * float3(1.08, 1., .89);
         dyed = lerp(dyed, faded, sun * strength);
     } else if (Wear == 3) {
@@ -90,8 +122,32 @@ DYE = '''
         float side = smoothstep(4, 12, x) * (1 - smoothstep(18, 25, x));
         float waist = side * (1 - smoothstep(3, 16, abs(Rest.z - 93 + 3 * ripple)));
         float arm = smoothstep(101, 119, z) * (1 - smoothstep(4, 19, abs(x - 47 + 3 * ripple)));
-        float rub = max(Model == 5 ? 0 : waist, arm);
         float3 fibres = .56 * dyed + (.89 * tone + .026 * contrast) * float3(1.12, 1., .83);
+        if (Model == 5) {
+            // Polished linen retains its weave across the bent elbow.
+            waist = 0;
+            fibres = .84 * dyed + (.63 * tone + .010 * contrast) * float3(1.11, 1., .90);
+        } else if (Model == 9) {
+            // The case rubs one hip. Keep the cool linen visible through it.
+            waist *= smoothstep(7, 16, Rest.x + 2 * ripple);
+            fibres = .87 * dyed + (.36 * tone + .006 * contrast) * float3(1.06, 1., .92);
+        } else if (Model == 13) {
+            // Broad sleeves fold over the elbows much closer to the body.
+            // Pick up the apron beside the hanging towel, clear of the sash.
+            arm = smoothstep(95, 111, z) * (1 - smoothstep(5, 16, abs(x - 39 + 3 * ripple)));
+            float trail = Rest.x - 8.5 - .13 * (Rest.z - 85) + 2 * ripple;
+            waist = smoothstep(6, 12, Rest.y) * (1 - smoothstep(2, 8, abs(trail)))
+                  * (1 - smoothstep(5, 21, abs(Rest.z - 85 + 4 * ripple)));
+            fibres = .83 * dyed + (.87 * tone + .025 * contrast) * float3(1.08, 1., .91);
+        } else if (Model == 20 || Model == 21) {
+            // On the carrier and florist the elbows are bare. Wear the
+            // short sleeve edge, then the side clear of the hanging ties.
+            float trail = (Model == 20 ? -Rest.x : Rest.x) - 10 + 3 * ripple;
+            waist = smoothstep(6, 12, Rest.y) * (1 - smoothstep(3, 10, abs(trail)))
+                  * (1 - smoothstep(4, 15, abs(Rest.z - 81 + 3 * ripple)));
+            arm = smoothstep(110, 122, z) * (1 - smoothstep(3, 12, abs(x - 32 + 2 * ripple)));
+        }
+        float rub = max(waist, arm);
         dyed = lerp(dyed, fibres, rub * strength);
     }
     return lerp(Old, dyed, coverage);'''
@@ -112,6 +168,11 @@ def body(g, maps, cloth, rest, atlas, empty):
         // The Garment chart carries coverage. Keep feathering at the outside edges.
         float yarn = saturate(Cloth.x * (255. / 158.) + Cloth.y + Cloth.w) * (1 - saturate(Metal * 4));
         float3 Weights = Chart * yarn * (1 - saturate(max(max(Msk.r, Msk.g), Msk.b) * 4));
+        // A 14-texel gap at (1525,954) in the instructor's shirt loses both
+        // linen and dye. The surrounding 4 mm are shirt on all three meshes.
+        float3 fold = Rest - float3(-5.17, 1.57, 149.07);
+        if (Model == 15 && dot(fold, fold) < .16 && all(Msk.rg == 0) && Msk.b <= .01 && Metal == 0 && Cloth.z == 0)
+            Weights = float3(0, 1, 0);
         float Reference = .045;
         ''' + DYE, Original=maps['D'], Chart=chart, Cloth=cloth, Msk=maps['MSK'], Metal=maps['ORM'].b,
                   Rest=rest, Weather=channel(g, 22), **palette(g))

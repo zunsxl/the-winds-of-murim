@@ -56,18 +56,19 @@ SEDGE, FENNEL, YEW = "657655", "1a462e", "364e45"
 KELP, SPRUCE, PATINA = "04463a", "2f634f", "527a70"
 DEEP_TEAL, TIDE = "03454d", "44787b"
 SLOE, ROSEWOOD = "50313b", "6d4b5c"
+STORM = "365a6b"
 
 # Model -> (ID, main, layer, trim, hair, weathering, wear, height in percent)
 OUTFITS = {
     1: (  # Porter. Work shirts against rope and the hide at the shoulder.
         (35, TEAL, RAIN, IRON, BROWN, 2, RUBBED, 101),  # rope maker, tarred twine
-        (44, SEDGE, SMOKE, SALT, BLACK, 2, RUBBED, 103),  # stair loader, leather straps
+        (44, RAIN, SALT, CLOVE, BLACK, 2, RUBBED, 103),  # stair loader, leather straps
         (55, PETROL, SAND, COPPER, BLACK, 1, FADED, 98),  # quay porter
         (59, CEDAR, OCHRE, SALT, GREY, 0, KEPT, 99),  # scale hand, iron weights
-        (72, OLIVE, FAWN, PINE, BROWN, 2, DUST, 102),  # cart unloader
+        (72, DUSK, DEEP_TEAL, PINE, BROWN, 2, DUST, 102),  # cart unloader
         (88, SLOE, CLOVE, DEEP_INDIGO, BLACK, -1, KEPT, 97),  # kettle carrier, dry hemp pads
         (125, REED, SAND, BISTRE, GREY, 1, RUBBED, 102),  # oil crocks, straw slings
-        (147, DUSK, NUT, FOG, BROWN, 0, DUST, 100),  # handcart man
+        (147, OLIVE, FIR, NIGHT, BROWN, 0, DUST, 100),  # handcart man
         (152, BARK, IRON, FLAX, BLACK, 1, RUBBED, 101),  # firewood carrier
         (154, LICHEN, INK, WINE, BLACK, 0, KEPT, 98),  # well water carrier
         (159, CLAY, PINE, TAR, BROWN, 2, RUBBED, 99),  # clay carrier
@@ -100,7 +101,7 @@ OUTFITS = {
         (34, INDIGO, RAIN, STONE, BLACK, -1, KEPT, 102),  # night runner, scarf
         (65, CLOUD, DEEP_INDIGO, CYPRESS, BLACK, 0, DUST, 100),  # letter courier
         (77, PETROL, CLOUD, NIGHT, BROWN, 1, FADED, 103),  # east lane courier
-        (104, FIR, SAND, NIGHT, BLACK, -2, KEPT, 97),  # brass tokens, copper clasp
+        (104, KELP, CYPRESS, NIGHT, BLACK, -2, KEPT, 97),  # brass tokens, copper clasp
         (120, SAGE, BARK, FLAX, BLACK, 0, KEPT, 99),  # tea room messenger
         (185, CLAY, FIR, IRON, BROWN, 2, DUST, 101),  # hill road courier
         (224, REED, CLOVE, PINE, BLACK, 2, FADED, 102),  # headland wind
@@ -130,39 +131,39 @@ OUTFITS = {
         (30, BARK, CORD, TEAL, BROWN, 2, FADED, 99),  # greens hawker
         (74, INK, FAWN, PINE, BLACK, 2, RUBBED, 102),  # net knotter
         (84, MOSS, COPPER, BISTRE, BROWN, -1, RUBBED, 98),  # guest rugs
-        (149, CLAY, WOAD, FLAX, BLACK, 1, KEPT, 101),  # washed shirts
+        (149, CLAY, STORM, FLAX, BLACK, 1, KEPT, 101),  # washed shirts
         (172, REED, CYPRESS, SOOT, GREY, 1, RUBBED, 97),  # reed mat weaver
         (190, PINE, CLOUD, FOG, BROWN, 2, FADED, 103),  # well court greens
         (193, CEDAR, SAND, INK, BLACK, 0, KEPT, 100),  # brine crocks
-        (235, INDIGO, PINE, SALT, GREY, 2, RUBBED, 98),  # net mender
+        (235, SILT, PATINA, NIGHT, GREY, 2, RUBBED, 98),  # net mender
         (265, LICHEN, RAISIN, FAWN, BROWN, 1, FADED, 103),  # visitor
-        (266, UMBER, CYPRESS, SEAL, GREY, 1, DUST, 102),  # visitor
+        (266, STONE, OAT, SEAL, GREY, 1, DUST, 102),  # visitor
         (267, MADDER, CLOUD, FLAX, BLACK, 0, DUST, 99),  # visitor
         (268, FIR, TAR, SHELL, BROWN, 2, FADED, 97),  # visitor
-        (269, MULBERRY, FIR, NIGHT, BLACK, 1, RUBBED, 101),  # visitor
+        (269, SOOT, DUSK, NIGHT, BLACK, 1, RUBBED, 101),  # visitor
     ),
     7: (  # Dyer. Leave the hands and skeins alone. Use the apron to set off the dress.
-        (38, RAIN, UMBER, FIR, BROWN, 2, FADED, 102),  # sail cutter, chalked line
+        (38, TEAL, PATINA, FIR, BROWN, 2, FADED, 102),  # sail cutter, chalked line
         (43, CLAY, NIGHT, PINE, BLACK, 1, RUBBED, 97),  # drying bolts
         (162, LAC, NIGHT, COPPER, BLACK, 0, KEPT, 100),  # rinsed blue silk
         (164, PETROL, COPPER, WOAD, BROWN, 1, RUBBED, 99),  # silk, indigo stains
         (171, STONE, PINE, SEAL, GREY, 0, FADED, 98),  # skein washer
         (180, WALNUT, JUNIPER, CELADON, BLACK, 1, RUBBED, 103),  # kettle dyer
         (202, SEDGE, MADDER, DEEP_INDIGO, BROWN, 2, FADED, 101),  # laundress
-        (227, DAMSON, SAND, SEAL, GREY, 1, RUBBED, 97),  # airing wool blankets
+        (227, FIR, KELP, SEAL, GREY, 1, RUBBED, 97),  # airing wool blankets
         (247, OAK, COPPER, LICHEN, BLACK, -1, KEPT, 99),  # incense paste
-        (270, SPRUCE, WALNUT, CORD, BROWN, 0, DUST, 102),  # visitor
+        (270, MULBERRY, RAISIN, CORD, BROWN, 0, DUST, 102),  # visitor
         (271, KELP, REED, FAWN, BLACK, 1, FADED, 101),  # visitor
         (272, ASH, FOG, CYPRESS, GREY, 1, RUBBED, 98),  # visitor
-        (273, LICHEN, NIGHT, CLOVE, BLACK, 2, DUST, 103),  # visitor
+        (273, LICHEN, BISTRE, CLOVE, BLACK, 2, DUST, 103),  # visitor
     ),
     8: (  # Cook. Broad quilting and a washable apron behind the towel.
         (27, CLAY, MOSS, FIR, GREY, 1, RUBBED, 103),  # bridge stew
-        (51, OLIVE, SILT, TAR, BLACK, 1, RUBBED, 97),  # wok cook
+        (51, STONE, WINE, SALT, BLACK, 1, RUBBED, 97),  # wok cook
         (63, SEDGE, NIGHT, DEEP_INDIGO, GREY, 0, KEPT, 100),  # hostel cauldron
         (81, RAIN, SEAL, NIGHT, BLACK, -1, KEPT, 102),  # teahouse kitchen
         (86, PETROL, RAIN, CELADON, BROWN, 0, RUBBED, 98),  # steaming bamboo
-        (96, REED, WALNUT, CLOUD, GREY, -1, KEPT, 101),  # millet porridge
+        (96, FENNEL, PEARL, INK, GREY, -1, KEPT, 101),  # millet porridge
         (99, INK, COPPER, CYPRESS, BROWN, 2, RUBBED, 99),  # charcoal brazier
         (113, INDIGO, PETROL, CORD, BLACK, 0, KEPT, 97),  # noodle cook
         (117, SLOE, RAIN, IRON, BROWN, 1, KEPT, 101),  # bun cook
@@ -173,12 +174,12 @@ OUTFITS = {
     ),
     9: (  # Inspector. Split the coat at the fixed oxblood belt. Keep the hem quiet.
         (31, PETROL, NUT, CORD, BLACK, 1, KEPT, 101),  # market collector, brass tags
-        (48, MADDER, MULBERRY, PEARL, GREY, 0, KEPT, 99),  # bonded goods, wax seals
+        (48, MADDER, DEEP_TEAL, CLOVE, GREY, 0, KEPT, 99),  # bonded goods, wax seals
         (71, REED, CELADON, CYPRESS, BROWN, 2, DUST, 103),  # cart inspector
         (100, MULBERRY, MADDER, FLAX, BLACK, -2, KEPT, 98),  # guest register
         (129, RAIN, TEAL, CORD, GREY, 1, FADED, 102),  # tax assessor
         (148, DEEP_INDIGO, TIDE, FLAX, BROWN, 2, RUBBED, 100),  # wharf steelyard
-        (167, LICHEN, SOOT, INK, BLACK, 2, FADED, 97),  # rill steward
+        (167, PATINA, FLAX, INK, BLACK, 2, FADED, 97),  # rill steward
         (194, WINE, FOG, STONE, BLACK, -1, KEPT, 101),  # weights, polished brass
         (275, TEAL, SAGE, CYPRESS, GREY, 1, DUST, 99),  # visitor
         (276, WALNUT, FIR, CYPRESS, BROWN, 0, KEPT, 102),  # visitor
@@ -187,34 +188,34 @@ OUTFITS = {
         (279, FIR, NIGHT, SAND, BLACK, 0, KEPT, 98),  # visitor
     ),
     10: (  # Scribe. Put the value change at the writing sleeve.
-        (57, FENNEL, REED, DEEP_INDIGO, BLACK, -1, KEPT, 101),  # ship register, ivory sleeves
+        (57, KELP, PEARL, DEEP_INDIGO, BLACK, -1, KEPT, 101),  # ship register, ivory sleeves
         (66, RAIN, FOG, NIGHT, BROWN, 0, RUBBED, 98),  # parcel clerk, wax tags
         (68, SLATE, DAMSON, FOG, BLACK, -1, KEPT, 99),  # pine soot, letters
         (75, SILT, PETROL, CLOVE, GREY, 2, FADED, 103),  # wharf tallies
         (79, BARK, WINE, CLAY, BLACK, -2, KEPT, 100),  # council secretary, bone pin
         (115, REED, FIR, CYPRESS, BROWN, -1, KEPT, 97),  # doorway copy desk
-        (199, CEDAR, STRAW, FLAX, BLACK, 0, KEPT, 102),  # broker, vermilion seals
+        (199, CEDAR, CYPRESS, FLAX, BLACK, 0, KEPT, 102),  # broker, vermilion seals
         (232, SAGE, OAK, CLOVE, GREY, 1, KEPT, 98),  # pilgrim registrar
         (280, UMBER, BRICK, WINE, BLACK, 0, KEPT, 101),  # visitor
-        (281, JUNIPER, IRON, CLAY, BROWN, 2, DUST, 103),  # visitor
+        (281, TIDE, DEEP_TEAL, CLAY, BROWN, 2, DUST, 103),  # visitor
         (282, PETROL, RAISIN, FOG, BROWN, -1, KEPT, 100),  # visitor
         (283, LAC, LICHEN, CORD, BLACK, 1, DUST, 99),  # visitor
         (284, CLAY, DUSK, FLAX, GREY, -1, KEPT, 97),  # visitor
     ),
-    11: (  # Constable. Contrast the lower panels with the chest. Keep oxblood on the sash and vents.
-        (47, BARK, REED, SEAL, BLACK, 1, RUBBED, 102),  # market patrol, iron bracer
-        (49, PETROL, OAK, CORD, BROWN, 0, KEPT, 99),  # market at night, lacquer
-        (76, SAGE, CLOVE, SEAL, GREY, 2, FADED, 103),  # bridgehead, cart tracks
-        (92, INDIGO, NUT, CEDAR, BLACK, -1, KEPT, 98),  # lantern street night patrol
-        (143, SILT, RAIN, BISTRE, BLACK, 1, KEPT, 101),  # maroon sash
-        (156, FIR, PETROL, CEDAR, BROWN, 1, DUST, 100),  # lantern, muddy steps
-        (161, CLAY, SLOE, BISTRE, GREY, 2, FADED, 97),  # terrace notices
-        (216, UMBER, STONE, BISTRE, BLACK, 2, RUBBED, 103),  # quay, maroon sash
-        (234, MULBERRY, DUSK, SEAL, BROWN, -1, KEPT, 98),  # night arch, shade
-        (237, REED, OLIVE, CLOVE, BLACK, 2, FADED, 101),  # arch, salt grit
-        (241, MADDER, CYPRESS, CLOVE, BLACK, 1, RUBBED, 99),  # quay, mooring lines
-        (285, WOAD, LICHEN, WINE, GREY, 1, DUST, 97),  # visitor
-        (286, CEDAR, ROSEWOOD, CLOVE, BROWN, 0, KEPT, 102),  # visitor
+    11: (  # Constable. Keep the quilted coat in related shades with oxblood at the sash and vents.
+        (47, CLAY, SILT, SEAL, BLACK, 1, RUBBED, 102),  # market patrol, iron bracer
+        (49, STORM, RAIN, CORD, BROWN, 0, KEPT, 99),  # market at night, lacquer
+        (76, STONE, SHELL, SEAL, GREY, 2, FADED, 103),  # bridgehead, cart tracks
+        (92, DEEP_INDIGO, INDIGO, CEDAR, BLACK, -1, KEPT, 98),  # lantern street night patrol
+        (143, SILT, COAL, BISTRE, BLACK, 1, KEPT, 101),  # maroon sash
+        (156, SEDGE, MOSS, CEDAR, BROWN, 1, DUST, 100),  # lantern, muddy steps
+        (161, UMBER, SILT, BISTRE, GREY, 2, FADED, 97),  # terrace notices
+        (216, DEEP_TEAL, TEAL, BISTRE, BLACK, 2, RUBBED, 103),  # quay, maroon sash
+        (234, TIDE, SALT, SEAL, BROWN, -1, KEPT, 98),  # night arch, shade
+        (237, SPRUCE, PINE, CLOVE, BLACK, 2, FADED, 101),  # arch, salt grit
+        (241, MADDER, CEDAR, CLOVE, BLACK, 1, RUBBED, 99),  # quay, mooring lines
+        (285, FENNEL, MOSS, SEAL, GREY, 1, DUST, 97),  # visitor
+        (286, WINE, CLOVE, CEDAR, BROWN, 0, KEPT, 102),  # visitor
     ),
     12: (  # Broker. The sleeve hides most of the lining. Separate the robes on their outer silk.
         (42, REED, INK, PEARL, GREY, 1, KEPT, 101),  # grain factor, husk dust
@@ -235,9 +236,9 @@ OUTFITS = {
     13: (  # Tea host. The jacket frames a lacquered tray. Keep the towel distinct.
         (29, RAIN, DAMSON, IRON, BLACK, -1, KEPT, 101),  # porcelain, pale glaze
         (36, BARK, SAND, NIGHT, GREY, 0, KEPT, 99),  # tea twists
-        (41, TEAL, OLIVE, SAGE, BROWN, -2, KEPT, 98),  # tasting cups
+        (41, TIDE, KELP, SAGE, BROWN, -2, KEPT, 98),  # tasting cups
         (64, INK, STONE, FAWN, BLACK, -1, KEPT, 103),  # hostel at night
-        (95, SAGE, DUSK, FLAX, BROWN, 1, DUST, 100),  # saddle cloths, lodging
+        (95, SAGE, CELADON, FLAX, BROWN, 1, DUST, 100),  # saddle cloths, lodging
         (101, MULBERRY, TEAL, STONE, BROWN, 0, KEPT, 97),  # slope guesthouse
         (110, SMOKE, COPPER, NIGHT, BLACK, -1, KEPT, 101),  # paper fans
         (114, WINE, MADDER, FAWN, BROWN, 1, RUBBED, 102),  # noodle server
@@ -252,7 +253,7 @@ OUTFITS = {
         (85, CLOUD, JUNIPER, IRON, BLACK, -1, KEPT, 98),  # night candles
         (89, HEMLOCK, FOG, RAIN, GREY, -2, KEPT, 101),  # storyteller, paper fan
         (91, CLAY, FOG, CORD, GREY, 0, RUBBED, 97),  # brush tips, ash stick
-        (93, PETROL, OCHRE, REED, GREY, 1, RUBBED, 98),  # wick twister
+        (93, TEAL, BISTRE, REED, GREY, 1, RUBBED, 98),  # wick twister
         (108, LAC, OCHRE, RAIN, BLACK, 1, RUBBED, 102),  # tea pan
         (111, RAIN, SILT, COPPER, GREY, 1, FADED, 99),  # parasols, bamboo stick
         (121, WOAD, BRICK, CORD, BROWN, -1, KEPT, 103),  # waxed silk, bookbinder
@@ -263,7 +264,7 @@ OUTFITS = {
         (291, SEDGE, CORD, DEEP_INDIGO, BLACK, 1, DUST, 103),  # visitor
     ),
     15: (  # Instructor. Contrasting wraps against the long coat.
-        (70, MULBERRY, CYPRESS, OAT, BLACK, 0, KEPT, 101),  # parcel guard
+        (70, SPRUCE, FLAX, CLOVE, BLACK, 0, KEPT, 101),  # parcel guard
         (82, CLAY, BARK, PINE, BROWN, 2, FADED, 99),  # yard drills
         (97, SEDGE, DEEP_INDIGO, PETROL, BLACK, 1, DUST, 103),  # caravan guard
         (122, GRAPHITE, LAC, CELADON, GREY, -1, KEPT, 97),  # sword teacher, dust
@@ -278,16 +279,16 @@ OUTFITS = {
         (296, MADDER, WOAD, CLAY, GREY, 1, RUBBED, 98),  # visitor
     ),
     16: (  # Escort. Split panels and travel wraps, reserve ochre for a few scarves.
-        (67, WOAD, PEWTER, NIGHT, BLACK, 2, DUST, 103),  # dispatches, oiled wraps
+        (67, MADDER, IRON, NIGHT, BLACK, 2, DUST, 103),  # dispatches, oiled wraps
         (90, DEEP_TEAL, MADDER, CLOUD, BLACK, 0, KEPT, 101),  # senior student
-        (107, PINE, SAGE, OAT, GREY, 1, RUBBED, 98),  # whitewood staff
+        (107, SPRUCE, DEEP_TEAL, OAT, GREY, 1, RUBBED, 98),  # whitewood staff
         (123, CLAY, CEDAR, IRON, BROWN, -1, KEPT, 97),  # sword student
         (140, PATINA, OAK, CYPRESS, BLACK, 1, RUBBED, 100),  # training partner
         (188, INDIGO, BISTRE, OCHRE, BROWN, 2, DUST, 102),  # hill road, ochre scarf
         (221, OLIVE, FLAX, SOOT, GREY, 2, FADED, 99),  # steep stone
-        (228, MOSS, LICHEN, COPPER, BLACK, 2, DUST, 103),  # pilgrim road
-        (297, MADDER, LICHEN, NIGHT, BROWN, 1, RUBBED, 98),  # visitor
-        (298, OAK, WOAD, INK, GREY, 2, FADED, 100),  # visitor
+        (228, SEDGE, CLOVE, COPPER, BLACK, 2, DUST, 103),  # pilgrim road
+        (297, PINE, TIDE, NIGHT, BROWN, 1, RUBBED, 98),  # visitor
+        (298, REED, OAT, INK, GREY, 2, FADED, 100),  # visitor
         (299, PEWTER, SEAL, STONE, BLACK, 0, KEPT, 97),  # visitor
         (300, SLOE, DUSK, FAWN, GREY, 2, DUST, 102),  # visitor
         (301, CEDAR, CLAY, CLOUD, BROWN, 1, FADED, 101),  # visitor
@@ -295,7 +296,7 @@ OUTFITS = {
     ),
     17: (  # Orchard grower. Sun on shoulders, ties against the broad straw brim.
         (78, CLAY, BISTRE, INDIGO, BROWN, 2, FADED, 101),  # west orchard, blue ribbon
-        (128, INK, CYPRESS, FIR, GREY, 2, RUBBED, 97),  # herb beds, cherrywood stick
+        (128, TIDE, CLOVE, OAT, GREY, 2, RUBBED, 97),  # herb beds, cherrywood stick
         (145, MADDER, NIGHT, CELADON, BLACK, -1, KEPT, 102),  # spinning yarn
         (150, BARK, STONE, CORD, BROWN, 1, RUBBED, 100),  # kitchen radishes
         (151, STONE, SEAL, LICHEN, GREY, 0, KEPT, 98),  # persimmon peeler
@@ -303,10 +304,10 @@ OUTFITS = {
         (163, PETROL, REED, CELADON, BLACK, 2, FADED, 103),  # reed mats, seedlings
         (166, INDIGO, CORD, FLAX, GREY, 2, RUBBED, 97),  # high terrace
         (175, ASH, RAIN, CLAY, BLACK, 1, KEPT, 101),  # chilli strings
-        (176, SAGE, NIGHT, CLOVE, BROWN, 1, FADED, 98),  # thyme at the waist
+        (176, WOAD, TIDE, CLOVE, BROWN, 1, FADED, 98),  # thyme at the waist
         (182, WINE, COPPER, JUNIPER, BLACK, -1, KEPT, 100),  # silk basin
         (198, FIR, COPPER, CYPRESS, GREY, 0, RUBBED, 99),  # silk reel
-        (303, REED, SLATE, IRON, BROWN, 2, DUST, 103),  # visitor
+        (303, REED, DEEP_TEAL, FLAX, BROWN, 2, DUST, 103),  # visitor
     ),
     18: (  # Weaver. Pick out the band between jacket and pleats.
         (112, INDIGO, NIGHT, REED, BLACK, 0, KEPT, 103),  # woven tape
@@ -342,11 +343,11 @@ OUTFITS = {
         (53, SEDGE, FOG, CYPRESS, BLACK, 1, RUBBED, 101),  # chest porter
         (61, HEMLOCK, OCHRE, DEEP_INDIGO, BROWN, 0, KEPT, 99),  # weighing hall, headband
         (73, BARK, SHELL, LICHEN, BLACK, 1, RUBBED, 103),  # cedar stacks
-        (103, RAIN, FIR, SALT, BROWN, -1, KEPT, 98),  # bath water
+        (103, TEAL, TIDE, CLOVE, BROWN, -1, KEPT, 98),  # bath water
         (130, DUSK, RAIN, BRICK, GREY, 1, DUST, 100),  # courier trunks
         (138, WOAD, OCHRE, RAIN, BLACK, 0, RUBBED, 97),  # pot soot
         (146, PETROL, STONE, SEAL, BROWN, 2, FADED, 102),  # pier hoist
-        (168, LICHEN, DEEP_INDIGO, BARK, BLACK, 2, RUBBED, 99),  # sluice grate
+        (168, MULBERRY, CELADON, OAT, BLACK, 2, RUBBED, 99),  # sluice grate
         (195, GRAPHITE, TEAL, OAT, BLACK, 2, FADED, 103),  # drying poles
         (223, CEDAR, SILT, IRON, GREY, 1, RUBBED, 101),  # split oak
         (245, INDIGO, CLOVE, TEAL, BROWN, 2, FADED, 98),  # roof tiles
@@ -366,10 +367,10 @@ OUTFITS = {
         (181, PLUM, REED, COPPER, BLACK, 1, DUST, 100),  # cloth peddler
         (215, REED, DUSK, HEMLOCK, GREY, 0, RUBBED, 101),  # sandalwood incense
         (238, CLAY, SALT, CORD, BLACK, -1, KEPT, 99),  # folded paper
-        (307, DAMSON, INDIGO, IRON, BROWN, 1, DUST, 103),  # visitor
+        (307, BARK, CLOVE, PEARL, BROWN, 1, DUST, 103),  # visitor
     ),
     22: (  # Attendant. One calm robe with narrow bands below the bronze crown.
-        (242, INDIGO, FLAX, ASH, GREY, -1, KEPT, 103),  # sea tablets
+        (242, DEEP_INDIGO, SLATE, PEARL, GREY, -1, KEPT, 103),  # sea tablets
         (243, WINE, SAND, STONE, BROWN, 1, DUST, 97),  # wayside censer
         (248, HEMLOCK, PEARL, ASH, BLACK, 1, FADED, 100),  # headland altar
     ),

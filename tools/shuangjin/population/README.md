@@ -16,9 +16,9 @@ All in [`Content/Data/Population`](../../../Content/Data/Population). Edit the d
 
 For a change of dress, edit [look_outfits.py](look_outfits.py), then run `python -B -m tools.shuangjin.population.looks --write`. Keep the person's model and ID. The first 24 use the original maps. The remaining rows select three dry thread colours, hair, skin exposure, cloth wear, an optional lighter load and height. The colour check works before lighting and wear. It cannot replace the [city readings](../../../docs/reviews/v0.4.0-looks/README.md).
 
-The lamp check estimates the dry dye at reference depth under a 2850 K lamp. Same-model pairs need at least 5 CIE76 on the main panel and 12 across main and layer together. The 21 [sixth-study objections](../../../docs/reviews/v0.4.0-looks/sixth/pairs.tsv) keep wider margins of 11 and 22. Trim cannot satisfy either limit. Long coats and aprons still get an additional check.
+The lamp check estimates the dry dye under a 2850 K lamp at a fixed fabric depth. Require at least 5 CIE76 on the main panel and 12 across main and layer together. Pairs disputed in [the sixth](../../../docs/reviews/v0.4.0-looks/sixth/pairs.tsv) or [seventh study](../../../docs/reviews/v0.4.0-looks/seventh/pairs.tsv) need at least 11 and 22. Trim cannot make up a shortfall. Long coats and aprons still get an additional check.
 
-Run `python -B -m tools.shuangjin.population.looks --night-review` to see the disputed pairs first, then the rest by lamp distance. The blind sheets keep disputed rows adjacent, including split votes. Always inspect them alongside every neighbour on that model. The pilot's reed cape, for example, can hide two quite different dyes.
+Run `python -B -m tools.shuangjin.population.looks --night-review` to see the disputed pairs first, then the rest by lamp distance. Keep earlier reports in [looks.py](looks.py) when adding a new one to `FOLLOWUPS`. The key lists every objection, including split votes. On the blind sheets, the original disputed pairs stay adjacent. New pairs appear together where space permits. A third neighbour of the same look must be compared across rows. Check the whole cut in both lights. The pilot's reed cape, for example, hides much of the smock.
 
 | File | One row is |
 |---|---|

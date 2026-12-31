@@ -8,7 +8,9 @@
   python -B -m tools.shuangjin.residents.capture_looks --check
 
 Defaults to every look, figures at noon and night, Epic and Low. Repeat to fill gaps.
---details includes a matched full/light load view at Epic noon for each optional item.
+--details pairs each original with its sampled variant in rain at both presets.
+It also includes the disputed wear at 2 m and a matched full/light load view
+at Epic noon for each optional item.
 Saved/Residents/looks/<preset>/<lookId:03d>/<view>__<condition>.png has an adjacent .json.
 The record's id is the standing model. lookId and look identify the requested catalogue
 entry. game.resident holds the actor and material readbacks from that viewport frame.
@@ -44,6 +46,11 @@ CLOSE_RECHECKS = {
     13: ((29, 41, 36), 41, 29),
     18: ((201, 197, 160), 160, 197),
 }
+
+# The player views left the inspector's case rub, the scribe's pale
+# cloth, the host's sleeves and the instructor's elbows in doubt.
+# Model to {look: finish}. Sun-fading is 2 and rubbing is 3.
+WEAR_RECHECKS = {9: {148: 3}, 10: {66: 3}, 13: {114: 3, 222: 2}, 15: {132: 3, 296: 3}}
 
 # In the posed R2 mesh, in cm from the soles (forward, actor right, up). A positive
 # azimuth places the camera on the actor's right. Elevation looks down when positive.
@@ -194,14 +201,23 @@ def detail_shots(cast, looks):
     """Additional evidence, one group per cut. Order by model so adjacent views share a camera setup."""
     groups = list(samples(looks))
     heads = [r for _, three, _, _ in groups for r in three]
+    wear = []
+    for model, finishes in WEAR_RECHECKS.items():
+        for i, finish in finishes.items():
+            row = looks[i - 1]
+            if row["model"] != model or row["wear"] != finish or row in heads:
+                raise ValueError(f"check the extra wear comparison for look {i}")
+            wear.append(row)
     backs = [r for _, _, light, full in groups for r in (light, full)]
     light = [r for _, _, r, _ in groups]
+    rain = [r for sample in light for r in (looks[sample["model"] - 1], sample)]
     shots = [*shot_list(cast, heads, ["epic"], ["noon"], ["portrait", "shoulder"]),
+             *shot_list(cast, wear, ["epic"], ["noon"], ["shoulder"]),
              *shot_list(cast, backs, ["epic"], ["noon"], ["back"]),
              *load_shots(cast, groups),
              *shot_list(cast, light, ["epic"], ["noon"], ["levels"]),
              *shot_list(cast, light, ["epic"], ["night"], ["portrait", "shoulder"]),
-             *shot_list(cast, light, ["epic", "low"], ["rainnoon"], ["figure"])]
+             *shot_list(cast, rain, ["epic", "low"], ["rainnoon"], ["figure"])]
     return sorted(shots, key=lambda s: (s["preset"], s["condition"], s["lens"], s["id"]))
 
 

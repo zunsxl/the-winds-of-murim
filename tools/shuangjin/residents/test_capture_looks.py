@@ -127,14 +127,39 @@ class LookCaptures(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hair comparisons on model 13"):
             list(looks.samples(changed))
 
+    def test_wear_comparisons_still_cover_the_disputed_finish(self):
+        for i in (66, 114, 132, 148, 222, 296):
+            changed = [dict(row, wear=0) if row["id"] == i else row for row in self.rows]
+            with self.subTest(look=i), self.assertRaisesRegex(ValueError, f"wear comparison for look {i}"):
+                looks.detail_shots(self.cast, changed)
+
+    def test_details_pair_each_original_with_the_sampled_variant_in_rain(self):
+        with mock.patch.object(looks, "load_camera", return_value={"lens": "play"}):
+            details = looks.request(["--details", "--check"])[3]
+        self.assertEqual(len(details), 440)
+        elbows = {s["look"]["id"] for s in details if s["view"] == "shoulder"
+                  and s["preset"] == "epic" and s["condition"] == "noon"}
+        self.assertTrue({66, 114, 132, 148, 222, 296} <= elbows)
+        self.assertEqual(len({looks.picture(s) for s in details}), len(details))
+        rain = [s for s in details if s["condition"] == "rainnoon"]
+        self.assertEqual(len(rain), 96)
+        for model, _, light, _ in looks.samples(self.rows):
+            for preset in ("epic", "low"):
+                pair = [s for s in rain if s["id"] == model and s["preset"] == preset]
+                self.assertEqual([s["look"] for s in pair], [self.rows[model - 1], light])
+                self.assertEqual({(s["view"], s["lens"]) for s in pair}, {("figure", "play")})
+                self.assertEqual(pair[0]["pose"], pair[1]["pose"])
+                steps = capture.steps_for(pair, [0])
+                self.assertEqual(sum(s["op"] == "set_camera_pose" for s in steps), 1)
+                self.assertEqual([s["output"] for s in steps if s["op"] == "capture_screenshot"],
+                                 [capture.raw_name(s) for s in pair])
+
     def test_details_adds_only_the_sampled_load_pairs_on_the_player_lens(self):
         with mock.patch.object(capture.city, "blocked", return_value=None), \
                 mock.patch.object(capture, "lens_in", return_value=None):
             args, _, digest, details = looks.request(["--details", "--check"])
         self.assertTrue(args.check)
         self.assertEqual(digest, self.digest)
-        self.assertEqual(len(details), 360 + 2 * len(looks.outfits.OPTIONAL_LOAD_MODELS))
-        self.assertEqual(len({looks.picture(s) for s in details}), len(details))
         items = [s for s in details if s["view"] == "load"]
         self.assertEqual(len(items), 26)
         self.assertFalse(any(s["id"] in (6, 17, 21) for s in items))

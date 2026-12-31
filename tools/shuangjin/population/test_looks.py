@@ -33,15 +33,21 @@ class Outfits(unittest.TestCase):
 
     def test_night_review_keeps_both_votes_ahead_of_the_lamp_ranking(self):
         rows = looks.build()[::-1]
-        required = looks.disputed_pairs(looks.RECHECKS, rows)
-        self.assertEqual(len(required), 21)
-        self.assertTrue({(2, 2, 231), (24, 213, 219), (8, 99, 211)} <= required)
+        sixth = looks.disputed_pairs(looks.RECHECKS, rows)
+        self.assertEqual(len(sixth), 21)
+        required = looks.required_pairs(rows)
+        seventh = looks.disputed_pairs(looks.REVIEWS / "seventh/pairs.tsv", rows)
+        self.assertEqual(len(seventh), 43)
+        self.assertEqual(len(sixth | seventh), 64)
+        self.assertTrue(sixth | seventh <= required)
+        self.assertTrue({(2, 2, 231), (24, 213, 219), (8, 99, 211), (9, 48, 100), (13, 29, 95)} <= required)
         report = list(looks.night_review(rows))
         self.assertEqual(len(report), 1985)
-        self.assertEqual({p[:3] for p in report[:21] if p[-1]}, required)
-        self.assertFalse(any(p[-1] for p in report[21:]))
+        n = len(required)
+        self.assertEqual({p[:3] for p in report[:n] if p[-1]}, required)
+        self.assertFalse(any(p[-1] for p in report[n:]))
         self.assertCountEqual([p[:-1] for p in report], looks.night_pairs(rows))
-        self.assertGreater(max(math.hypot(*p[3:5]) for p in report[:21]), math.hypot(*report[21][3:5]))
+        self.assertGreater(max(math.hypot(*p[3:5]) for p in report[:n]), math.hypot(*report[n][3:5]))
 
     def test_lamp_main_and_combined_floors_apply_independently(self):
         for main, layer in ((4.99, 36), (6, 10)):

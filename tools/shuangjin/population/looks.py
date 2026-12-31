@@ -24,7 +24,9 @@ from tools.shuangjin.residents import garment_masks
 from tools.ue_import import resident_loads
 
 PAGE = check.DATA / "Looks.json"
-RECHECKS = frame.ROOT / "docs/reviews/v0.4.0-looks/sixth/pairs.tsv"
+REVIEWS = frame.ROOT / "docs/reviews/v0.4.0-looks"
+RECHECKS = REVIEWS / "sixth/pairs.tsv"
+FOLLOWUPS = (REVIEWS / "seventh/pairs.tsv",)
 TOTAL = check.RESIDENTS + check.VISITORS
 DYES = ("main", "layer", "trim")
 HEX = re.compile("[0-9a-f]{6}")
@@ -152,9 +154,17 @@ def disputed_pairs(path, rows):
     return repeats
 
 
+def required_pairs(rows):
+    """A later pass cannot silently drop an earlier objection from the regression set."""
+    repeats = disputed_pairs(RECHECKS, rows)
+    for report in FOLLOWUPS:
+        repeats.update(disputed_pairs(report, rows))
+    return repeats
+
+
 def night_review(rows):
     """Show every unresolved comparison first, even if it is far apart in the lamp estimate."""
-    repeats = disputed_pairs(RECHECKS, rows)
+    repeats = required_pairs(rows)
     for pair in sorted(night_pairs(rows), key=lambda p: (p[:3] not in repeats, math.hypot(*p[3:]))):
         yield (*pair, pair[:3] in repeats)
 
@@ -265,7 +275,7 @@ def validate(rows, residents):
     for who, row in enumerate(rows, 1):
         check_row(row, who)
     check_cast(rows, residents)
-    return check_colours(rows, disputed_pairs(RECHECKS, rows))
+    return check_colours(rows, required_pairs(rows))
 
 
 def encode(rows):

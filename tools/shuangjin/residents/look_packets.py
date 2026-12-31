@@ -139,49 +139,52 @@ def layout(frames, ids, heads, light, full):
     # on all the backs and put the three more distant level checks below them.
     yield "b", [[panel(row, "back", 980, 1440) for row in (full, light)],
                 [panel(light, view, 660, 560) for view in capture.LEVELS]]
-    yield "c", [[panel(light, view, 990, 1160, "night") for view in ("portrait", "shoulder")],
-                [panel(light, "figure", 780, 840, "rainnoon"),
-                 panel(light, "figure", 620, 684, "rainnoon", "low")]]
-    if loads:
-        yield "d", [loads]
+    rain = [(frames[i][preset, "figure", "rainnoon"], w, h)
+            for preset, w, h in (("epic", 560, 840), ("low", *LOW))
+            for i in (light["model"], light["id"])]
+    yield "c", [[panel(light, view, 990, 1160, "night") for view in ("portrait", "shoulder")], rain]
+    wear = [(frames[i]["epic", "shoulder", "noon"], 990, 976)
+            for i in looks.WEAR_RECHECKS.get(light["model"], ())]
+    if loads or wear:
+        yield "d", [row for row in (loads, wear) if row]
 
 
-def reading_order(members, repeats, rng):
-    """Keep disputed rows next to each other without labelling them or revealing their order.
+def reading_order(members, repeats, rng, further=()):
+    """Join disputed pairs into runs, then shuffle runs and flip their directions.
 
-    A look can have two neighbours, e.g. 148 / 9 / 129 / 277. Keep those
-    runs together even across a page turn. Use unrelated single rows to
-    complete pages so a pair by itself fits on one sheet.
+    A row can have two neighbours, e.g. 148 / 9 / 129 / 277. Keep the
+    original runs intact. Join later pairs wherever the ends are free.
+    Every request, even a third neighbour or a cycle, stays in the key.
     """
-    links = {i: set() for i in members}
-    for _, a, b in repeats:
-        if a in links:
-            links[a].add(b)
-            links[b].add(a)
-    if any(len(neighbours) > 2 for neighbours in links.values()):
-        raise ValueError("branching disputes need a separate comparison sheet")
-    singles = [i for i in members if not links[i]]
+    runs = {i: [i] for i in members}
+    for required, pairs in ((True, repeats), (False, further)):
+        for _, a, b in sorted(pairs):
+            if a not in runs:
+                continue
+            left, right = runs[a], runs[b]
+            if left is right or a not in (left[0], left[-1]) or b not in (right[0], right[-1]):
+                if required:
+                    raise ValueError("branching or cyclic disputes need a separate comparison")
+                continue
+            run = (left if left[-1] == a else left[::-1]) + (right if right[0] == b else right[::-1])
+            for i in run:
+                runs[i] = run
+
+    singles = [i for i in members if len(runs[i]) == 1]
     rng.shuffle(singles)
-    runs = []
-    for i in members:
-        if len(links[i]) != 1:
+    groups = []
+    for i, run in runs.items():
+        if i != run[0] or len(run) == 1:
             continue
-        run = [i]
-        while links[i]:
-            other = links[i].pop()
-            links[other].remove(i)
-            run.append(other)
-            i = other
-        if rng.choice((True, False)):
-            run.reverse()
-        if len(run) % 2 and singles:
-            run.append(singles.pop())
-        runs.append(run)
-    if any(links.values()):
-        raise ValueError("cyclic disputes need a separate comparison sheet")
-    runs.extend(singles[i:i + 2] for i in range(0, len(singles) - 1, 2))
-    rng.shuffle(runs)
-    return [i for run in runs for i in run] + (singles[-1:] if len(singles) % 2 else [])
+        group = run if rng.choice((True, False)) else run[::-1]
+        if len(group) % 2 and singles:
+            group = [*group, singles.pop()]
+        groups.append(group)
+    groups.extend(singles[i:i + 2] for i in range(0, len(singles), 2))
+    rng.shuffle(groups)
+    # Put unpaired tails last so two-row comparisons fit on one sheet.
+    groups.sort(key=lambda group: len(group) % 2)
+    return [i for group in groups for i in group]
 
 
 def packet(root, frames, rows, standing):
@@ -190,13 +193,14 @@ def packet(root, frames, rows, standing):
     rng = random.SystemRandom()
     groups = list(looks.samples(rows))
     repeats = looks.outfits.disputed_pairs(looks.outfits.RECHECKS, rows)
+    requested = looks.outfits.required_pairs(rows)
     ids = [model for model, *_ in groups]
     orders = {role: rng.sample(ids, len(ids)) for role in ("D", "R")}
 
     def one(group):
         model, heads, light, full = group
         members = [r["id"] for r in rows if r["model"] == model]
-        members = reading_order(members, repeats, rng)
+        members = reading_order(members, repeats, rng, requested - repeats)
         aliases = [f"{role}{order.index(model) + 1:02d}" for role, order in orders.items()]
         first, other = [root / alias for alias in aliases]
         first.mkdir()
@@ -213,7 +217,8 @@ def packet(root, frames, rows, standing):
             raise ValueError(f"control changed at {model}")
         if len(sheets) + 4 > 15:
             raise ValueError("too many images for one reading")
-        return dict(model=model, aliases=aliases, ids=members, heads=[r["id"] for r in heads],
+        comparisons = [[a, b] for m, a, b in sorted(requested) if model == m]
+        return dict(model=model, aliases=aliases, ids=members, comparisons=comparisons, heads=[r["id"] for r in heads],
                     light=light["id"], full=full["id"], sheets=sheets)
 
     with ThreadPoolExecutor(4) as pool:
