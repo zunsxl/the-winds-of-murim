@@ -42,15 +42,16 @@ public:
 	void CountUnposed(double Seconds)
 	{
 		UnposedSec += Seconds;
+		++UnposedFrames;
 	}
 	/** Hands and feet are where the rules think they are. Nobody makes poses for people out of sight. */
 	bool IsPosed() const
 	{
-		return UnposedSec < 0.25;
+		return UnposedSec < 0.25 || UnposedFrames <= 2; // One long frame of somebody in view is no absence
 	}
 	double GetPointingYawDeg(EMurimResidentMove Move) const;
-	/** As if they had never had this clip. */
-	void ForgetClip(EMurimResidentMove Move);
+	/** Back to the delivered stance and walk. */
+	void ForgetClips();
 	/** 0 when the person has no such clip. */
 	double GetLengthSec(EMurimResidentMove Move) const;
 	double GetWalkCycleCm() const
@@ -122,6 +123,7 @@ private:
 	double YawLeftDeg = 0.0;
 	double StepSec = 0.30;
 	double UnposedSec = 0.0;
+	int32 UnposedFrames = 0;
 	double SeatLiftCm = 0.0;
 	double Asleep01 = 0.0;
 	double Slim01 = 0.0;

@@ -176,6 +176,21 @@ bool MurimResidentMoves::IsGait(EMurimResidentMove Move)
 	}
 }
 
+EMurimResidentMove MurimResidentMoves::WithThings(EMurimResidentMove Move)
+{
+	switch (Move)
+	{
+	case EMurimResidentMove::WalkBare:
+		return EMurimResidentMove::Walk;
+	case EMurimResidentMove::FrailBare:
+		return EMurimResidentMove::Frail;
+	case EMurimResidentMove::SnowBare:
+		return EMurimResidentMove::Snow;
+	default:
+		return Move;
+	}
+}
+
 bool MurimResidentMoves::IsLoop(EMurimResidentMove Move)
 {
 	return IsGait(Move) || Move == EMurimResidentMove::Idle || Move == EMurimResidentMove::Sit ||

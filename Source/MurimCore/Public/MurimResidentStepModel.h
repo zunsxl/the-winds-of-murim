@@ -20,6 +20,11 @@ struct MURIMCORE_API FMurimResidentShoe
 	double HeelBackCm = 6.0; // From the ankle to the point the heel rolls over
 	double BallAheadCm = 11.5;
 	double ToeAheadCm = 18.0;
+	// The outline of the sole, for the ground below it. To the right of the way from ankle to ball is positive.
+	double BackCm = 6.0;
+	double HeelAsideCm = 0.0;
+	double BallAsideCm = 0.0;
+	double Outward = 1.0;  // -1 for the left foot
 	double AheadDeg = 0.0; // Body space, where the stance points this shoe
 	double AnkleUpCm = 9.3;
 	double BallUpCm = 3.9;

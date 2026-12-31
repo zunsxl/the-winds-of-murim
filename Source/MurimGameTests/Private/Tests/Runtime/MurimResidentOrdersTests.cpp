@@ -78,7 +78,12 @@ bool FMurimResidentUnseenTest::RunTest(const FString&)
 					FStage::Pose(*Game.Person, *Game.Watch, 1.0 / 30.0);
 				}
 			}
-			for (const EMurimResidentThing Thing : Game.Person->GetMoveFacts().Find(EMove::TakeOff)->Carry)
+			const FMurimResidentClipSpec* Clip = Game.Person->GetMoveFacts().Find(EMove::TakeOff);
+			if (!TestNotNull(TEXT("T-ENG-86 facts of setting down"), Clip))
+			{
+				return false;
+			}
+			for (const EMurimResidentThing Thing : Clip->Carry)
 			{
 				if (const UStaticMeshComponent* Piece = Game.Person->GetThing(Thing))
 				{

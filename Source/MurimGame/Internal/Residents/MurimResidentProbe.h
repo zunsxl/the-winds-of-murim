@@ -17,9 +17,6 @@ public:
 private:
 	struct FContact;
 	FContact Touch(const FVector& PlaceCm, const FVector& Ahead, const FMurimResidentShoe& Shoe) const;
-	/** How far the ground beside the middle line of the sole is above a plane through that line. */
-	double ProudCm(const FVector& PlaceCm, const FVector& Ahead, const FMurimResidentShoe& Shoe, double Rise) const;
-
 	FMurimFooting Footing;
 	double FeetZ = 0.0;
 };

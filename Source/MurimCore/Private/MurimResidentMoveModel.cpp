@@ -39,14 +39,8 @@ EMove Settled(EMove Goal)
 	case EMove::GetUp:
 	case EMove::Rest:
 		return EMove::Idle;
-	case EMove::WalkBare:
-		return EMove::Walk;
-	case EMove::FrailBare:
-		return EMove::Frail;
-	case EMove::SnowBare:
-		return EMove::Snow;
 	default:
-		return Goal;
+		return MurimResidentMoves::WithThings(Goal);
 	}
 }
 } // namespace

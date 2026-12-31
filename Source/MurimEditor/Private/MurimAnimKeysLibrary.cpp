@@ -1,5 +1,6 @@
 #include "MurimAnimKeysLibrary.h"
 
+#include "Algo/BinarySearch.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimSequence.h"
 #include "Channels/MovieSceneFloatChannel.h"
@@ -16,6 +17,7 @@ struct FThinned
 {
 	FMovieSceneFloatChannel* Channel = nullptr;
 	TArray<int32> Kept;
+	float Tolerance = 0.0f;
 
 	bool LosesKeys() const
 	{
@@ -33,20 +35,35 @@ static TArray<int32> KeysToKeep(const TArrayView<const FFrameNumber> Times, cons
 	{
 		const int32 From = Kept.Last();
 		double Span = Times[Index].Value - Times[From].Value;
+		if (Span <= 0.0)
+		{
+			Kept.Add(Index); // Two keys at one time are a jump, and no line goes through it. Both stay
+			Least = -TNumericLimits<double>::Max();
+			Most = TNumericLimits<double>::Max();
+			continue;
+		}
 		double Slope = (static_cast<double>(Values[Index].Value) - Values[From].Value) / Span;
 		if (Index > From + 1 && (Slope < Least || Slope > Most))
 		{
 			// The line from the last kept key would miss one in between. The key before this one stays and starts the next line.
 			Kept.Add(Index - 1);
 			Span = Times[Index].Value - Times[Index - 1].Value;
-			Slope = (static_cast<double>(Values[Index].Value) - Values[Index - 1].Value) / Span;
 			Least = -TNumericLimits<double>::Max();
 			Most = TNumericLimits<double>::Max();
+			if (Span <= 0.0)
+			{
+				Kept.Add(Index);
+				continue;
+			}
+			Slope = (static_cast<double>(Values[Index].Value) - Values[Index - 1].Value) / Span;
 		}
 		Least = FMath::Max(Least, Slope - Tolerance / Span);
 		Most = FMath::Min(Most, Slope + Tolerance / Span);
 	}
-	Kept.Add(Values.Num() - 1);
+	if (Kept.Last() != Values.Num() - 1)
+	{
+		Kept.Add(Values.Num() - 1);
+	}
 	return Kept;
 }
 
@@ -71,7 +88,7 @@ static void Plan(FMovieSceneFloatChannel& Channel, const float Tolerance, TArray
 		Channel.SetDefault(0.5f * (Low + High));
 		return;
 	}
-	Out.Add({&Channel, KeysToKeep(Channel.GetTimes(), Values, Tolerance)});
+	Out.Add({&Channel, KeysToKeep(Channel.GetTimes(), Values, Tolerance), Tolerance});
 }
 
 /** Looks at the bone tracks of a section, in the order in which UAnimationSequencerDataModel::Evaluate reads them. */
@@ -95,8 +112,34 @@ static void PlanAll(UMovieSceneParameterSection& Section, const FString& Prefix,
 	}
 }
 
+/** The dropped key that the lines miss by the most, or INDEX_NONE while all of them are within the tolerance. */
+static int32 FindMissed(const FThinned& Thinned)
+{
+	const TArrayView<const FFrameNumber> Times = Thinned.Channel->GetTimes();
+	const TArrayView<const FMovieSceneFloatValue> Values = Thinned.Channel->GetValues();
+	int32 Missed = INDEX_NONE;
+	double Most = Thinned.Tolerance + UE_KINDA_SMALL_NUMBER * FMath::Max(1.0f, Thinned.Tolerance);
+	for (int32 Place = 1; Place < Thinned.Kept.Num(); ++Place)
+	{
+		const int32 From = Thinned.Kept[Place - 1];
+		const int32 To = Thinned.Kept[Place];
+		const double Span = Times[To].Value - Times[From].Value;
+		for (int32 Index = From + 1; Index < To; ++Index)
+		{
+			const double Share = Span > 0.0 ? (Times[Index].Value - Times[From].Value) / Span : 0.0;
+			const double Line = FMath::Lerp<double>(Values[From].Value, Values[To].Value, Share);
+			if (const double Off = FMath::Abs(Values[Index].Value - Line); Off > Most)
+			{
+				Most = Off;
+				Missed = Index;
+			}
+		}
+	}
+	return Missed;
+}
+
 /** Takes one more of the dropped keys back. */
-static void KeepOneMore(TArray<int32>& Kept)
+static void RestoreFirst(TArray<int32>& Kept)
 {
 	for (int32 Place = 1; Place < Kept.Num(); ++Place)
 	{
@@ -127,7 +170,13 @@ static void KeepFirstApart(TArray<FThinned>& Channels)
 		}
 		else if (Thinned.Kept.Num() == First->Kept.Num())
 		{
-			KeepOneMore(Thinned.Kept);
+			// A key more bends the lines, and one that was close enough before may not be any longer. Each round takes a key
+			// back, so the number only grows away from the first channel's.
+			RestoreFirst(Thinned.Kept);
+			for (int32 Missed = FindMissed(Thinned); Missed != INDEX_NONE; Missed = FindMissed(Thinned))
+			{
+				Thinned.Kept.Insert(Missed, Algo::LowerBound(Thinned.Kept, Missed));
+			}
 		}
 	}
 }
@@ -147,7 +196,8 @@ static void Apply(const FThinned& Thinned)
 
 int32 UMurimAnimKeysLibrary::ThinBoneKeys(UAnimSequence* Clip, const FString& Prefix, const FVector2D Soft, const FVector2D Others)
 {
-	const UMovieSceneSequence* Sequence = Clip ? Cast<UMovieSceneSequence>(Clip->GetDataModelInterface().GetObject()) : nullptr;
+	const bool bTolerances = Soft.X >= 0.0 && Soft.Y >= 0.0 && Others.X >= 0.0 && Others.Y >= 0.0; // False for NaN too
+	const UMovieSceneSequence* Sequence = Clip && bTolerances ? Cast<UMovieSceneSequence>(Clip->GetDataModelInterface().GetObject()) : nullptr;
 	const UMovieScene* Scene = Sequence ? Sequence->GetMovieScene() : nullptr;
 	if (!Scene)
 	{

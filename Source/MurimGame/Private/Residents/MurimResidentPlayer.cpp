@@ -416,6 +416,9 @@ void FMurimResidentPlayer::Update(double DeltaSec, const FMurimResidentPlace& Pl
 			FMurimResidentShoe Shoe = Rig.GetShoe(Side);
 			Shoe.HeelBackCm *= HeightScale;
 			Shoe.BallAheadCm *= HeightScale;
+			Shoe.BackCm *= HeightScale;
+			Shoe.HeelAsideCm *= HeightScale;
+			Shoe.BallAsideCm *= HeightScale;
 			Shoe.ToeAheadCm *= HeightScale;
 			Shoe.AnkleUpCm *= HeightScale;
 			Shoe.BallUpCm *= HeightScale;

@@ -108,7 +108,7 @@ bool FMurimResidentGaitsTest::RunTest(const FString&)
 			OwnClips += bOwn ? 1 : 0;
 		}
 	}
-	AddInfo(FString::Printf(TEXT("T-ENG-78 %d of 48 walks with free hands have a clip of their own"), OwnClips));
+	TestEqual(TEXT("T-ENG-78 walks with free hands that have a clip of their own"), OwnClips, 48);
 	AddInfo(FString::Printf(TEXT("T-ENG-78 worst slide of any planted sole in any gait %.4f cm"), Worst));
 	return !HasAnyErrors();
 }

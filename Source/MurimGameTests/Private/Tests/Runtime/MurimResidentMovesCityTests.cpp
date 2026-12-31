@@ -122,6 +122,100 @@ bool FMurimResidentStairsTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+namespace MurimResidentFeet
+{
+/** How deep the outline of a flat, standing sole is in what is drawn, at the back edge, the ball and beside both. */
+double SunkCm(const AMurimResidentActor& Person, const FMurimResidentRig& Rig, FVector& OutAt)
+{
+	double Most = 0.0;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimResidentFootPose& Foot = Person.GetAnim()->GetPlayer().GetSteps().GetFoot(Side);
+		if (!Foot.bPlanted || Foot.Weight < 1.0 || Foot.LiftCm > 0.01 || FMath::Abs(Foot.PitchDeg) > 0.1)
+		{
+			continue;
+		}
+		const FMurimResidentShoe& Shoe = Rig.GetShoe(Side);
+		const FVector Ahead = FRotator(0.0, Foot.Print.YawDeg + Shoe.AheadDeg, 0.0).Vector();
+		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
+		const double Rise = FMath::Tan(FMath::DegreesToRadians(Foot.SlopeDeg));
+		const double Wide = 0.7 * Shoe.RadiusCm;
+		for (const FVector2D& Point :
+		     {FVector2D(0.3 - Shoe.BackCm, Shoe.HeelAsideCm),
+		      FVector2D(Shoe.RadiusCm - Shoe.BackCm, Shoe.HeelAsideCm - Wide),
+		      FVector2D(Shoe.RadiusCm - Shoe.BackCm, Shoe.HeelAsideCm + Wide),
+		      FVector2D(Shoe.BallAheadCm, Shoe.BallAsideCm), FVector2D(Shoe.BallAheadCm, Shoe.BallAsideCm - Wide),
+		      FVector2D(Shoe.BallAheadCm, Shoe.BallAsideCm + Wide)})
+		{
+			const FVector At =
+			    Foot.Print.PlaceCm + Ahead * Point.X + Right * Point.Y + FVector(0.0, 0.0, Rise * Point.X);
+			FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentSunkSole), true, &Person);
+			FHitResult Hit;
+			if (Person.GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, 25.0),
+			                                                At - FVector(0.0, 0.0, 25.0), ECC_Pawn, Drawn) &&
+			    !Hit.bStartPenetrating && Hit.Location.Z - At.Z > Most)
+			{
+				Most = Hit.Location.Z - At.Z;
+				OutAt = At;
+			}
+		}
+	}
+	return Most;
+}
+} // namespace MurimResidentFeet
+
+/** The stones of this street stand up to 6 cm over each other. No shoe may stand with an edge in one of them. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentStonesTest, "MurimGame.Runtime.Residents.T_ENG_80_StreetStones",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentStonesTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FCityFeet Feet;
+	if (!Feet.Start(*this))
+	{
+		return false;
+	}
+	double Worst = 0.0;
+	for (const int32 Id : {2, 4, 8, 10, 12, 13, 18, 20})
+	{
+		for (const EMurimResidentMove Gait :
+		     {EMurimResidentMove::Walk, EMurimResidentMove::Loaded, EMurimResidentMove::Snow})
+		{
+			Feet.Put(Id, TEXT("D4-02_Training"));
+			AMurimResidentActor& Person = *Feet.City.Person;
+			Person.SetActorLocation(FVector(-4700.0, 900.0, 400.0)); // As in film.py, the crossing of ST-02 and ST-08
+			Person.SetActorRotation(FRotator(0.0, -90.0, 0.0));
+			Feet.Bodies->SetGait(&Person, Gait);
+			FFeetWatch Watch(Person);
+			TestTrue(TEXT("T-ENG-80 sets out over the stones"),
+			         Feet.City.Travel->WalkToPlace(&Person, TEXT("D4-02_Training")));
+			double Most = 0.0;
+			FVector At = FVector::ZeroVector;
+			for (int32 Frame = 0; Frame < 600; ++Frame)
+			{
+				Feet.Frame(Watch, 1.0 / 30.0);
+				FVector Here = FVector::ZeroVector;
+				if (const double Cm = SunkCm(Person, Watch.Rig, Here); Cm > Most)
+				{
+					Most = Cm;
+					At = Here;
+				}
+			}
+			const FString What = FString::Printf(TEXT("T-ENG-80 %s over the stones"), MurimResidentMoves::NameOf(Gait));
+			double Felt = 0.0;
+			const bool bFelt = FMurimFooting(*Feet.City.World, &Person).SoleMeets(At, 40.0, 42.0, Felt);
+			TestTrue(FString::Printf(TEXT("%s: %d stands %.2f cm in one at %s, where a sole feels %d %.2f"), *What, Id,
+			                         Most, *At.ToString(), bFelt, Felt),
+			         Most < 0.5);
+			Watch.Check(*this, What, 11.0);
+			Worst = FMath::Max(Worst, Most);
+			Feet.City.Travel->Stop(&Person);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-80 no shoe more than %.2f cm in the stones of the street"), Worst));
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentOnTheWayTest, "MurimGame.Runtime.Residents.T_ENG_86_StairsAndBed",
                                  MurimResidentFeet::Flags)
 bool FMurimResidentOnTheWayTest::RunTest(const FString&)
@@ -359,7 +453,12 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 	// The landings that are furthest off, ahead and to the side.
 	for (const TCHAR* const Far : {TEXT("D5-34_Door_01"), TEXT("D6-01_Door_01"), TEXT("D5-07_Door_01")})
 	{
-		ByKind.FindOrAdd(TEXT("far")).Add(Feet.City.Doors->FindDoorById(Far));
+		AMurimDoorActor* Door = Feet.City.Doors->FindDoorById(Far);
+		if (!TestNotNull(FString(TEXT("T-ENG-82 the door ")) + Far, Door))
+		{
+			return false;
+		}
+		ByKind.FindOrAdd(TEXT("far")).Add(Door);
 	}
 	constexpr double Dt = 1.0 / 60.0;
 	int32 Checked = 0;
@@ -545,6 +644,8 @@ bool FMurimResidentEveryDoorTest::RunTest(const FString&)
 		for (const TCHAR* const End : {TEXT("/in"), TEXT("/out")})
 		{
 			const FVector Place = Feet.City.Target(Door->GetDoorId() + End);
+			const bool bInside = FCString::Strcmp(End, TEXT("/in")) == 0;
+			const FVector Through = Feet.City.Target(Door->GetDoorId() + (bInside ? TEXT("/out") : TEXT("/in")));
 			Furthest = FMath::Max(Furthest, FMath::Abs(Door->GetActorTransform().InverseTransformPosition(Place).Y));
 			for (AMurimResidentActor* Person : Feet.City.Cast->GetResidents())
 			{
@@ -553,7 +654,7 @@ bool FMurimResidentEveryDoorTest::RunTest(const FString&)
 				Person->SetActorLocation(Place);
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d reaches %s%s"), Person->GetResident().Id, *Door->GetDoorId(),
 				                         End),
-				         Feet.Bodies->UseDoor(Person, Door) > 0.0);
+				         Feet.Bodies->UseDoor(Person, Door, &Through) > 0.0);
 				Feet.Bodies->CancelReach(Person);
 				Person->ResetMoves();
 				Person->SetActorLocation(Home);

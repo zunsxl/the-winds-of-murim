@@ -785,7 +785,8 @@ bool UMurimResidentNavigationSubsystem::SendHand(AMurimResidentActor& Walker, FW
 	{
 		return false;
 	}
-	Walk.HandSec = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>()->UseDoor(&Walker, Door);
+	Walk.HandSec =
+	    GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>()->UseDoor(&Walker, Door, &Walk.Legs[Walk.Next].To);
 	Walk.bHandReaches = Walk.HandSec > 0.0;
 	Walk.WaitSec += Walk.bHandReaches ? 0.0 : Seconds;
 	return true;
@@ -880,8 +881,8 @@ FVector UMurimResidentNavigationSubsystem::HeadingAtDoor(const AMurimResidentAct
                                                          bool bDoorAhead, bool& bSideways) const
 {
 	const auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
-	const double Turn = Bodies && (bDoorAhead || Bodies->IsAtDoor(Walker)) ? Bodies->DoorTurnDeg(Walker) : 0.0;
-	const AMurimDoorActor* Door = Turn == 0.0 ? nullptr : DoorOf(Walk.Legs[Walk.Next]);
+	const bool bNear = Bodies && (bDoorAhead || Bodies->IsAtDoor(Walker));
+	const AMurimDoorActor* Door = bNear && Walker.GetMoves().HoldsBundle() ? DoorOf(Walk.Legs[Walk.Next]) : nullptr;
 	bSideways = Door != nullptr;
 	if (!Door)
 	{
@@ -890,7 +891,7 @@ FVector UMurimResidentNavigationSubsystem::HeadingAtDoor(const AMurimResidentAct
 	// From the leaf and not from the way to it, or the bundle comes too close.
 	const FVector Across = Door->GetActorRightVector();
 	const double Side = (Door->GetActorLocation() - Walker.GetActorLocation()) | Across;
-	return (Across * FMath::Sign(Side)).RotateAngleAxis(Turn, FVector::UpVector);
+	return (Across * FMath::Sign(Side)).RotateAngleAxis(Bodies->DoorTurnDeg(Walker, *Door), FVector::UpVector);
 }
 
 void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds)

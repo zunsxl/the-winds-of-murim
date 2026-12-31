@@ -170,14 +170,15 @@ bool FMurimFooting::SoleMeets(const FVector& At, double UpCm, double DownCm, dou
 		return false;
 	}
 	FloorCm = Foot.Location.Z - MurimFooting::SoleProbeCm;
-	// The floors of the houses are flat for collision, and their drawn boards and slabs lie up to 2 cm higher.
+	// The floors of the houses are flat for collision, and their drawn boards and slabs lie up to 3 cm higher. That
+	// this place carries a foot is known by now, so the rounded edge of a stone counts as well.
 	constexpr double MostHigherCm = 3.0;
 	FCollisionQueryParams Drawn(Query);
 	Drawn.bTraceComplex = true;
 	const FVector Low(At.X, At.Y, FloorCm + MurimFooting::SoleProbeCm);
 	if (World.SweepSingleByChannel(Foot, Low + FVector(0.0, 0.0, MostHigherCm), Low, FQuat::Identity, ECC_Pawn,
 	                               FCollisionShape::MakeSphere(MurimFooting::SoleProbeCm), Drawn, Response) &&
-	    !Foot.bStartPenetrating && Foot.ImpactNormal.Z >= 0.63 && MurimFooting::SupportsFeet(Foot.GetComponent()))
+	    !Foot.bStartPenetrating && MurimFooting::SupportsFeet(Foot.GetComponent()))
 	{
 		FloorCm = Foot.Location.Z - MurimFooting::SoleProbeCm;
 	}

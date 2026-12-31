@@ -130,6 +130,8 @@ MURIMCORE_API bool Parse(const FString& Name, EMurimResidentThing& Out);
 /** The joint's name in the rig. */
 MURIMCORE_API const TCHAR* JointOf(EMurimResidentCarrier Carrier);
 MURIMCORE_API bool IsGait(EMurimResidentMove Move);
+/** The gait whose clip for free hands this is, or the move itself. */
+MURIMCORE_API EMurimResidentMove WithThings(EMurimResidentMove Move);
 MURIMCORE_API bool IsLoop(EMurimResidentMove Move);
 MURIMCORE_API EMurimResidentKind KindOf(int32 Id);
 /** At most this fast, whatever the clip's stride. */

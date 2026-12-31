@@ -17,6 +17,11 @@ enum class EMurimResidentSide : uint8
 	Right
 };
 
+namespace MurimResidentErrands
+{
+struct FHandPlan;
+}
+
 /**
  * Everyday movements on request (v0.4.0): turn, make room, stumble, sit, eat, sleep, work, answer. The caller decides
  * when. Routes belong to UMurimResidentNavigationSubsystem, and whoever is on one stays with it. Every call says at
@@ -72,8 +77,11 @@ public:
 	/** Ends work, a meal or a gesture and keeps the posture. */
 	bool Rest(AMurimResidentActor* Person);
 
-	/** The hand on a leaf that is about to open. Returns how long the leaf has to wait for it, 0 without a hand. */
-	double UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door);
+	/**
+	 * The hand on a leaf that is about to open. Returns how long the leaf has to wait for it, 0 without a hand.
+	 * ThroughCm is where the way through the door leads, for a landing with something else before the leaf.
+	 */
+	double UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door, const FVector* ThroughCm = nullptr);
 	/** The way through the door is off. The arm comes back, and the body with it. */
 	void CancelReach(const AMurimResidentActor* Person);
 	/** The hand that UseDoor sent has not arrived. The leaf stays shut. After MostLateSec it is tried once more. */
@@ -83,7 +91,7 @@ public:
 	 * Somebody with the bundle in both arms turns one side to the leaf, holds on with the other arm and reaches past
 	 * the bundle. How far the body is turned to its right, 0 with free hands.
 	 */
-	static double DoorTurnDeg(const AMurimResidentActor& Person);
+	double DoorTurnDeg(const AMurimResidentActor& Person, const AMurimDoorActor& Door) const;
 	/** The eight corners of the bundle where it is now, in the world. Empty without one. */
 	static TArray<FVector, TInlineAllocator<8>> BundleCornersCm(const AMurimResidentActor& Person);
 	/** A hand is out, on a leaf or on its way back from it. */
@@ -158,6 +166,11 @@ private:
 	bool SettleAt(AMurimResidentActor& Person, const FSettle& Settle);
 	/** How far the body can go that way over clear floor, and where that is. */
 	static double RoomTowards(const AMurimResidentActor& Person, const FVector& Way, double Cm, FVector& OutFeet);
+	/** Cuts the step to a leaf to the room there is. False when that is shorter by more than ShortCm. */
+	static bool PlanStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& ThroughCm,
+	                     MurimResidentErrands::FHandPlan& Plan);
+	static bool FitStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, double ShortCm,
+	                    FVector& StepCm);
 	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);
 	void StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const;
 	/** Straight to load and tools that stand further off than a hand reaches. */

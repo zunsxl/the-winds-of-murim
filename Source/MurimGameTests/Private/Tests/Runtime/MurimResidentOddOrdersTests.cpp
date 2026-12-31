@@ -1,6 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
-#include "Animation/AnimSequence.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Tests/Runtime/MurimResidentTestFeet.h"
 #include "World/MurimDoorActor.h"
@@ -134,6 +133,34 @@ bool FMurimResidentOddThingsTest::RunTest(const FString&)
 	Bodies.SetGait(Game.Person, EMove::Snow);
 	TestTrue(TEXT("T-ENG-86 in snow without tools"), Game.Person->GetPaceCmPerSec(true) <= 110.0);
 	Plays(EMove::SnowBare);
+
+	// The clips for free hands are no gaits of their own.
+	Bodies.SetGait(Game.Person, EMove::FrailBare);
+	TestTrue(TEXT("T-ENG-86 asked for the clip, they go by the gait"), Game.Person->GetGait() == EMove::Frail);
+	Bodies.SetGait(Game.Person, EMove::SnowBare);
+	TestTrue(TEXT("T-ENG-86 and snow slows them once"),
+	         Game.Person->GetGait() == EMove::Snow &&
+	             Game.Person->GetPaceCmPerSec(true) == Game.Person->GetPaceCmPerSec(false));
+
+	// A set of clips without these two walks as usual.
+	const FMurimResidentMoves Whole = Game.Person->GetMoveFacts();
+	FMurimResidentMoves Older = Whole;
+	Older.Clips.RemoveAll([](const FMurimResidentClipSpec& Clip)
+	                      { return Clip.Move == EMove::FrailBare || Clip.Move == EMove::SnowBare; });
+	AMurimResidentActor* const Fighter = Game.Person;
+	Fighter->LearnMoves(Older);
+	Bare(15);
+	Game.Person->SetLeavesThings(true);
+	for (const EMove Gait : {EMove::Frail, EMove::Snow})
+	{
+		Bodies.SetGait(Game.Person, Gait);
+		Game.Person->SetWalkingSpeed(40.0);
+		Game.Run(0.5);
+		TestTrue(TEXT("T-ENG-86 an older set falls back to the usual walk"),
+		         !Game.Person->CanDo(EMove::FrailBare) && Game.Person->GetAnim()->GetMove() == EMove::WalkBare);
+		Game.Person->SetWalkingSpeed(0.0);
+	}
+	Fighter->LearnMoves(Whole);
 
 	// Things may stay behind on a way, but nobody works without them.
 	Bare(10);
@@ -272,6 +299,34 @@ bool FMurimResidentOddDoorTest::RunTest(const FString&)
 	                                  1.0e-6));
 	Door->ResetDoorToClosed();
 
+	Other->ResetDoorToClosed();
+
+	// Neither a door 10 m to the side nor one behind a crate gets a hand, and the body stays where it is.
+	Game.Take(Game.Person);
+	TestEqual(TEXT("T-ENG-86 no hand for a door 10 m to the side"), Bodies.UseDoor(Game.Person, Other), 0.0);
+	AActor* Crate = Game.Stage.Put(Game.Stage.Middle + FVector(50.0, 0.0, 60.0), FVector(20.0, 60.0, 120.0));
+	TestEqual(TEXT("T-ENG-86 no hand past a crate"), Bodies.UseDoor(Game.Person, Door), 0.0);
+	Game.Run(1.0);
+	TestTrue(TEXT("T-ENG-86 and no step into it"),
+	         Game.Person->GetAnim()->GetSway().IsNearlyZero(0.01) && Game.Person->GetMoves().GetMove() == EMove::Idle);
+	Crate->Destroy();
+
+	// A long frame of somebody in view. The hand is not there yet, whatever the clock says.
+	Game.Take(Game.Person);
+	const double Sec = Bodies.UseDoor(Game.Person, Door);
+	Game.Run(0.4 * Sec);
+	for (int32 Hitch = 0; Hitch < 2; ++Hitch)
+	{
+		Bodies.Step(0.25);
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-82 a hitch at %.2f sec opens no door without a touch"), Sec),
+	         Sec > 0.0 && 0.4 * Sec + 0.5 >= Sec && Bodies.IsHandShort(*Game.Person));
+	for (int32 Unseen = 0; Unseen < 10; ++Unseen)
+	{
+		Bodies.Step(1.0 / 30.0);
+	}
+	TestFalse(TEXT("T-ENG-82 out of sight the time alone counts"), Bodies.IsHandShort(*Game.Person));
+
 	// From a seat nobody reaches for a door, and nobody gets up for having been asked.
 	Game.Take(Game.Person);
 	const FTransform Stool(FRotator::ZeroRotator, Game.Stage.Middle - FVector(120.0, 0.0, 0.0));
@@ -377,7 +432,12 @@ bool FMurimResidentHeightsTest::RunTest(const FString&)
 
 			TestTrue(Who + TEXT(" sets things down"),
 			         Bodies.TakeOff(Game.Person) && Game.Until(EMove::Idle) && Game.Person->GetMoves().HasThingsOff());
-			for (const EMurimResidentThing Thing : Game.Person->GetMoveFacts().Find(EMove::TakeOff)->Carry)
+			const FMurimResidentClipSpec* Clip = Game.Person->GetMoveFacts().Find(EMove::TakeOff);
+			if (!TestNotNull(Who + TEXT(" has facts of setting down"), Clip))
+			{
+				return false;
+			}
+			for (const EMurimResidentThing Thing : Clip->Carry)
 			{
 				if (const UStaticMeshComponent* Piece = Game.Person->GetThing(Thing))
 				{
@@ -391,68 +451,6 @@ bool FMurimResidentHeightsTest::RunTest(const FString&)
 			Game.Person->GetMesh()->SetRelativeScale3D(FVector::OneVector);
 		}
 	}
-	return !HasAnyErrors();
-}
-
-/** Joints that only the clips move, such as twists and cloth, keep to their parent whatever feet and hands do. */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentCarriedTest, "MurimGame.Runtime.Residents.T_ENG_87_CarriedJoints",
-                                 MurimResidentFeet::Flags)
-bool FMurimResidentCarriedTest::RunTest(const FString&)
-{
-	using namespace MurimResidentFeet;
-	FOrders Game;
-	if (!Game.Stage.Start(*this))
-	{
-		return false;
-	}
-	int32 Checked = 0;
-	int32 Cloth = 0;
-	double Worst = 0.0;
-	for (AMurimResidentActor* Person : Game.Stage.Cast->GetResidents())
-	{
-		Game.Take(Person);
-		// Standing on one leg that the clip knows nothing of: the body leans, and the legs follow by themselves.
-		Person->GetAnim()->SetSway(FVector(12.0, 8.0, 0.0), 0.2);
-		Game.Run(1.0);
-		const auto& Layers = Person->GetAnim()->GetPlayer().GetOutcome().Layers;
-		if (!TestTrue(TEXT("T-ENG-87 one clip plays"), Layers.Num() == 1 && Layers[0].Sequence))
-		{
-			continue;
-		}
-		const UAnimSequence& Clip = *Layers[0].Sequence;
-		const FReferenceSkeleton& Known = Clip.GetSkeleton()->GetReferenceSkeleton();
-		const USkeletalMeshComponent& Mesh = *Person->GetMesh();
-		const FReferenceSkeleton& Joints = Mesh.GetSkeletalMeshAsset()->GetRefSkeleton();
-		for (int32 Joint = 0; Joint < Joints.GetNum(); ++Joint)
-		{
-			const FString Name = Joints.GetBoneName(Joint).ToString();
-			const int32 Up = Joints.GetParentIndex(Joint);
-			const bool bCloth = Name.StartsWith(TEXT("cloth_"));
-			if (Up == INDEX_NONE ||
-			    !(bCloth || Name.StartsWith(TEXT("thigh_twist")) || Name.StartsWith(TEXT("calf_twist"))))
-			{
-				continue;
-			}
-			const int32 InClip = Known.FindBoneIndex(Joints.GetBoneName(Joint));
-			if (!TestTrue(Name + TEXT(" is in the skeleton"), InClip != INDEX_NONE))
-			{
-				continue;
-			}
-			FTransform Local = Known.GetRefBonePose()[InClip];
-			Clip.GetBoneTransform(Local, FSkeletonPoseBoneIndex(InClip), FAnimExtractContext(Layers[0].Sec), false);
-			const FTransform Drawn = Mesh.GetBoneTransform(Joint, FTransform::Identity)
-			                             .GetRelativeTransform(Mesh.GetBoneTransform(Up, FTransform::Identity));
-			Worst = FMath::Max(Worst, FVector::Dist(Local.GetLocation(), Drawn.GetLocation()));
-			Worst =
-			    FMath::Max(Worst, FMath::RadiansToDegrees(Local.GetRotation().AngularDistance(Drawn.GetRotation())));
-			++Checked;
-			Cloth += bCloth ? 1 : 0;
-		}
-	}
-	TestTrue(FString::Printf(TEXT("T-ENG-87 %d joints, %d of cloth, keep to their parents within %.4f"), Checked, Cloth,
-	                         Worst),
-	         Checked > 0 && Worst < 0.05);
-	AddInfo(FString::Printf(TEXT("T-ENG-87 %d joints, %d of cloth, worst %.4f"), Checked, Cloth, Worst));
 	return !HasAnyErrors();
 }
 

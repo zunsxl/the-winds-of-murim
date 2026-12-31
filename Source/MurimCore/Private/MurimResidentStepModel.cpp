@@ -11,6 +11,7 @@ constexpr double FrozenShare = 0.70; // From here the landing stays where it is
 constexpr double LatestLift = 0.75;  // A swing that is further gone is left out
 constexpr double StepLiftCm = 5.0;
 constexpr double HeelUpDeg = 11.0;
+constexpr double SameGroundCm = 1.5; // A landing that moves further is measured again
 constexpr double ClearanceCm = 2.0;
 constexpr double OverSillCm = 12.0;
 constexpr double MostClearCm = 16.0;
@@ -231,7 +232,7 @@ void FMurimResidentStepModel::Aim(const FMurimResidentStepInput& Input, const IM
 	FMurimResidentPrint Goal = LandingOf(Input, Side);
 	Goal.PlaceCm += KeepApart(Input, Side, Goal);
 	const double Ahead = Goal.YawDeg + Shoes[Side].AheadDeg;
-	if (bFirst || FVector::Dist2D(Goal.PlaceCm, Foot.AskedCm) > 3.0)
+	if (bFirst || FVector::Dist2D(Goal.PlaceCm, Foot.AskedCm) > SameGroundCm)
 	{
 		const FMurimResidentGround Below = Ground.SoleAt(Goal.PlaceCm, Ahead, Shoes[Side]);
 		Foot.AskedCm = Goal.PlaceCm;

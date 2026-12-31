@@ -60,6 +60,24 @@ FTransform FMurimResidentRig::ComponentOf(const FCompactPose& Pose, FCompactPose
 	return Out;
 }
 
+/** The sole as it was measured on the shoes themselves, seen from the ankle. */
+void FMurimResidentRig::ReadOutline(int32 Id, int32 Side, const FVector& Ankle, FMurimResidentShoe& Shoe)
+{
+	const MurimResidentSoles::FPair& Pair = MurimResidentSoles::ById[Id];
+	const MurimResidentSoles::FShoe& Known = Side == 0 ? Pair.Left : Pair.Right;
+	const FVector Ahead = FRotator(0.0, Shoe.AheadDeg, 0.0).Vector();
+	const FVector Right(-Ahead.Y, Ahead.X, 0.0);
+	const FVector Heel = FVector(Known.HeelX, Known.HeelY, 0.0) - Ankle;
+	const FVector Toe = FVector(Known.ToeX, Known.ToeY, 0.0) - Ankle;
+	const double Long = FMath::Max(1.0, (Toe - Heel) | Ahead);
+	Shoe.RadiusCm = Known.Radius;
+	Shoe.HeelBackCm = Shoe.BackCm = Known.Radius - (Heel | Ahead);
+	Shoe.ToeAheadCm = (Toe | Ahead) + Known.Radius;
+	Shoe.HeelAsideCm = Heel | Right;
+	Shoe.BallAsideCm = FMath::Lerp(Heel | Right, Toe | Right, (Shoe.BallAheadCm - (Heel | Ahead)) / Long);
+	Shoe.Outward = Side == 0 ? -1.0 : 1.0;
+}
+
 bool FMurimResidentRig::Read(const USkeletalMesh& Mesh, const UAnimSequence& Stance, int32 Id)
 {
 	bReady = false;
@@ -98,12 +116,7 @@ bool FMurimResidentRig::Read(const USkeletalMesh& Mesh, const UAnimSequence& Sta
 		             FVector::Dist(Now[Calf].GetLocation(), Now[Foot].GetLocation());
 		if (Id >= 1 && Id <= FMurimResidentsConfig::CastSize)
 		{
-			const MurimResidentSoles::FPair& Pair = MurimResidentSoles::ById[Id];
-			const MurimResidentSoles::FShoe& Known2D = Side == 0 ? Pair.Left : Pair.Right;
-			const FVector Ankle = Flat(ToBody(Now[Foot].GetLocation()));
-			Shoe.RadiusCm = Known2D.Radius;
-			Shoe.HeelBackCm = ((Ankle - FVector(Known2D.HeelX, Known2D.HeelY, 0.0)) | Ahead) + Known2D.Radius;
-			Shoe.ToeAheadCm = ((FVector(Known2D.ToeX, Known2D.ToeY, 0.0) - Ankle) | Ahead) + Known2D.Radius;
+			ReadOutline(Id, Side, Flat(ToBody(Now[Foot].GetLocation())), Shoe);
 		}
 		for (int32 Joint = 0; Joint < 3; ++Joint)
 		{

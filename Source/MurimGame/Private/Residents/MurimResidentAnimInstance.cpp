@@ -213,9 +213,15 @@ double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) co
 	return Far.Rotation().Yaw;
 }
 
-void UMurimResidentAnimInstance::ForgetClip(EMurimResidentMove Move)
+void UMurimResidentAnimInstance::ForgetClips()
 {
-	Player->ForgetClip(Move);
+	for (int32 Index = 0; Index < static_cast<int32>(EMurimResidentMove::Count); ++Index)
+	{
+		if (const EMurimResidentMove Move = static_cast<EMurimResidentMove>(Index); !IsDelivered(Move))
+		{
+			Player->ForgetClip(Move);
+		}
+	}
 }
 
 double UMurimResidentAnimInstance::GetLengthSec(EMurimResidentMove Move) const
@@ -388,6 +394,7 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
 	UnposedSec = 0.0;
+	UnposedFrames = 0;
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
 	bool bBreathes = true;
 #if !UE_BUILD_SHIPPING

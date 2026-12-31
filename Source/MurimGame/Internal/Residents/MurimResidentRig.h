@@ -74,6 +74,7 @@ struct MURIMGAME_API FMurimResidentRig
 	}
 
 private:
+	static void ReadOutline(int32 Id, int32 Side, const FVector& Ankle, FMurimResidentShoe& Shoe);
 	struct FLeg
 	{
 		int32 Joints[JointCount] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};

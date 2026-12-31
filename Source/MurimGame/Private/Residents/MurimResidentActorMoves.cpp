@@ -54,9 +54,29 @@ FTransform BindOf(const USkeletalMesh& Mesh, FName Joint)
 	}
 	return Out;
 }
+
+/** Something may be taken up or set down on the way to it. */
+bool MayNeedThings(EMurimResidentMove Move)
+{
+	switch (Move)
+	{
+	case EMurimResidentMove::Loaded:
+	case EMurimResidentMove::Eat:
+	case EMurimResidentMove::LieDown:
+	case EMurimResidentMove::Sleep:
+	case EMurimResidentMove::PickUp:
+	case EMurimResidentMove::PutDown:
+	case EMurimResidentMove::Sweep:
+	case EMurimResidentMove::TakeOff:
+	case EMurimResidentMove::PutOn:
+		return true;
+	default:
+		return false;
+	}
+}
 } // namespace MurimResidentActorMoves
 
-/** Nobody picks up, puts down or eats with something that is not there. */
+/** A first look at the start, without loading anything. PrepareThings does that before the first use. */
 bool AMurimResidentActor::HasThingsFor(const FMurimResidentClipSpec& Clip) const
 {
 	for (const EMurimResidentThing Thing : Clip.Carry)
@@ -71,6 +91,32 @@ bool AMurimResidentActor::HasThingsFor(const FMurimResidentClipSpec& Clip) const
 	return true;
 }
 
+/** Nobody picks up, puts down or eats with something that cannot be loaded. Such moves are gone from then on. */
+void AMurimResidentActor::PrepareThings()
+{
+	if (bThingsReady)
+	{
+		return;
+	}
+	bThingsReady = true;
+	FMurimResidentMoves Kept = Facts;
+	const int32 Lost = Kept.Clips.RemoveAll(
+	    [this](const FMurimResidentClipSpec& Clip)
+	    {
+		    bool bLacks = false;
+		    for (const EMurimResidentThing Thing : Clip.Carry)
+		    {
+			    bLacks |= Thing != EMurimResidentThing::None && !FetchThing(Thing);
+		    }
+		    return bLacks;
+	    });
+	if (Lost > 0)
+	{
+		LearnMoves(Kept);
+		bThingsReady = true;
+	}
+}
+
 void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 {
 	UMurimResidentAnimInstance* Anim = GetAnim();
@@ -79,6 +125,8 @@ void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 		return;
 	}
 	Facts = InMoves;
+	bThingsReady = false;
+	Anim->ForgetClips();
 	Facts.Id = Resident.Id;
 	TArray<FString> Missing;
 	TArray<FString> Stale;
@@ -89,7 +137,6 @@ void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 		if (!HasThingsFor(Clip) || !Anim->AddClip(Clip, MurimResidentActorMoves::LoadIfThere<UAnimSequence>(Path)))
 		{
 			Missing.Add(MurimResidentMoves::NameOf(Clip.Move));
-			Anim->ForgetClip(Clip.Move);
 			Facts.Clips.RemoveAt(Index);
 		}
 		else if (FMath::Abs(Anim->GetLengthSec(Clip.Move) * 30.0 - Clip.Frames) > 1.5)
@@ -167,6 +214,10 @@ void AMurimResidentActor::SyncMove()
 
 bool AMurimResidentActor::Do(EMurimResidentMove Move, bool bLeaveThings)
 {
+	if (MurimResidentActorMoves::MayNeedThings(Move))
+	{
+		PrepareThings();
+	}
 	const bool bPutsOn = Move == EMurimResidentMove::PutOn;
 	const bool bDone = !(bPutsOn && !AreThingsNear()) && Moves.Ask(Move, WhatOfThings(Move, bLeaveThings));
 	SyncMove();
@@ -275,6 +326,7 @@ bool AMurimResidentActor::IsHeld() const
 
 void AMurimResidentActor::SetGait(EMurimResidentMove Gait)
 {
+	Gait = MurimResidentMoves::WithThings(Gait); // Free hands only choose the clip. The rules know the gait itself
 	if (!MurimResidentMoves::IsGait(Gait) || Gait == WantedGait)
 	{
 		return;
@@ -464,6 +516,7 @@ UStaticMeshComponent* AMurimResidentActor::FetchThing(EMurimResidentThing Thing)
 		}
 	}
 	Piece->SetupAttachment(Mesh);
+	Piece->SetVisibility(false); // Until somebody holds it
 	Piece->RegisterComponent();
 	Things.SetNum(static_cast<int32>(EMurimResidentThing::Count));
 	Things[Index] = Piece;

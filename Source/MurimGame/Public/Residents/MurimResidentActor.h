@@ -73,6 +73,8 @@ public:
 
 	/** The moves of the file with their clips. What is missing is left out and logged once. */
 	void LearnMoves(const FMurimResidentMoves& InMoves);
+	/** Loads load, tools and shared things once, before they are first needed. */
+	void PrepareThings();
 	const FMurimResidentMoves& GetMoveFacts() const
 	{
 		return Facts;
@@ -179,5 +181,6 @@ private:
 	bool bOnGround = false;                      // The surfaces lay hanging cloth on it
 	FVector ThingsStandCm = FVector::ZeroVector; // Where the person stood when setting them down
 	double ThingsYawDeg = 0.0;
+	bool bThingsReady = false;
 	float Exposure = -1.0f;
 };
