@@ -26,7 +26,7 @@ from tools.ue_import import resident_loads
 PAGE = check.DATA / "Looks.json"
 REVIEWS = frame.ROOT / "docs/reviews/v0.4.0-looks"
 RECHECKS = REVIEWS / "sixth/pairs.tsv"
-FOLLOWUPS = (REVIEWS / "seventh/pairs.tsv",)
+FOLLOWUPS = (REVIEWS / "seventh/pairs.tsv", REVIEWS / "eighth/pairs.tsv")
 TOTAL = check.RESIDENTS + check.VISITORS
 DYES = ("main", "layer", "trim")
 HEX = re.compile("[0-9a-f]{6}")
@@ -40,8 +40,9 @@ WITHOUT_LOAD = frozenset(look_outfits.WITHOUT_LOAD)
 # must differ on its own, and two close fields need much more distance in the layer.
 MIN_MAIN = 12
 MIN_PAIR = 22
-# Reference-depth lamp margins (main, joint). Protect a larger separation
-# on previously disputed pairs. A covered panel still needs a visual check.
+# Reference-depth lamp margins (main, joint). The stricter limits would
+# have caught 40 of the first 64 objections. Retain every disputed pair
+# for a visual check, including those that cleared both numerical limits.
 LAMP_MIN = (5, 12)
 RECHECK_MIN = (11, 22)
 

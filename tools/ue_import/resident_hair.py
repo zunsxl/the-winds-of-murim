@@ -26,7 +26,9 @@ PIGMENT = '''
         float silverLift = Model == 19 ? .28 : (darkHead ? .23 : (shaded ? .155 : 0));
         // The warm ground on 16 turns pale tips to straw in direct light.
         float3 silverTone = Model == 16 ? float3(.31,.365,.445) : float3(.46,.455,.425);
-        if (Model == 5 || Model == 20) silverTone = float3(.39,.46,.55);
+        // 05's near-neutral silver balances the warmer dark fibres in the mean.
+        if (Model == 5) silverTone = float3(.454,.46,.461);
+        if (Model == 20) silverTone = float3(.39,.46,.55);
         if (shaded || Model == 13) silverTone = float3(.445,.46,.475);
         float salt = Model == 3 ? .035 : (Model == 14 || Model == 19 ? .085 : 0);
         if (Mode == 1 || Mode == 2) pigment = lerp(pigment, float3(.46,.455,.425), salt);'''
@@ -34,7 +36,9 @@ PIGMENT = '''
 # Shared by Body and Lock. Only these dye ranges need both the painted
 # arch and the short cards above it. 03 already has a silver ground.
 ARCHES = '''
-        bool darkArch = (Mode == 3 && (Model == 5 || Model == 13 || Model == 18))
+        bool coolArch = Mode == 3 && (Model == 1 || Model == 4 || Model == 11 || Model == 21);
+        bool darkArch = coolArch || (Mode == 2 && Model == 11) || (Mode == 1 && Model == 12)
+                     || (Mode == 3 && (Model == 5 || Model == 13 || Model == 18))
                      || ((Mode == 2 || Mode == 3) && (Model == 16 || Model == 20 || Model == 24))
                      || ((Mode == 1 || Mode == 3) && Model == 23);'''
 
@@ -52,7 +56,8 @@ LOCK = PIGMENT + ARCHES + '''
                 // pigment through the silver and taper along the brow lane.
                 dye = float3(.226,.224,.210);
                 if (Model == 3) dye = float3(.272,.269,.251);
-                if (Model == 5) dye = .52 * silverTone;
+                if (Model == 5) dye = .52 * float3(.39,.46,.55); // keep the fitted brow
+                if (coolArch) dye = .60 * silverTone;
                 if (Model == 16) dye = .69 * silverTone;
                 if (Model == 18) dye = float3(.417,.362,.305);
                 if (Model == 20) dye = float3(.256,.255,.248);
@@ -88,14 +93,21 @@ LOCK = PIGMENT + ARCHES + '''
                 // 09's moustache and fine temple strands sit in the short lanes
                 // below the beard in the atlas. Keep the lighter goatee as is.
                 if (Model == 9 && shortLane > 0 && Atlas.y >= .5) silverLift = .20;
+                // 11 uses the whisker lane only at the temples. The next
+                // lane also carries nape wisps, so leave its share alone.
+                if (Model == 11 && whisker > 0) silverLift += .25;
                 // 24's head and beard share lanes. The locks under the brim
                 // have dark vertex dye (about .035 vs .12 on the beard).
                 if (Model == 24) silverLift = .235 * (1-smoothstep(.05,.083,tone));
                 float silver = min(.78, .17 + .36 * Share + .19 * smoothstep(.025, .155, tone) + silverLift);
                 float strand = smoothstep(-.06, .06, silver - id);
-                float detail = .64 * (1 - smoothstep(1.5, 8., lockSpan));
+                float detail = (Model == 5 ? .80 : .64) * (1 - smoothstep(1.5, 8., lockSpan));
                 detail *= (1 - GreyBlend * whisker) * (1 - LockGrey * (1 - shortLane));
-                c = lerp(c, silverTone, lerp(silver, strand, detail));
+                float fraction = lerp(silver, strand, detail);
+                // Deepen 05's dark roots along the artist's strand length.
+                // Filter the contrast with the same fraction as the dye.
+                if (Model == 5) shade *= 1 - .38 * (1-fraction) * (1-smoothstep(.02,.32,Hrt.r));
+                c = lerp(c, silverTone, fraction);
             }
             // Retain the original root-to-tip ratio, even on 09's dark beard.
             shade /= max(.45, Tip);
@@ -240,13 +252,39 @@ BROWS = '''
                 float crest = 155.53 + .36*smoothstep(1.25,3.7,a);
                 float span = 4.58, front = 7.57, width = .40, ao = .88;
                 float above = smoothstep(1.04,1.32,q.z);
-                if (Model == 5 || Model == 20 || Model == 23) {
+                if (Model == 1 || Model == 4 || Model == 5 || Model == 12 || Model == 20 || Model == 23) {
                     // Heights above eye centre at 1.45 and 4.30 cm from
                     // the middle, plus the measured difference per side.
                     float3 ridge = float3(1.67,2.15,.09);
                     front = eye.y + .45;
                     span = 4.38;
                     width = .34;
+                    if (Model == 1) {
+                        ridge = float3(1.57,2.13,-.10);
+                        span = 5.30;
+                        width = .58;
+                        ao = .85;
+                        front = eye.y + 2.45 - 2.1*smoothstep(2.6,6.15,a);
+                        if (q.x < 0) above *= smoothstep(1.6,1.9,a);
+                    }
+                    if (Model == 4) {
+                        // The inner end is below the usual lid clearance.
+                        // Require the forward slope of the ridge there.
+                        ridge = float3(.82,1.60,.045);
+                        span = 4.46;
+                        ao = .77;
+                        front = eye.y + 2.02 - 1.45*smoothstep(2.55,4.5,a);
+                        above = smoothstep(.57,.80,q.z);
+                    }
+                    if (Model == 12) {
+                        // The -X strokes sit higher through the middle
+                        // and carry full skin red. Both ends turn down.
+                        ridge = float3(1.57,2.01-.20*smoothstep(4.35,5.15,a),0);
+                        if (q.x < 0) ridge.y += .15*(1-smoothstep(3,4,a));
+                        span = 4.55;
+                        width = .42;
+                        ao = .87;
+                    }
                     if (Model == 20) {
                         ridge = float3(1.34,1.96,.065);
                         span = 5.75;
@@ -261,6 +299,17 @@ BROWS = '''
                         ao = .82;
                     }
                     crest = eye.z + lerp(ridge.x,ridge.y,saturate((a-1.45)/2.85)) + ridge.z*sign(q.x);
+                }
+                if (Model == 11) {
+                    // The paint rises symmetrically about bind X=0. The
+                    // inner strokes sit ahead of a dark upper lid crease.
+                    a = abs(Rest.x);
+                    crest = min(168.38,166.82+.32*a);
+                    span = 5.20;
+                    front = 12.33-2.25*smoothstep(3.45,6.1,a);
+                    width = .53;
+                    ao = .76;
+                    above = smoothstep(.55,.88,q.z);
                 }
                 if (Model == 16) {
                     // The arch rises from just .4 cm above eye centre. At
@@ -281,6 +330,17 @@ BROWS = '''
                     width = .44;
                     ao = .85;
                 }
+                if (Model == 21) {
+                    // The -X tail recedes onto Body. The opposite tail
+                    // falls farther. Both still have blue in the fine mask.
+                    float recess = q.x < 0 ? smoothstep(4.15,5.4,a) : 0;
+                    crest = eye.z + 2.11 + .24*smoothstep(1.5,3.35,a) - .08*sign(q.x)
+                          - (q.x < 0 ? .16 : .48)*smoothstep(4.6,6,a);
+                    span = 5.30;
+                    front = eye.y + .45 - 1.25*recess;
+                    ao = .84 - .24*recess;
+                    above *= smoothstep(.10,.25,DetailMSK.b);
+                }
                 if (Model == 24) {
                     crest = 168.23 + .222*min(a,5.35) - (q.x < 0 ? .07 : 0);
                     span = q.x < 0 ? 5.11 : 5.84;
@@ -293,14 +353,14 @@ BROWS = '''
                 float3 L = float3(.21,.72,.07);
                 float dark = 1-smoothstep(.049,Model == 23 ? .108 : .128,max(dot(DetailD,L),dot(Source,L)));
                 float amount = clean * zone * dark * smoothstep(ao,ao+.05,DetailORM.r)
-                             * (1-smoothstep(.65,.74,DetailORM.g));
+                             * (1-smoothstep(Model == 21 ? .69 : .65,.74,DetailORM.g));
                 // Retain the brush texture through the middle of the arch.
                 // A flat grey floor loses it in the shade of 18's fringe.
                 float value = sqrt(max(0,dot(C,L)));
-                // 20's dense backing falls below .003 in the centre.
+                // Dense backing can fall below .003 in the centre.
                 // Lift those strokes more gently towards the bright edges.
-                if (Model == 20) value *= 2.05/(1+4.6*value);
-                float3 tint = Model == 5 || Model == 16 ? float3(.94,1,1.08) : float3(1.055,1,.94);
+                if (Model == 1 || Model == 11 || Model == 20) value *= 2.05/(1+4.6*value);
+                float3 tint = coolArch || Model == 5 || Model == 16 ? float3(.94,1,1.08) : float3(1.055,1,.94);
                 float3 hair = (.016+.36*value) * tint;
                 if (Model == 18) {
                     amount *= smoothstep(146.94,147.20,Rest.z) * (1-smoothstep(.43,.50,gr0));
@@ -499,12 +559,27 @@ def beds():
         lines.append(f'if (Model == {model}) {{ eye = float3{eye}; head = float3{head}; {lower} }}')
     return '\n'.join(lines) + PIGMENT + '''
         float3 q = Rest - eye;
-        float beardMix19 = 0, fur19 = 0;
+        float temple = 0, beardMix19 = 0, fur19 = 0;
         if (painted) {
             float gr = Source.g / max(.001, Source.r), br = Source.b / max(.001, Source.r);
             float gr0 = DetailD.g / max(.001, DetailD.r), br0 = DetailD.b / max(.001, DetailD.r);
             float clean = 1 - smoothstep(0, .02, max(max(Raw.g, Orm.b), max(DetailMSK.g, DetailORM.b)));
             ''' + BROWS + LANTERN_MAKER + '''
+            // At the shoulder lens the headcloth or cap mixes into the
+            // temple paint. 01's loose locks here are trimmed by r01.
+            // Recover only a full hair bed corroborated by the coarse mip.
+            if ((Model == 1 || Model == 11) && Mode == 3) {
+                temple = smoothstep(5.85,6.45,abs(q.x)) * smoothstep(2.5,4.5,Rest.y)
+                       * (1-smoothstep(2.35,3.35,abs(q.z)));
+                float bed = smoothstep(.90,.98,min(DetailMSK.b,1-DetailMSK.r))
+                          * smoothstep(.92,.97,DetailORM.g) * (1-smoothstep(.45,.52,DetailORM.r))
+                          * smoothstep(.68,.76,gr0);
+                // 01's crop is warmer, especially where the mip includes cheek.
+                float coarseHue = Model == 1 ? smoothstep(.48,.60,gr) : smoothstep(.59,.70,gr);
+                float support = smoothstep(.55,.75,min(Raw.b,1-Raw.r)) * smoothstep(.75,.84,Orm.g)
+                              * (1-smoothstep(.58,.68,Orm.r)) * coarseHue;
+                w = max(w, clean * temple * bed * support);
+            }
             if (Mode != 3 && Model != 9 && !darkArch) {
                 ''' + MIXED_ROOTS + ATTENDANT + MENDER + '''
             }
@@ -525,6 +600,7 @@ def beds():
             // r09 trims the loose cards in front of the ears. Most of the
             // visible temple is this painted layer. Keep its strand variation.
             if (Model == 9) silverLift = .20 * (1-lower*smoothstep(8.75,10.25,-q.z));
+            silverLift += .25 * temple;
             // r24 removes the sparse cards at the left ear. Give the exposed
             // roots and the bed under the brim the head's share of silver.
             if (Model == 24) silverLift = .235 * (1-lower);

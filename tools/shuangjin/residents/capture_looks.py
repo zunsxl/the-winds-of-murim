@@ -36,21 +36,30 @@ COUNT = outfits.TOTAL
 VIEWS = ("figure", "portrait", "back", "shoulder", "levels")
 CONDITIONS = ("noon", "night", "rainnoon")
 
-# Repeat the close comparisons on the same faces and loads as the sixth
-# study. Replace its second black-haired host with the greying host, 36.
+# Repeat the sixth study's faces and loads and the eighth study's porter.
+# Replace the second black-haired host with the greying host, 36.
 # The first three IDs are black, chestnut and greying. Last two are the
 # full and lighter loads used for the matched rear and side views.
 CLOSE_RECHECKS = {
+    1: ((88, 35, 173), 88, 173),
     3: ((257, 165, 246), 165, 257),
     9: ((100, 71, 129), 100, 71),
     13: ((29, 41, 36), 41, 29),
     18: ((201, 197, 160), 160, 197),
 }
 
+# Compare the throat shadow on 173 with the original and with another
+# porter at the same height and weathering under the same lamp.
+PORTER_NIGHT = (1, 44)
+
 # The player views left the inspector's case rub, the scribe's pale
 # cloth, the host's sleeves and the instructor's elbows in doubt.
 # Model to {look: finish}. Sun-fading is 2 and rubbing is 3.
 WEAR_RECHECKS = {9: {148: 3}, 10: {66: 3}, 13: {114: 3, 222: 2}, 15: {132: 3, 296: 3}}
+
+# Keep the shoulder comparisons above. For the new checks, tilt the same
+# 2 m player lens down to include hips and sleeves or the host's dusty hem.
+LOWER_WEAR = {2: {45: 2, 231: 3}, 4: {77: 2, 261: 3}, 13: {95: 1}, 16: {297: 3}, 24: {213: 3}}
 
 # In the posed R2 mesh, in cm from the soles (forward, actor right, up). A positive
 # azimuth places the camera on the actor's right. Elevation looks down when positive.
@@ -197,26 +206,57 @@ def load_shots(cast, groups):
     return shots
 
 
+def wear_rows(looks, comparisons, already_shown=()):
+    selected = []
+    for model, finishes in comparisons.items():
+        for i, finish in finishes.items():
+            row = looks[i - 1]
+            if row["model"] != model or row["wear"] != finish or row in already_shown:
+                raise ValueError(f"check the extra wear comparison for look {i}")
+            selected.append(row)
+    return selected
+
+
+def wear_pose(row, others, shoulder):
+    """Keep the shoulder eye. Check the new lens and sight lines down to the hem or lap."""
+    eye = np.array(shoulder[:3])
+    high, width, half_height = (44, 24, 26) if row["id"] == 13 else (100, 50, 42)
+    points = [(0, x, high + z) for x, z in product((0, -width, width), (0, -half_height, half_height))]
+    targets = capture.turned(points, row)
+    yaw, pitch = (round(v, 2) for v in capture.aim(eye, targets[0]))
+    if solid := capture.lens_in("wear", eye, yaw, pitch):
+        raise ValueError(f"{row['key']} wear: lens in {solid}")
+    for point in targets:
+        wall = capture.others_in_front(eye, point, others) or capture.city.blocked(eye, point)
+        if wall:
+            raise ValueError(f"{row['key']} wear: {wall} obstructs the clothing")
+    return [*shoulder[:3], yaw, pitch]
+
+
 def detail_shots(cast, looks):
     """Additional evidence, one group per cut. Order by model so adjacent views share a camera setup."""
     groups = list(samples(looks))
     heads = [r for _, three, _, _ in groups for r in three]
-    wear = []
-    for model, finishes in WEAR_RECHECKS.items():
-        for i, finish in finishes.items():
-            row = looks[i - 1]
-            if row["model"] != model or row["wear"] != finish or row in heads:
-                raise ValueError(f"check the extra wear comparison for look {i}")
-            wear.append(row)
-    backs = [r for _, _, light, full in groups for r in (light, full)]
     light = [r for _, _, r, _ in groups]
+    porters = [looks[i - 1] for i in PORTER_NIGHT]
+    if any(r["model"] != 1 for r in porters) or any(porters[1][k] != light[0][k] for k in ("height", "weather")):
+        raise ValueError("check the porter's night portrait controls")
+    wear = wear_rows(looks, WEAR_RECHECKS, heads)
+    lower = wear_rows(looks, LOWER_WEAR)
+    tilted = shot_list(cast, lower, ["epic"], ["noon"], ["shoulder"])
+    for shot in tilted:
+        others = [r for r in cast if r["id"] != shot["id"]]
+        shot.update(view="wear", pose=wear_pose(shot["row"], others, shot["pose"]))
+    backs = [r for _, _, light, full in groups for r in (light, full)]
     rain = [r for sample in light for r in (looks[sample["model"] - 1], sample)]
     shots = [*shot_list(cast, heads, ["epic"], ["noon"], ["portrait", "shoulder"]),
              *shot_list(cast, wear, ["epic"], ["noon"], ["shoulder"]),
+             *tilted,
              *shot_list(cast, backs, ["epic"], ["noon"], ["back"]),
              *load_shots(cast, groups),
              *shot_list(cast, light, ["epic"], ["noon"], ["levels"]),
              *shot_list(cast, light, ["epic"], ["night"], ["portrait", "shoulder"]),
+             *shot_list(cast, porters, ["epic"], ["night"], ["portrait"]),
              *shot_list(cast, rain, ["epic", "low"], ["rainnoon"], ["figure"])]
     return sorted(shots, key=lambda s: (s["preset"], s["condition"], s["lens"], s["id"]))
 

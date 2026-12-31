@@ -119,6 +119,7 @@ class LookCaptures(unittest.TestCase):
     def test_details_repeat_the_disputed_faces_and_loads_including_the_grey_host(self):
         groups = {m: ([r["id"] for r in heads], full["id"], light["id"])
                   for m, heads, light, full in looks.samples(self.rows)}
+        self.assertEqual(groups[1], ([88, 35, 173], 88, 173))
         self.assertEqual(groups[3], ([257, 165, 246], 165, 257))
         self.assertEqual(groups[9], ([100, 71, 129], 100, 71))
         self.assertEqual(groups[13], ([29, 41, 36], 41, 29))
@@ -127,16 +128,62 @@ class LookCaptures(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hair comparisons on model 13"):
             list(looks.samples(changed))
 
+    def test_porter_night_comparison_requires_matching_height_and_weathering(self):
+        for field in ("height", "weather"):
+            rows = [dict(row) for row in self.rows]
+            rows[43][field] -= 1
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "night portrait controls"):
+                looks.detail_shots(self.cast, rows)
+
     def test_wear_comparisons_still_cover_the_disputed_finish(self):
-        for i in (66, 114, 132, 148, 222, 296):
+        for i in (45, 66, 77, 95, 114, 132, 148, 213, 222, 231, 261, 296, 297):
             changed = [dict(row, wear=0) if row["id"] == i else row for row in self.rows]
             with self.subTest(look=i), self.assertRaisesRegex(ValueError, f"wear comparison for look {i}"):
                 looks.detail_shots(self.cast, changed)
 
+    def test_lower_wear_keeps_the_shoulder_eye_and_checks_the_new_sight_lines(self):
+        with mock.patch.object(capture, "lens_in", return_value=None), \
+                mock.patch.object(capture.city, "blocked", return_value=None):
+            for row in self.cast:
+                if row["id"] in (2, 4, 13, 16, 24):
+                    shoulder = capture.camera("shoulder", row, capture.bodies()[row["key"]])
+                    self.enterContext(mock.patch.dict(self.found[row["id"]], shoulder=shoulder))
+            details = looks.detail_shots(self.cast, self.rows)
+        lower = [s for s in details if s["view"] == "wear"]
+        self.assertEqual([s["look"]["id"] for s in lower], [45, 231, 77, 261, 95, 297, 213])
+        self.assertEqual(lower[0]["pose"], lower[1]["pose"])
+        self.assertEqual(lower[2]["pose"], lower[3]["pose"])
+        for shot in lower:
+            shoulder = self.found[shot["id"]]["shoulder"]["pose"]
+            self.assertEqual(shot["pose"][:3], shoulder[:3])
+            self.assertLess(shot["pose"][4], shoulder[4])
+            self.assertEqual((shot["preset"], shot["condition"], shot["lens"]), ("epic", "noon", "play"))
+            self.assertEqual(capture.expected_level(shot), 0)
+            self.assertEqual(looks.picture(shot).name, "wear__noon.png")
+            height = 44 if shot["look"]["id"] == 95 else 100
+            target = capture.turned([(0, 0, height)], shot["row"])[0]
+            self.assertAlmostEqual(shot["pose"][4], capture.aim(shoulder[:3], target)[1], delta=.01)
+        row = lower[2]["row"]
+        shoulder = self.found[row["id"]]["shoulder"]["pose"]
+        with mock.patch.object(capture, "lens_in", return_value="wall"), self.assertRaisesRegex(ValueError, "lens"):
+            looks.wear_pose(row, [], shoulder)
+        with mock.patch.object(capture, "lens_in", return_value=None), \
+                mock.patch.object(capture.city, "blocked", side_effect=[None] * 8 + ["rail"]), \
+                self.assertRaisesRegex(ValueError, "rail"):
+            looks.wear_pose(row, [], shoulder)
+        with mock.patch.object(capture, "lens_in", return_value=None), \
+                mock.patch.object(capture, "others_in_front", return_value="Cook"), \
+                self.assertRaisesRegex(ValueError, "Cook"):
+            looks.wear_pose(row, self.cast, shoulder)
+
     def test_details_pair_each_original_with_the_sampled_variant_in_rain(self):
-        with mock.patch.object(looks, "load_camera", return_value={"lens": "play"}):
+        with mock.patch.object(looks, "load_camera", return_value={"lens": "play"}), \
+                mock.patch.object(looks, "wear_pose", return_value=[0] * 5):
             details = looks.request(["--details", "--check"])[3]
-        self.assertEqual(len(details), 440)
+        self.assertEqual(len(details), 449)
+        porters = [s["look"]["id"] for s in details
+                   if s["id"] == 1 and s["view"] == "portrait" and s["condition"] == "night"]
+        self.assertCountEqual(porters, (1, 44, 173))
         elbows = {s["look"]["id"] for s in details if s["view"] == "shoulder"
                   and s["preset"] == "epic" and s["condition"] == "noon"}
         self.assertTrue({66, 114, 132, 148, 222, 296} <= elbows)
@@ -156,6 +203,7 @@ class LookCaptures(unittest.TestCase):
 
     def test_details_adds_only_the_sampled_load_pairs_on_the_player_lens(self):
         with mock.patch.object(capture.city, "blocked", return_value=None), \
+                mock.patch.object(looks, "wear_pose", return_value=[0] * 5), \
                 mock.patch.object(capture, "lens_in", return_value=None):
             args, _, digest, details = looks.request(["--details", "--check"])
         self.assertTrue(args.check)

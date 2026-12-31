@@ -36,6 +36,20 @@ def write(path, data):
     path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf8", newline="\n")
 
 
+def crop_box(path, size, w, h):
+    width, height = size
+    left, top = (width - w) // 2, (height - h) // 2
+    if path.name.startswith("portrait__") and h >= 1160:
+        # Keep hat tips on the tallest variants. The control stays centred.
+        top = 0
+    if path.name == "shoulder__noon.png" and (w, h) == (990, 976):
+        # Sheet d needs the hips as well as the sleeves. Keep a and c centred.
+        top = height - h
+    if min(left, top) < 0:
+        raise ValueError(f"undersize frame: {path}")
+    return [left, top, left + w, top + h]
+
+
 def join(rows, target):
     """Pack rows of (frame, width, height). Copy just the native pixels and preserve the source rectangles."""
     width = max(sum(w for _, w, _ in row) for row in rows)
@@ -51,13 +65,7 @@ def join(rows, target):
             if capture.city_capture.digest(path) != meta["sha256"]:
                 raise ValueError(f"image changed: {path}")
             with Image.open(path) as image:
-                left, top = (image.width - w) // 2, (image.height - h) // 2
-                if path.name.startswith("portrait__") and h >= 1160:
-                    # Keep hat tips on the tallest variants. The control stays centred.
-                    top = 0
-                if min(left, top) < 0:
-                    raise ValueError(f"undersize frame: {path}")
-                rect = [left, top, left + w, top + h]
+                rect = crop_box(path, image.size, w, h)
                 at = [x, y + (high - h) // 2]
                 page.paste(image.crop(rect).convert("RGB"), at)
             panels.append(dict(file=path.relative_to(capture.OUT.parent).as_posix(), sha256=meta["sha256"],
@@ -123,14 +131,29 @@ def layout(frames, ids, heads, light, full):
         return frames[row["id"]][preset, view, when], w, h
 
     # A sleeve can hide an entire book from both normal angles. Use the
-    # same third angle with and without the load. On a 15-person sheet the
-    # second row of page eight has room for this comparison.
+    # same third angle with and without the load.
     loads = [panel(row, "load", 800, 1024) for row in (full, light)] if light["carry"] else []
+    model = light["model"]
+    wear = [(frames[i]["epic", "shoulder", "noon"], 990, 976) for i in looks.WEAR_RECHECKS.get(model, ())]
+    for i in looks.LOWER_WEAR.get(model, ()):
+        path = frames[i]["epic", "wear", "noon"]
+        if model == 13:
+            # The hem fits beside the two trays. Keep both shoulder views at full width.
+            loads.append((path, 400, 1024))
+        else:
+            wear.append((path, 990, 976))
+
+    # Use the spare row on sheet 08 for two details or the escort's hip.
     for k in range(0, len(ids), 2):
         rows = [figure(frames[i]) for i in ids[k:k + 2]]
-        if len(rows) == 1 and loads:
+        if len(rows) == 1 and model == 1:
+            rows.append([(frames[i]["epic", "portrait", "night"], 990, 1080) for i in looks.PORTER_NIGHT])
+        elif len(rows) == 1 and loads:
             rows.append(loads)
             loads = []
+        elif len(rows) == 1 and wear:
+            rows.append(wear)
+            wear = []
         yield f"{1 + k // 2:02d}", rows
 
     yield "a", [[panel(row, "portrait", 660, 1200) for row in heads],
@@ -143,8 +166,6 @@ def layout(frames, ids, heads, light, full):
             for preset, w, h in (("epic", 560, 840), ("low", *LOW))
             for i in (light["model"], light["id"])]
     yield "c", [[panel(light, view, 990, 1160, "night") for view in ("portrait", "shoulder")], rain]
-    wear = [(frames[i]["epic", "shoulder", "noon"], 990, 976)
-            for i in looks.WEAR_RECHECKS.get(light["model"], ())]
     if loads or wear:
         yield "d", [row for row in (loads, wear) if row]
 

@@ -44,19 +44,21 @@ class LookPackets(unittest.TestCase):
     def test_every_requested_frame_once_and_four_later_comparisons_fit(self):
         cast = capture.on_disk()
         rows, _ = capture_looks.catalogue()
-        cameras = {r["id"]: {view: {"lens": spec[0]} for view, spec in capture.VIEWS.items()} for r in cast}
+        cameras = {r["id"]: {view: {"lens": spec[0], "pose": [0] * 5} for view, spec in capture.VIEWS.items()}
+                   for r in cast}
         with patch.object(capture, "cameras", return_value=cameras), \
+                patch.object(capture_looks, "wear_pose", return_value=[0] * 5), \
                 patch.object(capture_looks, "load_camera", return_value={"lens": "play"}):
             all_shots = capture_looks.shot_list(cast, rows, ("epic", "low"), ("noon", "night"), ("figure",))
             all_shots.extend(capture_looks.detail_shots(cast, rows))
             paths = [capture_looks.picture(s) for s in all_shots]
             with patch.object(capture_looks, "verified", return_value=set(paths)):
                 frames = look_packets.subjects(cast, rows)
-            for missing in (paths[0], frames[16]["low", "figure", "rainnoon"]):
+            for missing in (paths[0], frames[16]["low", "figure", "rainnoon"], frames[95]["epic", "wear", "noon"]):
                 with patch.object(capture_looks, "verified", return_value=set(paths) - {missing}):
                     with self.assertRaisesRegex(ValueError, "missing or stale"):
                         look_packets.subjects(cast, rows)
-        self.assertEqual(len(paths), 1680)
+        self.assertEqual(len(paths), 1689)
         used = []
         for model, heads, light, full in capture_looks.samples(rows):
             self.assertEqual({r["hair"] for r in heads}, {1, 2, 3})
@@ -71,9 +73,23 @@ class LookPackets(unittest.TestCase):
                 (frames[light["id"]]["epic", "figure", "rainnoon"], 560, 840),
                 (frames[model]["low", "figure", "rainnoon"], 420, 684),
                 (frames[light["id"]]["low", "figure", "rainnoon"], 420, 684)])
+            if model == 1:
+                self.assertEqual(light["id"], 173)
+                self.assertEqual(dict(sheets)["08"][-1], [
+                    (frames[i]["epic", "portrait", "night"], 990, 1080) for i in (1, 44)])
             if model in capture_looks.WEAR_RECHECKS:
                 self.assertEqual(dict(sheets)["d"][-1], [
                     (frames[i]["epic", "shoulder", "noon"], 990, 976) for i in capture_looks.WEAR_RECHECKS[model]])
+            lower = {2: (45, 231), 4: (77, 261), 16: (297,), 24: (213,)}
+            if model in lower:
+                sheet = "08" if model == 16 else "d"
+                self.assertEqual(dict(sheets)[sheet][-1], [
+                    (frames[i]["epic", "wear", "noon"], 990, 976) for i in lower[model]])
+            if model == 13:
+                self.assertEqual(dict(sheets)["d"][0], [
+                    (frames[41]["epic", "load", "noon"], 800, 1024),
+                    (frames[29]["epic", "load", "noon"], 800, 1024),
+                    (frames[95]["epic", "wear", "noon"], 400, 1024)])
             for _, lines in sheets:
                 self.assertLessEqual(sum(max(h for _, _, h in line) for line in lines), 2000)
                 for line in lines:
@@ -81,6 +97,17 @@ class LookPackets(unittest.TestCase):
                     used.extend(p for p, _, _ in line)
         self.assertCountEqual(used, paths)
         self.assertEqual(len(set(used)), len(used))
+
+    def test_only_sheet_d_shoulder_crops_extend_to_the_bottom_edge(self):
+        for name, w, h, box in (
+                ("shoulder__noon", 990, 976, [785, 464, 1775, 1440]),
+                ("shoulder__noon", 660, 800, [950, 320, 1610, 1120]),
+                ("shoulder__night", 990, 1160, [785, 140, 1775, 1300]),
+                ("wear__noon", 990, 976, [785, 232, 1775, 1208]),
+                ("wear__noon", 400, 1024, [1080, 208, 1480, 1232])):
+            self.assertEqual(look_packets.crop_box(Path(name + ".png"), (2560, 1440), w, h), box)
+        with self.assertRaisesRegex(ValueError, "undersize frame"):
+            look_packets.crop_box(Path("shoulder__noon.png"), (1920, 960), 990, 976)
 
     def test_sheet_c_keeps_both_rain_controls_in_the_key_and_native_image(self):
         rows, _ = capture_looks.catalogue()
