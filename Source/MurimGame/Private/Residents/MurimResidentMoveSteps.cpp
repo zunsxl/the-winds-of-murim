@@ -25,7 +25,8 @@ constexpr double MostReachCm = 74.0; // Further from the shoulder the palm lets 
 constexpr double LetGoTurned = 0.55;
 constexpr double AlmostStraight = 0.97;
 constexpr double WristBelowCm = 6.0;
-constexpr double MostLeanCm = 14.0;
+constexpr double MostLeanCm = 17.0;
+constexpr double FollowCm = 3.0;   // A leaf that is pushed goes that far in its first frames, and the arm goes along
 constexpr double HeadGapCm = 13.0; // From the middle of the head to the palm on the leaf
 constexpr double TouchCm = 1.0;
 constexpr double KnuckleCm = 4.0; // Further off only the fingertips touch, from an arm at full stretch
@@ -231,7 +232,7 @@ void UMurimResidentMoveSubsystem::LeanIn(const AMurimResidentActor& Person, FErr
 	const FVector Way = Palm - FVector(0.0, 0.0, WristBelowCm) - (Shoulder + Coming);
 	const double Far = Way | Ahead;
 	const double Off = (Way - Ahead * Far).SizeSquared();
-	const double Lacks = Far - FMath::Sqrt(FMath::Max(0.0, Arm * Arm - Off));
+	const double Lacks = Far - FMath::Sqrt(FMath::Max(0.0, Arm * Arm - Off)) + (Errand.bPulls ? 0.0 : FollowCm);
 	// Somebody who stoops has the head far ahead of the shoulders. It stays clear of the leaf, whatever the arm lacks.
 	double Gap = FMath::Min((Palm - Mesh.GetBoneLocation(TEXT("head")) - Coming) | Ahead,
 	                        (Palm - Mesh.GetBoneLocation(TEXT("spine_05")) - Coming) | Ahead);

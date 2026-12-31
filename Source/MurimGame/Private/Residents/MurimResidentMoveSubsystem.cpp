@@ -307,6 +307,15 @@ bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FS
 	return true;
 }
 
+namespace MurimResidentErrands
+{
+/** 1 at the height that the clips and their facts were made for. */
+double HeightOf(const AMurimResidentActor& Person)
+{
+	return Person.GetMesh()->GetRelativeScale3D().Z;
+}
+} // namespace MurimResidentErrands
+
 bool UMurimResidentMoveSubsystem::SitAt(AMurimResidentActor* Person, const FTransform& Seat, double TopCm)
 {
 	if (!CanAct(Person) || !Person->CanDo(EMurimResidentMove::Sit) || !(TopCm >= 37.0 && TopCm <= 50.0))
@@ -315,7 +324,8 @@ bool UMurimResidentMoveSubsystem::SitAt(AMurimResidentActor* Person, const FTran
 	}
 	const FMurimResidentMoves& Facts = Person->GetMoveFacts();
 	const FVector Middle(Facts.FeetCm[0] - Facts.SeatBackCm, Facts.FeetCm[1], 0.0);
-	return SettleAt(*Person, {Seat, Middle, MurimResidentErrands::StoolHalfCm, TopCm, EMurimResidentMove::Sit});
+	return SettleAt(*Person, {Seat, Middle * MurimResidentErrands::HeightOf(*Person), MurimResidentErrands::StoolHalfCm,
+	                          TopCm, EMurimResidentMove::Sit});
 }
 
 bool UMurimResidentMoveSubsystem::LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm)
@@ -326,7 +336,8 @@ bool UMurimResidentMoveSubsystem::LieAt(AMurimResidentActor* Person, const FTran
 	}
 	const FMurimResidentMoves& Facts = Person->GetMoveFacts();
 	const FVector Middle(Facts.FeetCm[0] + Facts.BedAheadCm, Facts.FeetCm[1] + Facts.BedRightCm, 0.0);
-	return SettleAt(*Person, {Bed, Middle, MurimResidentErrands::BedHalfCm, TopCm, EMurimResidentMove::Sleep});
+	return SettleAt(*Person, {Bed, Middle * MurimResidentErrands::HeightOf(*Person), MurimResidentErrands::BedHalfCm,
+	                          TopCm, EMurimResidentMove::Sleep});
 }
 
 bool UMurimResidentMoveSubsystem::Eat(AMurimResidentActor* Person)

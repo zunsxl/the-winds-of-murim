@@ -857,8 +857,8 @@ bool UMurimResidentNavigationSubsystem::SetsOff(AMurimResidentActor& Walker, FWa
 }
 
 /**
- * Side on to the leaf a moment ago, somebody with the bundle first faces the way and puts both feet down. A foot still
- * in the air would have to hurry over the sill.
+ * Back from the leaf, with both feet down, and only then through the door. A foot still in the air would have to hurry
+ * over the sill. Somebody with the bundle stood side on to the leaf and first faces the way again.
  */
 bool UMurimResidentNavigationSubsystem::TurnsBack(const AMurimResidentActor& Walker, FWalk& Walk, double TurnLeftDeg,
                                                   double Seconds)
@@ -866,12 +866,13 @@ bool UMurimResidentNavigationSubsystem::TurnsBack(const AMurimResidentActor& Wal
 	constexpr double FacesDeg = 2.0;
 	constexpr double MostSec = 3.0;
 	const UMurimResidentAnimInstance* Anim = Walker.GetAnim();
-	if (!Walk.Door.IsValid() || Walk.bCrossing || !Walker.GetMoves().HoldsBundle() || Walk.TurnBackSec > MostSec)
+	if (!Walk.Door.IsValid() || Walk.bCrossing || Walk.TurnBackSec > MostSec)
 	{
 		return false;
 	}
 	Walk.TurnBackSec += Walk.Door->GetDoorModel().IsFullyOpen() ? Seconds : 0.0;
-	return FMath::Abs(TurnLeftDeg) > FacesDeg || (Anim && Anim->IsPosed() && !Anim->GetPlayer().GetSteps().IsSettled());
+	const bool bTurns = Walker.GetMoves().HoldsBundle() && FMath::Abs(TurnLeftDeg) > FacesDeg;
+	return bTurns || (Anim && Anim->IsPosed() && !Anim->GetPlayer().GetSteps().IsSettled());
 }
 
 /** Along the way, but side on to a leaf for somebody with the bundle in both arms. */

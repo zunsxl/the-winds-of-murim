@@ -184,6 +184,13 @@ double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLef
 		}
 		Joints[Index] = FMurimResidentRig::SampleJoint(*Clip->Sequence, Joint, Share01 * Clip->LengthSec).GetLocation();
 	}
+	// The clips have the original height, and the look may have made this person a little taller or shorter.
+	const USkeletalMeshComponent* Component = GetSkelMeshComponent();
+	const double Scale = Component ? Component->GetRelativeScale3D().Z : 1.0;
+	for (FVector& Joint : Joints)
+	{
+		Joint *= Scale;
+	}
 	constexpr double AlmostStraight = 0.97;
 	const double Arm = AlmostStraight * (FVector::Dist(Joints[0], Joints[1]) + FVector::Dist(Joints[1], Joints[2]));
 	constexpr double MostDown = 0.65; // Of the arm. Whoever has a high shoulder takes hold a little higher up

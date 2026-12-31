@@ -311,6 +311,89 @@ bool FMurimResidentOddDoorTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+/** The looks make people up to 3 % taller or shorter. Seats, leaves and the ground stay as they are. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentHeightsTest, "MurimGame.Runtime.Residents.T_ENG_86_OtherHeights",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentHeightsTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FOrders Game;
+	if (!Game.Stage.Start(*this))
+	{
+		return false;
+	}
+	UMurimResidentMoveSubsystem& Bodies = *Game.Stage.Bodies;
+	const auto Take = [&](int32 Id, double Scale)
+	{
+		Game.Take(Game.Stage.Cast->FindResident(Id));
+		Game.Person->GetMesh()->SetRelativeScale3D(FVector(Scale));
+		Game.Run(0.3);
+		Game.Watch = MakeUnique<FFeetWatch>(*Game.Person);
+	};
+	for (const int32 Id : {1, 5, 13, 23})
+	{
+		FVector Sits = FVector::ZeroVector;
+		for (const double Scale : {1.0, 0.97, 1.03})
+		{
+			const FString Who = FString::Printf(TEXT("T-ENG-86 %d at %.2f"), Id, Scale);
+			for (const int32 Hinge : {-1, 1})
+			{
+				Take(Id, Scale);
+				FMurimDoorInstanceSpec Spec;
+				Spec.DoorId = TEXT("T_ENG_86_Heights");
+				Spec.Variant = EMurimDoorVariant::DoubleHinged;
+				Spec.ClearOpeningCm = 160.0;
+				Spec.YawDeg = 90.0;
+				Spec.LocationCm = Game.Stage.Middle + FVector(98.0, -80.0, 0.0);
+				Spec.HingeSign = Hinge;
+				auto* Door = Game.Stage.Street.World->SpawnActor<AMurimDoorActor>();
+				Door->InitializeFromSpec(Spec);
+				const double Sec = Bodies.UseDoor(Game.Person, Door);
+				Game.Run(Sec);
+				double Late = 0.0;
+				for (; Late < 1.0 && Bodies.IsHandShort(*Game.Person); Late += 1.0 / 30.0)
+				{
+					Game.Run(1.0 / 30.0);
+				}
+				TestTrue(FString::Printf(TEXT("%s touches the leaf, hinge %d, %.2f sec late"), *Who, Hinge, Late),
+				         Sec > 0.0 && Late < 0.5);
+				Door->Destroy();
+				Game.Run(1.0);
+			}
+
+			Take(Id, Scale);
+			const FVector Place = Game.Stage.Middle - FVector(120.0, 0.0, 0.0);
+			TestTrue(Who + TEXT(" sits"),
+			         Bodies.SitAt(Game.Person, FTransform(FRotator::ZeroRotator, Place)) && Game.Until(EMove::Sit));
+			// The hips keep their place over the seat but for what the body itself is larger.
+			const FVector Hips =
+			    Game.Person->GetMesh()->GetBoneLocation(TEXT("pelvis")) - Place - FVector(0.0, 0.0, 47.0);
+			Sits = Scale == 1.0 ? Hips : Sits;
+			const double Off = FVector::Dist(Hips, Sits * Scale);
+			TestTrue(FString::Printf(TEXT("%s has the hips %.2f cm from their place on the seat"), *Who, Off),
+			         Off < 1.0);
+			TestTrue(Who + TEXT(" gets up"), Bodies.GetUp(Game.Person));
+			Game.Run(12.0);
+
+			TestTrue(Who + TEXT(" sets things down"),
+			         Bodies.TakeOff(Game.Person) && Game.Until(EMove::Idle) && Game.Person->GetMoves().HasThingsOff());
+			for (const EMurimResidentThing Thing : Game.Person->GetMoveFacts().Find(EMove::TakeOff)->Carry)
+			{
+				if (const UStaticMeshComponent* Piece = Game.Person->GetThing(Thing))
+				{
+					TestTrue(Who + TEXT(" they keep the size that they had on the body"),
+					         Piece->GetComponentScale().Equals(FVector(Scale), 0.001));
+				}
+			}
+			TestTrue(Who + TEXT(" takes them up"),
+			         Bodies.PutOn(Game.Person) && Game.Until(EMove::Idle) && !Game.Person->GetMoves().HasThingsOff());
+			Game.Watch->Check(*this, Who, 12.0);
+			Game.Person->GetMesh()->SetRelativeScale3D(FVector::OneVector);
+		}
+	}
+	return !HasAnyErrors();
+}
+
 /** Joints that only the clips move, such as twists and cloth, keep to their parent whatever feet and hands do. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentCarriedTest, "MurimGame.Runtime.Residents.T_ENG_87_CarriedJoints",
                                  MurimResidentFeet::Flags)
