@@ -90,17 +90,20 @@ public:
 	static constexpr double MostLeanCm = 17.0; // Beyond the step, for what the drawn arm still lacks
 	/**
 	 * Somebody with the bundle in both arms turns one side to the leaf, holds on with the other arm and reaches past
-	 * the bundle. How far the body is turned to its right, 0 with free hands.
+	 * the bundle. A smaller thing in the other hand is kept off this leaf by a part of that turn, as little as will do.
+	 * How far the body is turned to its right, 0 with free hands.
 	 */
-	double DoorTurnDeg(const AMurimResidentActor& Person, const AMurimDoorActor& Door) const;
+	double DoorTurnDeg(AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector* ThroughCm = nullptr);
 	/** The eight corners of the bundle where it is now, in the world. Empty without one. */
 	static TArray<FVector, TInlineAllocator<8>> BundleCornersCm(const AMurimResidentActor& Person);
 	/** The same for what they hold of their own in that hand. */
 	static TArray<FVector, TInlineAllocator<8>> OwnCornersCm(const AMurimResidentActor& Person, bool bLeftHand);
-	/** Whatever is before the body and goes further than the hand on a leaf: the bundle, or a tray. */
+	/** Whatever could go through a leaf before the body: the bundle, or what the hand away from the leaf holds. */
 	static TArray<FVector, TInlineAllocator<8>> WideCornersCm(const AMurimResidentActor& Person);
 	/** They turn one side to a leaf, or what they hold would go through it. */
 	static bool StandsSideways(const AMurimResidentActor& Person);
+	/** They stand to a leaf as DoorTurnDeg says, because they hold something. */
+	static bool TurnsAtDoor(const AMurimResidentActor& Person);
 	/** A hand is out, on a leaf or on its way back from it. */
 	bool IsAtDoor(const AMurimResidentActor& Person) const;
 	/** Still on its way to the leaf or on it. A stumble or CancelReach ends that. */
@@ -127,8 +130,17 @@ private:
 		FVector CameFromCm = FVector::ZeroVector;
 	};
 
+	/** How somebody with a thing in the other hand stands to one leaf from one place. */
+	struct FStand
+	{
+		TWeakObjectPtr<const AMurimDoorActor> Door;
+		FVector FeetCm = FVector::ZeroVector;
+		double TurnDeg = 0.0;
+	};
+
 	struct FErrand
 	{
+		TOptional<FStand> Stand;
 		TOptional<double> FaceYawDeg;
 		TOptional<FVector> GoCm;
 		TOptional<EMurimResidentMove> Then; // Once there and turned
@@ -149,6 +161,7 @@ private:
 		double HandUpCm = 105.0;
 		double LeanCm = 0.0;
 		double RoomCm = 0.0; // For that lean
+		double TurnDeg = 0.0; // At the door
 		bool bLeftHand = false;
 		bool bShort = false;
 		bool bPulls = false;
@@ -180,6 +193,8 @@ private:
 	 */
 	static bool FitStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& Ahead,
 	                    double ShortCm, MurimResidentErrands::FHandPlan& Plan);
+	/** The least turn that keeps the thing in the other hand off this leaf and still brings the hand to it. */
+	double ThingTurnDeg(AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector* ThroughCm);
 	static bool PlanStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& ThroughCm,
 	                     MurimResidentErrands::FHandPlan& Plan);
 	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);

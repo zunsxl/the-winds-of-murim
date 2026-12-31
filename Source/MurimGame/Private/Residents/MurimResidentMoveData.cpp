@@ -163,7 +163,11 @@ const TCHAR* ReadBody(const FJsonObject& Row, FMurimResidentMoves& Out)
 	{
 		return TEXT("bedCm");
 	}
-	return Row.HasField(TEXT("doze")) && !Row.TryGetBoolField(TEXT("doze"), Out.bDoze) ? TEXT("doze") : nullptr;
+	if (Row.HasField(TEXT("doze")) && !Row.TryGetBoolField(TEXT("doze"), Out.bDoze))
+	{
+		return TEXT("doze");
+	}
+	return Row.HasField(TEXT("right")) && !Row.TryGetBoolField(TEXT("right"), Out.bRightHand) ? TEXT("right") : nullptr;
 }
 
 FMurimResidentMoves ReadPerson(const FJsonObject& Row)

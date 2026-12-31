@@ -169,6 +169,8 @@ def packed():
                   'bedCm': [number(told['bed']['aheadCm']), number(-told['bed']['sideCm'])]}
         if told['doze']:
             person['doze'] = True
+        if told['free'] == 'r':
+            person['right'] = True
         people.append(json.dumps({**person, 'moves': moves}, separators=(',', ':')))
     text = '{"schemaVersion":1,"people":[\n' + ',\n'.join(people) + '\n]}\n'
     if len(text.encode()) > MOST:

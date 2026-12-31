@@ -94,6 +94,7 @@ The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64
 | `feetCm` | Middle of the feet from the actor's origin, ahead and to the person's right | `[-y, -x]` of `feetCm` |
 | `bedCm` | Middle of the bed from the middle of the feet, ahead and to the right | `[aheadCm, -sideCm]` |
 | `doze` | Sleeps seated. Left out when false | `doze` |
+| `right` | Opens doors with the right hand. Left out for the left | `free` is `r` |
 | `frames`, `cycleCm` | Length, and for the gaits the ground of one cycle | The same |
 | `l`, `r` | Plants as one flat list of from and to. **Left out: the sole stays down throughout. Empty: it never stands** | `plant` |
 | `aside` | `true`, or from and to of the part with load and tools off the body. Left out when false | `aside` |
