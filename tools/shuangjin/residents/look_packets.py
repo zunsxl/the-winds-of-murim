@@ -38,6 +38,8 @@ def write(path, data):
 
 def crop_box(path, size, w, h):
     width, height = size
+    if w > width or h > height:
+        raise ValueError(f"undersize frame: {path}")
     left, top = (width - w) // 2, (height - h) // 2
     if path.name.startswith("portrait__") and h >= 1160:
         # Keep hat tips on the tallest variants. The control stays centred.
@@ -45,8 +47,6 @@ def crop_box(path, size, w, h):
     if path.name == "shoulder__noon.png" and (w, h) == (990, 976):
         # Sheet d needs the hips as well as the sleeves. Keep a and c centred.
         top = height - h
-    if min(left, top) < 0:
-        raise ValueError(f"undersize frame: {path}")
     return [left, top, left + w, top + h]
 
 

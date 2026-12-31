@@ -109,6 +109,15 @@ class LookPackets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "undersize frame"):
             look_packets.crop_box(Path("shoulder__noon.png"), (1920, 960), 990, 976)
 
+    def test_top_aligned_portraits_must_fit_inside_the_native_frame(self):
+        for name, w, h in (("portrait__noon.png", 660, 1200), ("portrait__night.png", 990, 1160)):
+            with self.subTest(name=name):
+                path = Path(name)
+                self.assertEqual(look_packets.crop_box(path, (2560, 1440), w, h),
+                                 [(2560 - w) // 2, 0, (2560 + w) // 2, h])
+                with self.assertRaisesRegex(ValueError, "undersize frame"):
+                    look_packets.crop_box(path, (1920, 1080), w, h)
+
     def test_sheet_c_keeps_both_rain_controls_in_the_key_and_native_image(self):
         rows, _ = capture_looks.catalogue()
         _, heads, light, full = next(g for g in capture_looks.samples(rows) if g[0] == 16)
