@@ -13,6 +13,9 @@ KNEE = {'l': replace(m.ON_KNEE, at=(0., .125, .16)), 'r': replace(m.ON_KNEE, at=
 S = dict(squat=(0.43, 0.04, 51.03, 65.65, 0.01, 0.09), free='r', free_grip='own', hang=HANG, bare_lap=KNEE, rest={'l': 'upright', 'r': 'lying'}, rest_at=(.25, .32))
 
 
+ELBOW = .8, -.6, -.3
+
+
 def Frail(b, S):
     """He stoops over his work already, so age adds only half."""
     return m.gait(b, S, 'Frail', 46, .55 * S['step'], duty=.70, lift=.028, crouch=.045, lean=6., stoop=(7., 0., 0.), head=(-8., 0., 0.), sway=.020, bounce=.004,
@@ -63,6 +66,20 @@ def StumbleF(b, S): return reaching(m.StumbleF(b, S), 'r')      # noqa: E704
 def StumbleB(b, S): return reaching(m.StumbleB(b, S), 'r', 1.3)               # noqa: E704
 def StumbleL(b, S): return reaching(m.StumbleL(b, S), 'r')      # noqa: E704
 def StumbleR(b, S): return reaching(m.StumbleR(b, S), 'r')      # noqa: E704
+
+
+def PickUp(b, S):
+    """His elbows stay lower as the hands go down, for his arms are thick."""
+    c = m.PickUp(b, S)
+    pose = c.pose
+
+    def tucked(t):
+        now = pose(t)
+        for side in 'lr':
+            rows = [(1., now.hands[side])] if isinstance(now.hands[side], Reach) else now.hands[side]
+            now.hands[side] = [(k, replace(r, elbow=ELBOW) if r.space == 'floor' else r) for k, r in rows]
+        return now
+    return replace(c, pose=tucked)
 
 
 def late(c, side, begin=0.):

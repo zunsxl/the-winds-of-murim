@@ -4,13 +4,14 @@ Beam, weight and pan are one stiff piece between both hands. It hangs level what
 from dataclasses import replace
 
 import numpy as np
+from scipy.spatial import ConvexHull
 
 import moves as m
 from body import HOLD, Reach
 from cast import p11
-from cast.p07 import both, eating
+from cast.p07 import both, curved, eating, swapped
 from keys import Clip, Track
-from pose_rig import SIDES
+from pose_rig import SIDES, between
 
 SIDE = replace(m.HANG, at=(.50, .13, -.99))
 S = dict(squat=(0.43, 0.17, 58.04, 72.0, 0.54, 0.16), free='l', hang={'l': SIDE, 'r': SIDE})
@@ -42,6 +43,51 @@ DoorPush, DoorPull, DoorSlide, GestureOut = (level(k) for k in (p11.DoorPush, m.
 StumbleF, StumbleB, StumbleL, StumbleR = (level(k) for k in (m.StumbleF, m.StumbleB, m.StumbleL, m.StumbleR))
 
 Eat = eating((1., .1, -.7), bowl=(.06, .10, .02))
+
+
+def rows_of(hand):
+    return [(1., hand)] if isinstance(hand, Reach) else hand
+
+
+def TakeOff(b, S):
+    """The scale is one stiff piece. It is laid on its side, beam on the ground and pan on the rim, instead of balancing on the pan."""
+    c = m.TakeOff(b, S)
+    points, joint = m.own_points(b, 'Right')[0], 'ik_hand_r'
+    c.solve(b, c.frames)
+    old = b.world()[b.rig.ids[joint]]
+    sides = ConvexHull(points).equations[:, :3]
+    down = min(sides, key=lambda d: (points @ d).max() - (points @ d).mean())          # where it lies lowest
+    r = between(old[:3, :3] @ down, -m.Z) @ old[:3, :3]
+    grip = b.hand['r'].wrist + b.palm['r']
+    new = m.on_floor(points, r, (0., 0.))
+    new[:2, 3] += (old[:3, :3] @ grip + old[:3, 3] - new[:3, :3] @ grip - new[:3, 3])[:2]         # under the hand that lets go
+    skin, hand = b.person.parts['Body'], b.rig.ids['hand_r']
+    mine = (skin.ids == hand).argmax(axis=1), (skin.ids == hand).any(axis=1)
+    held = skin.v[mine[1] & (skin.w[np.arange(len(skin.v)), mine[0]] > .5)]
+    high = max(0., .012 - float((held @ new[2, :3] + new[2, 3]).min()))                           # the hand stays above the ground
+    down_at = (80. + .46 * 82.) / c.frames                                                       # when the shared move lets go
+    first = min(np.reshape(q.fixed, (4, 4))[2, 3] for t in np.linspace(0., 1., 60) for _, q in rows_of(c.pose(float(t)).hands['r']) if q.fixed is not None)
+
+    def lower(t, reach):
+        """The same grip on the scale where it lies now."""
+        if t != 'r' or reach.fixed is None:
+            return reach
+        return replace(reach, fixed=tuple(m.raised(new, high + np.reshape(reach.fixed, (4, 4))[2, 3] - first).ravel()))
+
+    def things(b, t):
+        got = c.things(b, t)
+        if t >= down_at:
+            got[joint] = m.raised(new, max(0., high - .5 * 9.81 * ((t - down_at) * c.frames / 30.) ** 2))
+        return got
+    laid_ = swapped(lambda b, S: c, lower)(b, S)
+
+    def pose(t):
+        out = laid_.pose(t)
+        deeper = .12 * float(m.ease((t - .55) / .12) * m.ease((.95 - t) / .15))               # the beam lies lower than the pan's rim held it
+        out.hips = *out.hips[:2], out.hips[2] - deeper
+        return out
+    # In an arc, or the pan would dip into the ground on the way.
+    return replace(curved(lambda b, S: replace(laid_, pose=pose), ('r', .52, .727, (.03, 0., .12)))(b, S), things=things)
 
 
 def Work(b, S):

@@ -31,15 +31,21 @@ def plumb(c):
 
 def Frail(b, S): return plumb(m.Frail(b, S))                    # noqa: E704
 def Snow(b, S):
+    return plumb(gentle(m.Snow(b, S)))
+
+
+def SnowBare(b, S): return gentle(m.SnowBare(b, S))             # noqa: E704
+
+
+def gentle(c):
     """His long pointed shoes roll less over the toes, or the sole would slip."""
-    c = m.Snow(b, S)
     pose = c.pose
 
     def low(t):
         out = pose(t)
         out.roll = {s: (.9 * pitch, yaw) for s, (pitch, yaw) in out.roll.items()}
         return out
-    return plumb(replace(c, pose=low))
+    return replace(c, pose=low)
 
 
 def DoorPush(b, S): return wide(m.DoorPush(b, S))               # noqa: E704

@@ -14,12 +14,28 @@ S = dict(squat=(0.59, 0.14, 51.56, 55.53, 0.0, 0.09), free='r', free_grip='own',
 def StumbleB(b, S): return reaching(m.StumbleB(b, S), 'r', 1.3)               # noqa: E704
 
 
+RISE = .2                                # how far up her elbow points in the squat
+ASIDE = .03, .02                         # metres to her left and back
+WIDE = replace(m.HANG, at=(.74, .20, -.98), elbow=(.6, -1., 0.))
+ABOVE = Reach(at=(.52, .06, .86), fingers=(.2, .7, -.7), palm=(-.4, -.2, -.9), elbow=(1., -.5, .3), space='floor', grip='easy')
+OUT = Reach(at=(.54, .14, .44), fingers=(.1, .7, -.7), palm=(-.6, -.2, -.7), elbow=(1., -.5, .3), space='floor', grip='easy')          # beside the spread skirt
+
+
 def TakeOff(b, S):
     """The left arm sets the basket down beside the hip that carried it."""
     c = m.TakeOff(b, dict(S, free='l'))
     c = late(c, 'r', c.aside[0] / .24)
-    shared = c.pose
+    shared, carried = c.pose, c.things
     a = c.aside[0] / .24                 # the share in which the load comes off
+    down = a + .49 * (1. - a)
+
+    def clear(b, t):
+        """The basket stands farther out, clear of the wide skirt."""
+        out = carried(b, t)
+        out['ik_hand_gun'] = out['ik_hand_gun'].copy()
+        out['ik_hand_gun'][:2, 3] += np.array(ASIDE) * ease((t / a - .40) / .22)
+        return out
+    c.things = clear
     points, ids, w = m.own_points(b, 'Load')
     b.solve(m.standing(b, S))
     grip = np.linalg.inv(m.rigid(points, b.rig.skin(points, ids, w))) @ b.world()[b.rig.ids['hand_l']]
@@ -34,6 +50,8 @@ def TakeOff(b, S):
     zero = dict(hips=(0., 0., 0.), tilt=(0., 0., 0.), back=(0., 0., 0.), head=(0., 0., 0.))
     k = Track().at(0., **zero).at(.18 * a, **zero).at(.58 * a, **stoop).at(.76 * a, **stoop).at(a, **zero)
 
+    deepest = shared(down).hips[2]
+
     def pose(t):
         out = shared(t)
         if t < a:
@@ -44,7 +62,18 @@ def TakeOff(b, S):
             out.hands['l'] = HOLD_HIPS
             b.solve(out)
             on, off = ease((t / a - .16) / .10), ease((t / a - .66) / .22)
-            out.hands['l'] = [((1. - on), HOLD_HIPS), (on * (1. - off), ride(t) if t < .7 * a else there), (off, m.HANG)]
+            home = ease((t / a - .88) / .12)
+            out.hands['l'] = [((1. - on), HOLD_HIPS), (on * (1. - off), ride(t) if t < .7 * a else there), (off * (1. - home), WIDE), (off * home, S['hang']['l'])]
+            over = 2.4 * off * (1. - off)                       # lifts off the rim before it comes home
+            out.hands['l'] = [(k * (1. - over), r) for k, r in out.hands['l']] + [(over, ABOVE)]
+        else:
+            rows = [(1., out.hands['l'])] if isinstance(out.hands['l'], Reach) else out.hands['l']
+            up = 1. - out.hips[2] / deepest                     # rises with her. Bent double, behind the chest means up
+            aside = replace(OUT, at=(OUT.at[0], OUT.at[1], OUT.at[2] + .40 * up), elbow=(1., -.6 * up, RISE - (RISE + .3) * up))
+            out.hands['l'] = [(k, aside if r is m.ON_KNEE else r) for k, r in rows]
+            if t > down and not isinstance(out.hands['r'], Reach):
+                off = ease((t - down) / (1. - down) / .34 - .1)
+                out.hands['r'] = [(k * (1. - off) if r.fixed else k, r) for k, r in out.hands['r']] + [(off * k, aside) for k, r in out.hands['r'] if r.fixed]
         return out
     c.pose = pose
     return c

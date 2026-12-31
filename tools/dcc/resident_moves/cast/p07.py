@@ -11,7 +11,7 @@ from keys import Clip, Track
 from pose_rig import SIDES
 
 SIDE = replace(m.HANG, at=(.48, .13, -1.))
-S = dict(squat=(0.39, 0.21, 66.0, 72.0, 0.41, 0.09), free='l', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, step=.44)
+S = dict(squat=(0.62, 0.12, 45.0, 60.0, 0.5, 0.1), free='l', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, step=.44)
 
 # The right fist at the thigh, thumb inwards and down: the skein slants across the skirt and is out of the left hand's way.
 LOW = Reach(at=(.52, .42, -.78), fingers=(.36, .35, -.86), palm=(0., -1., -.35), elbow=(.2, -1., -.3))
@@ -128,6 +128,9 @@ def lowered(make, down, up):
 
 
 DoorPush, DoorPull, DoorSlide = (lowered(k, .28, .74) for k in (m.DoorPush, m.DoorPull, m.DoorSlide))
+# Out here no elbow bends the wrong way in the crouch: the left one with its hand on the knee, the right one over the skein.
+OUT = replace(m.ON_KNEE, elbow=(1., .2, .3))
+TakeOff = swapped(m.TakeOff, lambda t, r: OUT if t == 'l' and r is m.ON_KNEE else replace(r, elbow=(1., 0., .4)) if t == 'r' and r.fixed is not None else r)
 GestureOut = lowered(m.GestureOut, .20, .80)
 
 
