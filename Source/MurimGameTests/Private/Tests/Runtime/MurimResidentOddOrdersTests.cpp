@@ -325,6 +325,21 @@ bool FMurimResidentOddDoorTest::RunTest(const FString&)
 	Board->Destroy();
 	TestTrue(TEXT("T-ENG-86 without it there is one"), Bodies.UseDoor(Game.Person, Door) > 0.0);
 
+	// Somebody with a thing in the other hand waits behind a crate. Once that is gone, they turn as if it had never stood.
+	AMurimResidentActor* const Before = Game.Person;
+	Game.Take(Game.Stage.Cast->FindResident(12));
+	Game.Person->PrepareThings();
+	Game.Run(0.3);
+	const double Free = Bodies.DoorTurnDeg(*Game.Person, *Door);
+	Bodies.CancelReach(Game.Person);
+	AActor* InTheWay = Game.Stage.Put(Game.Stage.Middle + FVector(50.0, 0.0, 60.0), FVector(20.0, 60.0, 120.0));
+	TestEqual(TEXT("T-ENG-86 no turn while no hand gets there"), Bodies.DoorTurnDeg(*Game.Person, *Door), 0.0);
+	InTheWay->Destroy();
+	const double Again = Bodies.DoorTurnDeg(*Game.Person, *Door);
+	TestTrue(FString::Printf(TEXT("T-ENG-86 turns by %.0f degrees, and by %.0f once a crate is gone"), Free, Again),
+	         FMath::Abs(Free) > 0.0 && Again == Free);
+	Game.Take(Before);
+
 	// A long frame of somebody in view. The hand is not there yet, whatever the clock says.
 	Game.Take(Game.Person);
 	const double Sec = Bodies.UseDoor(Game.Person, Door);

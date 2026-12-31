@@ -33,9 +33,12 @@ constexpr double MostStepBackCm = 45.0;
 constexpr double LeanForStepCm = 14.0; // A step that is cut short by this much still brings the hand there, see LeanIn
 constexpr double StepInCmPerSec = 127.0;
 constexpr double SidewaysCmPerSec = 95.0; // One foot after the other
-// A tray or an open ledger goes that much further than the hand. Smaller things touch the leaf at some doors, which
-// T-ENG-82 lists.
+// A tray or an open ledger goes that much further than the hand.
 constexpr double ClearlyWideCm = 15.0;
+// Smaller things need less of a turn. The first of these with which the thing stays off the leaf is taken.
+constexpr double ThingTurnsDeg[] = {0.0, 15.0, 30.0, 45.0, 60.0};
+constexpr double ThingGapCm = 1.5;
+constexpr double SpareReachCm = 3.0;
 constexpr double ShoulderCm = 18.0; // From the middle of the body
 constexpr double ShoulderOverHandCm = 33.0;
 constexpr double MostAsideCm = 26.0; // From the middle of the body to the hand on its own side
@@ -545,7 +548,7 @@ const UStaticMeshComponent* OwnThing(const AMurimResidentActor& Person, bool bLe
 bool HoldsWideThing(const AMurimResidentActor& Person)
 {
 	const UMurimResidentAnimInstance* Anim = Person.GetAnim();
-	const bool bLeads = Anim && Anim->LeadsWithLeft(EMurimResidentMove::DoorPush);
+	const bool bLeads = Anim && Person.OpensWithLeft();
 	const UStaticMeshComponent* Piece = Anim ? OwnThing(Person, !bLeads) : nullptr;
 	const FName Hand = bLeads ? TEXT("hand_r") : TEXT("hand_l");
 	FTransform Joint;
@@ -562,6 +565,31 @@ bool HoldsWideThing(const AMurimResidentActor& Person)
 	const double Reach = Anim->GetReachCm(EMurimResidentMove::DoorPush, bLeads, OnLeafShare, Wrist);
 	return Most * Person.GetMesh()->GetRelativeScale3D().Z >
 	       FMath::Min(MostReachCm, Reach + PalmAheadCm - SpareCm) + ClearlyWideCm;
+}
+
+/** How far the thing in the hand away from the leaf goes ahead of the body, turned like that. 0 with nothing in it. */
+double ThingAheadCm(const AMurimResidentActor& Person, EMurimResidentMove Move, double TurnDeg)
+{
+	const UMurimResidentAnimInstance* Anim = Person.GetAnim();
+	const bool bLeads = Anim && Person.OpensWithLeft();
+	const UStaticMeshComponent* Piece = Anim ? OwnThing(Person, !bLeads) : nullptr;
+	const FName Hand = bLeads ? TEXT("hand_r") : TEXT("hand_l");
+	const FRotator Turn(0.0, TurnDeg, 0.0);
+	double Most = 0.0;
+	// From the stance until the hand begins to go along with the leaf.
+	for (const double Share : {0.0, 0.10, 0.20, OnLeafShare, 0.45})
+	{
+		FTransform Joint;
+		if (!Piece || !Anim->ReadJoint(Move, Hand, Share, Joint))
+		{
+			return 0.0;
+		}
+		for (const FVector& Corner : CornersOf(Piece, Person.UnbindOf(Hand) * Joint))
+		{
+			Most = FMath::Max(Most, Turn.RotateVector(FVector(Corner.Y, -Corner.X, 0.0)).X); // The mesh faces +Y
+		}
+	}
+	return Most * Person.GetMesh()->GetRelativeScale3D().Z;
 }
 } // namespace MurimResidentErrands
 
@@ -584,14 +612,21 @@ bool UMurimResidentMoveSubsystem::StandsSideways(const AMurimResidentActor& Pers
 	return Person.GetMoves().HoldsBundle() || MurimResidentErrands::HoldsWideThing(Person);
 }
 
+bool UMurimResidentMoveSubsystem::TurnsAtDoor(const AMurimResidentActor& Person)
+{
+	const UMurimResidentAnimInstance* Anim = Person.GetAnim();
+	return Person.GetMoves().HoldsBundle() ||
+	       (Anim && MurimResidentErrands::OwnThing(Person, !Person.OpensWithLeft()));
+}
+
 TArray<FVector, TInlineAllocator<8>> UMurimResidentMoveSubsystem::WideCornersCm(const AMurimResidentActor& Person)
 {
 	if (Person.GetMoves().HoldsBundle())
 	{
 		return BundleCornersCm(Person);
 	}
-	return MurimResidentErrands::HoldsWideThing(Person)
-	           ? OwnCornersCm(Person, !Person.GetAnim()->LeadsWithLeft(EMurimResidentMove::DoorPush))
+	return TurnsAtDoor(Person)
+	           ? OwnCornersCm(Person, !Person.OpensWithLeft())
 	           : TArray<FVector, TInlineAllocator<8>>();
 }
 
@@ -604,6 +639,9 @@ struct FHandPlan
 	bool bLeft = false;
 	double HandUpCm = 0.0;
 	double LeanCm = 0.0; // Room for more, once the step is made
+	double TurnDeg = 0.0; // Of the body to its right
+	double ThingCm = 0.0; // How far a thing in the other hand then goes ahead of the body
+	double ReachCm = 0.0; // From the middle of the body to a leaf that the hand still gets to
 	FVector StepCm = FVector::ZeroVector;
 };
 
@@ -635,47 +673,101 @@ struct FLeafAhead
 };
 
 /** The step ahead that this hand needs once the body has gone SideCm to its right. */
-double LacksCm(const AMurimResidentActor& Person, const FHandPlan& Plan, const FLeafAhead& Leaf, double SideCm,
-               double& OutHandUpCm)
+double LacksCm(const AMurimResidentActor& Person, FHandPlan& Plan, const FLeafAhead& Leaf, double SideCm)
 {
 	const bool bBundle = Person.GetMoves().HoldsBundle();
 	const bool bSideways = UMurimResidentMoveSubsystem::StandsSideways(Person);
 	// Without the bundle the stance itself is what holds a tray.
 	const EMurimResidentMove Held = bBundle ? EMurimResidentMove::PickUp : EMurimResidentMove::Idle;
-	const double Turn = Plan.bLeft ? BundleTurnDeg : -BundleTurnDeg;
+	const double Turn = Plan.TurnDeg;
 	FVector Wrist(0.0, Leaf.AsideCm - SideCm, HandHeightCm - WristBelowCm);
 	const double Reach =
 	    Person.GetAnim()->GetReachCm(bSideways ? Held : Plan.Move, Plan.bLeft,
-	                                 bBundle ? 1.0 : (bSideways ? 0.0 : OnLeafShare), Wrist, bSideways ? Turn : 0.0) +
+	                                 bBundle ? 1.0 : (bSideways ? 0.0 : OnLeafShare), Wrist, Turn) +
 	    PalmAheadCm - SpareCm;
-	OutHandUpCm = Wrist.Z + WristBelowCm;
+	Plan.HandUpCm = Wrist.Z + WristBelowCm;
 	if (Reach < 0.5 * UMurimResidentAnimInstance::OutOfReachCm)
 	{
 		return UE_BIG_NUMBER; // No step ahead brings this hand there
 	}
 	// The bundle stays off the leaf, and a landing can be too close for that.
-	return bSideways
-	           ? FMath::Max(-MostStepBackCm, Leaf.OffCm - FMath::Max(Reach, BundleAheadCm(Person, Turn) + BundleGapCm))
-	           : FMath::Max(0.0, Leaf.OffCm - FMath::Min(MostReachCm, Reach));
+	if (bSideways)
+	{
+		return FMath::Max(-MostStepBackCm, Leaf.OffCm - FMath::Max(Reach, BundleAheadCm(Person, Turn) + BundleGapCm));
+	}
+	// So does a smaller thing, as far as the hand still gets to the leaf.
+	Plan.ReachCm = FMath::Min(MostReachCm, Reach);
+	const double Nearest = Plan.ThingCm > 0.0 ? FMath::Min(Plan.ReachCm, Plan.ThingCm + ThingGapCm) : 0.0;
+	return FMath::Max(-MostStepBackCm, Leaf.OffCm - FMath::Clamp(Leaf.OffCm, Nearest, FMath::Max(Nearest, Plan.ReachCm)));
 }
 } // namespace MurimResidentErrands
 
-double UMurimResidentMoveSubsystem::DoorTurnDeg(const AMurimResidentActor& Person, const AMurimDoorActor& Door) const
+double UMurimResidentMoveSubsystem::ThingTurnDeg(AMurimResidentActor& Person, const AMurimDoorActor& Door,
+                                                 const FVector* ThroughCm)
+{
+	using namespace MurimResidentErrands;
+	const FVector Feet = Person.GetActorLocation();
+	FErrand& Errand = Errands.FindOrAdd(&Person);
+	if (Errand.Stand.IsSet() && Errand.Stand->Door == &Door && Errand.Stand->FeetCm.Equals(Feet, 0.5))
+	{
+		return Errand.Stand->TurnDeg; // Nothing has changed since the last frame, and each plan sweeps the landing
+	}
+	const EMurimResidentMove Move = MoveFor(Door, Door.OpensTowards(Feet));
+	const bool bLeft = Person.OpensWithLeft();
+	const FLeafAhead Leaf(Feet, Door, bLeft);
+	const FVector Through = ThroughCm ? *ThroughCm : Feet + Leaf.Ahead * 100.0;
+	double Best = -UE_BIG_NUMBER;
+	double Turn = 0.0;
+	for (const double Deg : ThingTurnsDeg)
+	{
+		FHandPlan Plan;
+		Plan.Move = Move;
+		Plan.bLeft = bLeft;
+		Plan.TurnDeg = bLeft ? Deg : -Deg;
+		Plan.ThingCm = ThingAheadCm(Person, Move, Plan.TurnDeg);
+		if (!PlanStep(Person, Door, Through, Plan))
+		{
+			continue; // No hand gets to the leaf like that
+		}
+		// Where they stand now counts as well, for a step back only begins with the reach.
+		const double Clear = Leaf.OffCm - FMath::Max(0.0, Plan.StepCm | Leaf.Ahead) - Plan.ThingCm;
+		if (Clear > Best)
+		{
+			Best = Clear;
+			Turn = Plan.TurnDeg;
+		}
+		if (Clear > 0.5 * ThingGapCm && Plan.ReachCm - Plan.ThingCm > ThingGapCm + SpareReachCm)
+		{
+			break; // And not with an arm at full stretch
+		}
+	}
+	if (Best > -UE_BIG_NUMBER)
+	{
+		Errand.Stand = FStand{&Door, Feet, Turn}; // Somebody in the way may be gone in the next frame
+	}
+	return Turn;
+}
+
+double UMurimResidentMoveSubsystem::DoorTurnDeg(AMurimResidentActor& Person, const AMurimDoorActor& Door,
+                                                const FVector* ThroughCm)
 {
 	using namespace MurimResidentErrands;
 	const UMurimResidentAnimInstance* Anim = Person.GetAnim();
-	if (!Anim || !StandsSideways(Person))
+	if (!Anim || !TurnsAtDoor(Person))
 	{
 		return 0.0;
 	}
-	if (IsAtDoor(Person))
+	if (IsAtDoor(Person) && Errands.FindChecked(&Person).TurnedTo == &Door)
 	{
-		const FErrand& Errand = Errands.FindChecked(const_cast<AMurimResidentActor*>(&Person));
-		return Errand.bLeftHand ? BundleTurnDeg : -BundleTurnDeg;
+		return Errands.FindChecked(&Person).TurnDeg;
+	}
+	if (!StandsSideways(Person))
+	{
+		return ThingTurnDeg(Person, Door, ThroughCm);
 	}
 	if (!Person.GetMoves().HoldsBundle())
 	{
-		return Anim->LeadsWithLeft(EMurimResidentMove::DoorPush) ? BundleTurnDeg : -BundleTurnDeg; // The other is full
+		return Person.OpensWithLeft() ? BundleTurnDeg : -BundleTurnDeg; // The other is full
 	}
 	// The usual hand, unless the leaf for the other one is clearly nearer.
 	constexpr double ClearlyCm = 10.0;
@@ -683,7 +775,7 @@ double UMurimResidentMoveSubsystem::DoorTurnDeg(const AMurimResidentActor& Perso
 	const double Left = FMath::Abs(FLeafAhead(Feet, Door, true).SideStepCm(true, true));
 	const double Right = FMath::Abs(FLeafAhead(Feet, Door, false).SideStepCm(false, true));
 	const bool bLeft =
-	    FMath::Abs(Left - Right) > ClearlyCm ? Left < Right : Anim->LeadsWithLeft(EMurimResidentMove::DoorPush);
+	    FMath::Abs(Left - Right) > ClearlyCm ? Left < Right : Person.OpensWithLeft();
 	return bLeft ? BundleTurnDeg : -BundleTurnDeg;
 }
 
@@ -734,7 +826,9 @@ bool UMurimResidentMoveSubsystem::FitStep(const AMurimResidentActor& Person, con
 	// The hand goes on from there, past whatever is too thin or too near the leaf to stop a body.
 	double Turned = 0.0;
 	const FVector Right(-Ahead.Y, Ahead.X, 0.0);
-	const FVector Side = StandsSideways(Person) ? Ahead : Right * (Plan.bLeft ? -1.0 : 1.0);
+	const FVector Side = StandsSideways(Person)
+	                         ? Ahead
+	                         : (Right * (Plan.bLeft ? -1.0 : 1.0)).RotateAngleAxis(Plan.TurnDeg, FVector::UpVector);
 	const FVector Shoulder = Feet + Side * ShoulderCm + FVector(0.0, 0.0, Plan.HandUpCm + ShoulderOverHandCm);
 	const FVector Palm = Door.PalmOnLeaf(Person.GetActorLocation(), Plan.bLeft, Plan.HandUpCm, 0.0, Turned);
 	return Footing.HandClear(Shoulder, Palm - Ahead * HandCm, HandCm);
@@ -769,11 +863,11 @@ bool UMurimResidentMoveSubsystem::PlanStep(const AMurimResidentActor& Person, co
 		{
 			const double Share = static_cast<double>(Part) / Parts;
 			double SideCm = Straight;
-			double Lacks = LacksCm(Person, Plan, Leaf, SideCm, Plan.HandUpCm);
+			double Lacks = LacksCm(Person, Plan, Leaf, SideCm);
 			for (int32 Pass = 0; Pass < 2 && Part > 0; ++Pass)
 			{
 				SideCm = FMath::Lerp(Straight, Slant * FMath::Min(Lacks, Leaf.OffCm), Share);
-				Lacks = LacksCm(Person, Plan, Leaf, SideCm, Plan.HandUpCm);
+				Lacks = LacksCm(Person, Plan, Leaf, SideCm);
 			}
 			Plan.StepCm = Leaf.Ahead * Lacks + Leaf.Right * SideCm;
 			if (FitStep(Person, Door, Leaf.Ahead, Accept.ShortCm, Plan) && Plan.LeanCm >= Accept.LeanCm)
@@ -818,7 +912,21 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	const FVector Feet = Person->GetActorLocation();
 	FHandPlan Plan;
 	Plan.Move = MoveFor(*Door, Door->OpensTowards(Feet));
-	Plan.bLeft = bSideways ? DoorTurnDeg(*Person, *Door) > 0.0 : Person->GetAnim()->LeadsWithLeft(Plan.Move);
+	// The turn may be as old as the wait before the door. If another one is right by now, they turn first.
+	constexpr double SameTurnDeg = 1.0;
+	TOptional<FStand> Stood;
+	if (FErrand* Waiting = Errands.Find(Person))
+	{
+		Swap(Stood, Waiting->Stand);
+	}
+	Plan.TurnDeg = DoorTurnDeg(*Person, *Door, ThroughCm);
+	if (Stood.IsSet() && Stood->Door == Door && Stood->FeetCm.Equals(Feet, 0.5) &&
+	    FMath::Abs(Stood->TurnDeg - Plan.TurnDeg) > SameTurnDeg)
+	{
+		return 0.0;
+	}
+	Plan.bLeft = bSideways ? Plan.TurnDeg > 0.0 : Person->OpensWithLeft();
+	Plan.ThingCm = bSideways ? 0.0 : ThingAheadCm(*Person, Plan.Move, Plan.TurnDeg);
 	const FVector Through = ThroughCm ? *ThroughCm : Feet + FLeafAhead(Feet, *Door, Plan.bLeft).Ahead * 100.0;
 	if (!PlanStep(*Person, *Door, Through, Plan) ||
 	    (!bSideways && !(Person->CanDo(Plan.Move) && Person->Do(Plan.Move))))
@@ -834,6 +942,11 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	Errand.bShort = false;
 	Errand.bAtDoor = true;
 	Errand.bLeftHand = Plan.bLeft;
+	Errand.TurnDeg = Plan.TurnDeg;
+	Errand.TurnedTo = Door;
+	FMurimResidentReach Reach; // Which hand it is, before that has begun to move
+	Reach.bLeft = Plan.bLeft;
+	Person->GetAnim()->SetReach(Reach);
 	Errand.HandUpCm = Plan.HandUpCm;
 	Errand.RoomCm = Plan.LeanCm;
 	// Up to the leaf and back out of its swing. The body's place on the route stays the same.
@@ -891,6 +1004,7 @@ void UMurimResidentMoveSubsystem::CancelReach(const AMurimResidentActor* Person)
 	if (FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(Person)))
 	{
 		Errand->Door.Reset();
+		Errand->Stand.Reset();
 	}
 }
 

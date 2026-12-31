@@ -157,12 +157,6 @@ bool UMurimResidentAnimInstance::ReadHands(EMurimResidentMove Move, double Share
 	return true;
 }
 
-bool UMurimResidentAnimInstance::LeadsWithLeft(EMurimResidentMove Move) const
-{
-	FVector Hands[2];
-	return ReadHands(Move, 0.5, Hands) && Hands[0].X > Hands[1].X;
-}
-
 double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01, FVector& WristCm,
                                               double TurnDeg) const
 {

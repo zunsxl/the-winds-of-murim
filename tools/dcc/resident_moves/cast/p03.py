@@ -63,3 +63,6 @@ def Work(b, S):
     k.at(.40, hands_l=thumb(.05), head=(9., 5., 0.)).at(.50, hands_l=thumb(0.)).at(.56, hands_r=up, back=(4., 0., 3.), head=(8., 3., 0.))
     k.at(.70, hands_l=HOLD).at(.84, hips=(.010, 0., -.002), hands_r=HOLD, back=(0., 0., -2.), head=(-10., 0., -6.))
     return Clip('Work', 180, k.pose, loop=True)
+
+
+def LieDown(b, S): return m.swept(b, S, m.LieDown(b, S))        # noqa: E704

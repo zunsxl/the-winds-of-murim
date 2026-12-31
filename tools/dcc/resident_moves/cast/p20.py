@@ -39,7 +39,7 @@ def TakeOff(b, S):
     lay = Reach(fixed=tuple(laid.ravel()), elbow=LADLE[3])                     # so that his wrist stays straight
     ahead = Reach(at=(.46, .58, -.72), fingers=(-.2, .8, -.6), palm=(-.9, 0., -.3), elbow=(.9, -.4, -.6), grip='easy')
     shared = c.things
-    c = round_by(c, 'r', .52, .77, replace(m.HANG, at=(.80, .66, -.62), elbow=(1., -.6, 0.)))
+    c = round_by(c, 'r', .52, .88, replace(m.HANG, at=(.92, .74, -.60), elbow=(1., -.6, 0.)), .9)
     pose = c.pose
     b.solve(pose(.66 * a))
     rest = c.things(b, .66 * a)['ik_hand_gun']

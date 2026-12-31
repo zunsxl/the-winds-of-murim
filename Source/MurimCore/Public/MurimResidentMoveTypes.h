@@ -94,6 +94,7 @@ struct MURIMCORE_API FMurimResidentMoves
 	double BedAheadCm = -75.0; // The middle of the bed from the middle of the feet
 	double BedRightCm = 8.0;
 	bool bDoze = false; // Sleeps seated. The hat does not allow a pillow
+	bool bRightHand = false; // Opens doors with it. The clips are made for one hand, and the other keeps its thing
 	TArray<FMurimResidentClipSpec> Clips;
 	FString Unreadable;
 

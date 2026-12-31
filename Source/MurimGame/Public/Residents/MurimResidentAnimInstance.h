@@ -29,8 +29,6 @@ public:
 	bool AddClip(const FMurimResidentClipSpec& Spec, UAnimSequence* Clip);
 	/** What two steps of this gait cover, or 0 without a usable clip. */
 	double GetCycleCm(EMurimResidentMove Gait) const;
-	/** The hand that reaches furthest ahead in the middle of a move, and where it points from the way ahead. */
-	bool LeadsWithLeft(EMurimResidentMove Move) const;
 	/**
 	 * How far ahead of the body that wrist can come, from where the clip has the shoulder. Wrist says how far to the
 	 * right and how high it has to be, and comes back higher for somebody whose arm does not go down that far. TurnDeg

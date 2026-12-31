@@ -469,6 +469,31 @@ TArray<FVector> OwnPointsCm(const AMurimResidentActor& Person, bool bLeftHand, c
 	}
 	return Out;
 }
+
+/** How many of these points lie in the wood of a leaf. */
+int32 InLeaf(const AMurimDoorActor& Door, const TArray<FVector>& Points)
+{
+	constexpr double HalfWoodCm = 2.0; // The planks are 4 to 6 cm thick
+	const bool bPair = Door.GetDoorVariant() == EMurimDoorVariant::DoubleHinged ||
+	                   Door.GetDoorVariant() == EMurimDoorVariant::CourtyardGate;
+	const bool bSlides = Door.GetDoorVariant() == EMurimDoorVariant::SlidingLattice;
+	const double Width = Door.GetClearOpeningCm() * (bPair ? 0.5 : 1.0);
+	int32 Count = 0;
+	for (const USceneComponent* Pivot : {Door.GetPrimaryLeafPivot(), Door.GetSecondaryLeafPivot()})
+	{
+		if (Pivot == Door.GetSecondaryLeafPivot() && !bPair)
+		{
+			continue;
+		}
+		for (const FVector& Point : Points)
+		{
+			const FVector At = Pivot->GetComponentTransform().InverseTransformPosition(Point);
+			const double Along = At.X + (bSlides ? 0.5 * Width : 0.0);
+			Count += FMath::Abs(At.Y) < HalfWoodCm && Along > 0.0 && Along < Width ? 1 : 0;
+		}
+	}
+	return Count;
+}
 } // namespace MurimResidentFeet
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentHandTest, "MurimGame.Runtime.Residents.T_ENG_82_HandOnTheDoor",
@@ -503,7 +528,9 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 	double LeastBundle = 1.0e9;
 	double LeastOwn = 1.0e9;
 	int32 WithTray = 0;
-	TMap<int32, double> Touching; // Smaller things in the other hand that reach the leaf, by person
+	TMap<int32, double> Things; // The nearest that the thing in the other hand comes to a closed leaf, by person
+	TMap<int32, FString> Swept; // Where a leaf in motion goes through that thing, by person
+	TMap<int32, double> MostTurned;
 	double Closest = 1.0e9;
 	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
 	{
@@ -542,6 +569,11 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				bool bHeld = false;    // Whoever has a load of their own sets the bundle down before they walk off
 				double Bundle = 1.0e9; // From its nearest corner to the leaf, as that begins to move
 				double Own = 1.0e9;
+				FString OwnAt;
+				int32 Closed = 0;  // Frames of the reach at the closed leaf, and those with points of the thing
+				int32 Sampled = 0;
+				int32 SweptFrames = 0;
+				int32 SweptPoints = 0;
 				double Nearest = 1.0e9;
 				FString Hands;
 				FString Aim;
@@ -562,6 +594,44 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 					const EMurimResidentMove Move = Person.GetMoves().GetMove();
 					bAsked |= Move == EMurimResidentMove::DoorPush || Move == EMurimResidentMove::DoorPull ||
 					          Move == EMurimResidentMove::DoorSlide || Feet.Bodies->IsReaching(Person);
+					if (Feet.Bodies->IsReaching(Person))
+					{
+						// From the first frame of the reach until the hand lets go.
+						const bool bLeft = Person.GetAnim()->GetReach().bLeft;
+						double Turned = 0.0;
+						const FVector Stands = Person.GetActorLocation();
+						const FVector Leaf = Door->PalmOnLeaf(Stands, bLeft, 110.0, 0.0, Turned);
+						const FVector Off = Door->LeafNormal(Stands, bLeft, Turned);
+						const TArray<FVector> Points = OwnPointsCm(Person, !bLeft);
+						Closed += Turned == 0.0 ? 1 : 0;
+						Sampled += Turned == 0.0 && Points.Num() > 0 ? 1 : 0;
+						for (const FVector& Corner : Points)
+						{
+							const double Cm = ((Corner - Leaf) | Off) + AMurimDoorActor::PalmCm;
+							if (Turned == 0.0 && Cm < Own)
+							{
+								Own = Cm;
+								const FTransform& Frame = Person.GetActorTransform();
+								OwnAt = FString::Printf(
+								    TEXT("clip %.2f s, point %s and leaf %s from the body, sway %s, asked turn %.0f, off "
+								         "the leaf %.0f"),
+								    Person.GetAnim()->GetPlayer().GetSeconds(),
+								    *Frame.InverseTransformPosition(Corner).ToCompactString(),
+								    *Frame.InverseTransformPosition(Leaf).ToCompactString(),
+								    *Person.GetAnim()->GetSway().ToCompactString(),
+								    Feet.Bodies->DoorTurnDeg(Person, *Door),
+								    FMath::RadiansToDegrees(FMath::Acos(-(Off | Person.GetActorForwardVector()))));
+							}
+						}
+						if (const int32 Inside = InLeaf(*Door, Points); Turned > 0.0 && Inside > 0)
+						{
+							++SweptFrames;
+							SweptPoints = FMath::Max(SweptPoints, Inside);
+						}
+						const double Turn = FMath::Abs(Feet.Bodies->DoorTurnDeg(Person, *Door));
+						MostTurned.FindOrAdd(Id) =
+						    bBundle ? MostTurned.FindOrAdd(Id) : FMath::Max(MostTurned.FindOrAdd(Id), Turn);
+					}
 					if (bShut && Door->GetDoorModel().GetOpenAmount01() > 0.0)
 					{
 						// The very frame in which the leaf begins to move.
@@ -621,10 +691,6 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 						bHand = true;
 						const FVector Off = Door->LeafNormal(Person.GetActorLocation(), bLeft, Turned);
 						const FVector Leaf = Door->PalmOnLeaf(Person.GetActorLocation(), bLeft, 110.0, 0.0, Turned);
-						for (const FVector& Corner : OwnPointsCm(Person, !bLeft))
-						{
-							Own = FMath::Min(Own, ((Corner - Leaf) | Off) + AMurimDoorActor::PalmCm);
-						}
 						for (const FVector& Corner : UMurimResidentMoveSubsystem::BundleCornersCm(Person))
 						{
 							bHeld = Person.GetMoves().HoldsBundle();
@@ -647,18 +713,32 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s holds the bundle %.1f cm off the leaf"), Id,
 				                         *Door->GetDoorId(), *From, Bundle),
 				         !bHeld || (Bundle > 0.0 && Bundle < 1.0e8));
-				// The hand on the leaf takes along what it holds. The other one keeps a tray or a ledger out of it.
-				const bool bWide =
-				    UMurimResidentMoveSubsystem::StandsSideways(Person) && !Person.GetMoves().HoldsBundle();
-				WithTray += bWide ? 1 : 0;
+				// The hand on the leaf takes along what it holds. The other one keeps its own thing out of it.
+				const bool bThing =
+				    UMurimResidentMoveSubsystem::TurnsAtDoor(Person) && !Person.GetMoves().HoldsBundle();
+				const bool bWide = bThing && UMurimResidentMoveSubsystem::StandsSideways(Person);
+				WithTray += bWide && (Id == 10 || Id == 13) && Own < 1.0e8 ? 1 : 0;
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s holds a thing of their own %.1f cm off the leaf"),
 				                         Id, *Door->GetDoorId(), *From, Own),
-				         !bWide || Own > 0.0);
-				if (Own <= 0.0)
+				         !bThing || (Own > 0.0 && Own < 1.0e8));
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s is measured in %d of %d frames of the reach"), Id,
+				                         *Door->GetDoorId(), *From, Sampled, Closed),
+				         !bThing || (Closed > 0 && Sampled == Closed));
+				if (bThing)
 				{
-					Touching.FindOrAdd(Id) = FMath::Min(Touching.FindOrAdd(Id), Own);
+					double& Thing = Things.FindOrAdd(Id, 1.0e9);
+					Thing = FMath::Min(Thing, Own);
 				}
-				LeastOwn = bWide ? FMath::Min(LeastOwn, Own) : LeastOwn;
+				if (bThing && Own < 2.0)
+				{
+					AddInfo(FString::Printf(TEXT("WORST thing %d %s "), Id, *(Door->GetDoorId() + From)) + OwnAt);
+				}
+				if (SweptFrames > 0)
+				{
+					Swept.FindOrAdd(Id) += FString::Printf(TEXT(" %s%s %d frames %d points,"), *Door->GetDoorId(),
+					                                       *From, SweptFrames, SweptPoints);
+				}
+				LeastOwn = bThing ? FMath::Min(LeastOwn, Own) : LeastOwn;
 				LeastBundle = FMath::Min(LeastBundle, Bundle);
 				ByHand += bAsked && bHand ? 1 : 0;
 				WithBundle += bHeld ? 1 : 0;
@@ -680,14 +760,16 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 	    FString::Printf(TEXT("T-ENG-82 %d of %d doors opened by hand, %d of them with a bundle, that at least %.1f cm "
 	                         "and the leaf %.1f cm off"),
 	                    ByHand, Checked, WithBundle, LeastBundle, Closest));
-	AddInfo(FString::Printf(TEXT("T-ENG-82 %d times past a leaf with a tray or a ledger, at least %.1f cm off it"),
+	AddInfo(FString::Printf(TEXT("T-ENG-82 %d times past a leaf with the tray or the ledger. All things at least %.1f "
+	                             "cm off a closed leaf"),
 	                        WithTray, LeastOwn));
-	for (const auto& Pair : Touching)
+	for (const auto& Pair : Things)
 	{
-		AddInfo(FString::Printf(TEXT("T-ENG-82 the thing in the other hand of %d goes up to %.1f cm into a leaf"),
-		                        Pair.Key, -Pair.Value));
+		AddInfo(FString::Printf(TEXT("T-ENG-82 the thing in the other hand of %d stays %.1f cm off a closed leaf, "
+		                             "turned %.0f degrees at most. In a moving leaf:%s"),
+		                        Pair.Key, Pair.Value, MostTurned.FindRef(Pair.Key), *Swept.FindRef(Pair.Key)));
 	}
-	TestTrue(TEXT("T-ENG-82 somebody holds a tray"), WithTray > 0);
+	TestTrue(FString::Printf(TEXT("T-ENG-82 tray and ledger are measured, %d times"), WithTray), WithTray >= 16);
 	return !HasAnyErrors();
 }
 
@@ -702,6 +784,7 @@ bool FMurimResidentEveryDoorTest::RunTest(const FString&)
 		return false;
 	}
 	int32 Asked = 0;
+	int32 Turned = 0;
 	double Furthest = 0.0;
 	for (AMurimDoorActor* Door : Feet.City.Doors->GetRegisteredDoors())
 	{
@@ -719,15 +802,16 @@ bool FMurimResidentEveryDoorTest::RunTest(const FString&)
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d reaches %s%s"), Person->GetResident().Id, *Door->GetDoorId(),
 				                         End),
 				         Feet.Bodies->UseDoor(Person, Door, &Through) > 0.0);
-				Feet.Bodies->CancelReach(Person);
-				Person->ResetMoves();
+				Turned += FMath::Abs(Feet.Bodies->DoorTurnDeg(*Person, *Door, &Through)) > 0.0 ? 1 : 0;
+				Feet.Bodies->ForgetAll(); // Or the next door would be opened as this one was
 				Person->SetActorLocation(Home);
 				++Asked;
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("T-ENG-82 a hand for all %d pairs of person and landing, up to %.0f cm away"), Asked,
-	                        Furthest));
+	AddInfo(FString::Printf(TEXT("T-ENG-82 a hand for all %d pairs of person and landing, up to %.0f cm away, %d of "
+	                             "them turned"),
+	                        Asked, Furthest, Turned));
 	return !HasAnyErrors();
 }
 

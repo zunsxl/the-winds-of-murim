@@ -3,7 +3,8 @@
     python -B tools/dcc/resident_moves/cloth_join.py [--ids 5]      changes clips in place, and cloth_solve.py runs it at its end
 
 The solver looks at one clip after the other, so a robe that has come to rest in `Sleep` still lay higher at the end of `LieDown`. The
-loops stay as they are. What leads into them or out of them takes over their cloth, over the last or first second.
+loops stay as they are, but for a limit to the sway of seated cloth. What leads into them or out of them takes over their cloth, over the last or first second. A meal is a loop
+too, but one sits down to it and goes on sitting after it, so it takes over the cloth of `SitBare` at both ends and stays near it.
 In the stance all cloth rests.
 """
 import argparse
@@ -15,6 +16,7 @@ from check_chain import BACK, STANCE, pairs
 from person import IDS, Person
 
 LOOPS = ('Sit', 'SitBare', 'Sleep', 'Rest')
+SWAY = .010                                 # metres that cloth may leave its place while somebody sits. They can get up at any moment
 FRAMES = 30
 
 
@@ -38,6 +40,15 @@ def lead(world, moves, parents, cell, want, at_end):
     return 1000. * np.linalg.norm(lacks, axis=1).max()
 
 
+def steady(world, moves, parents, cell, want):
+    """Keep every frame of a seated loop within SWAY of the shifts `want`."""
+    first = np.unique(cell, return_index=True)[1]
+    for w, m in zip(world, moves):
+        off = shifts(w, m, parents)[first] - want
+        back = off * (np.minimum(1., SWAY / np.maximum(np.linalg.norm(off, axis=1), 1e-9)) - 1.)[:, None]
+        m += np.einsum('jba,jb->ja', w[parents, :3, :3], back[cell])
+
+
 def run(i):
     person = Person(i)
     bare, parents, cell = person.bones, np.array(person.rig.parent[person.bones:]), person.cell
@@ -50,6 +61,10 @@ def run(i):
                 rows = {k: data[k] for k in data.files}
             clips[name] = dict(file=file, rows=rows, world=check.worlds_from(person, file), moves=rows['moves'][:, bare:].astype('d'))
         return clips[name]
+    for name in ('Sit', 'SitBare'):
+        loop = clip(name)
+        steady(loop['world'], loop['moves'], parents, cell, shifts(loop['world'][0], loop['moves'][0], parents)[first])
+        loop['changed'] = True
     for a, c in pairs(i):
         if (a in LOOPS) == (c in LOOPS):
             continue
@@ -59,6 +74,13 @@ def run(i):
         mm = lead(other['world'], other['moves'], parents, cell, want, at_end)
         other['changed'] = True
         most = max(most, (mm, f'{a} > {c}'))
+    sat, meal = clip('SitBare'), clip('Eat')
+    want = shifts(sat['world'][0], sat['moves'][0], parents)[first]
+    steady(meal['world'], meal['moves'], parents, cell, want)
+    for at_end in (False, True):
+        mm = lead(meal['world'], meal['moves'], parents, cell, want, at_end)
+        most = max(most, (mm, 'Eat > SitBare' if at_end else 'SitBare > Eat'))
+    meal['changed'] = True
     rest = np.zeros((len(first), 3))
     for name, at_end in [(n, False) for n in STANCE] + [(n, True) for n in (*BACK, 'Work')]:                # `Work` goes round
         other = clip(name)

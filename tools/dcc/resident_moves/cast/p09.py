@@ -9,7 +9,7 @@ from scipy.spatial import ConvexHull
 import moves as m
 from body import HOLD, Reach
 from cast import p11
-from cast.p07 import both, curved, eating, swapped
+from cast.p07 import both, by_the_loop, curved, eating, swapped
 from keys import Clip, Track
 from pose_rig import SIDES, between
 
@@ -51,7 +51,7 @@ def rows_of(hand):
 
 def TakeOff(b, S):
     """The scale is one stiff piece. It is laid on its side, beam on the ground and pan on the rim, instead of balancing on the pan."""
-    c = m.TakeOff(b, S)
+    c = by_the_loop(b, level(m.TakeOff)(b, S))
     points, joint = m.own_points(b, 'Right')[0], 'ik_hand_r'
     c.solve(b, c.frames)
     old = b.world()[b.rig.ids[joint]]
@@ -87,7 +87,8 @@ def TakeOff(b, S):
         out.hips = *out.hips[:2], out.hips[2] - deeper
         return out
     # In an arc, or the pan would dip into the ground on the way.
-    return replace(curved(lambda b, S: replace(laid_, pose=pose), ('r', .52, .727, (.03, 0., .12)))(b, S), things=things)
+    # And up again outside the coat.
+    return replace(curved(lambda b, S: replace(laid_, pose=pose), ('r', .52, .727, (.03, 0., .12)), ('r', .76, .97, (.13, .05, .02)))(b, S), things=things)
 
 
 def Work(b, S):
@@ -106,3 +107,6 @@ def Work(b, S):
         out.hands = both(b, up.pose(t).hips, (0., 10. * swing(t - .16) * m.ease((.96 - t) / .2), 0.))
         return out
     return Clip('Work', 168, pose, loop=True)
+
+
+def LieDown(b, S): return m.swept(b, S, m.LieDown(b, S))        # noqa: E704

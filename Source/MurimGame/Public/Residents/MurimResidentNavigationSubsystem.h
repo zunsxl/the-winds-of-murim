@@ -94,7 +94,7 @@ private:
 	/** The hand comes to a closed leaf before it moves. False as soon as the door may open. */
 	bool ReachesForDoor(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
 	bool SendHand(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
-	FVector HeadingAtDoor(const AMurimResidentActor& Walker, const FWalk& Walk, bool bDoorAhead, bool& bSideways) const;
+	FVector HeadingAtDoor(AMurimResidentActor& Walker, const FWalk& Walk, bool bDoorAhead, bool& bSideways) const;
 	static bool TurnsBack(const AMurimResidentActor& Walker, FWalk& Walk, double TurnLeftDeg, double Seconds);
 	bool IsOpenedByOther(const AMurimResidentActor& Walker, int32 Link) const;
 	FVector HeadingOf(const FVector& Feet, const FWalk& Walk) const;

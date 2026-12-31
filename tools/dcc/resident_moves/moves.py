@@ -581,6 +581,43 @@ def LieDown(b, S):
     return Clip('LieDown', 132, k.pose, aside=True, plant={lead: [(0., .08)], other(lead): [(0., .13)]})
 
 
+def swept(b, S, clip, high=.05, apart=.10):
+    """The legs go round nearly straight, just over the mattress, and only bend over the edge. With raised knees one looks up into a long robe."""
+    inner, hip = clip.pose, .5 * (b.at['thigh_l'] + b.at['thigh_r'])
+    back, up, _ = seat(b, S)
+    end, toes = sitting(b, bare(S), back, up), -56.
+    lead = 'l' if S['lie'] < 0. else 'r'
+
+    def beside(t_, middle, yaw, over):
+        """The goal of a foot that points along the leg, at this height over the bed."""
+        f = b.feet[t_]
+        ankle, ahead = f['points'][2], turn(Z, yaw) @ f['ahead']
+        heel = (ankle - f['heel'] * ahead) * (1., 1., 0.)
+        from_heel = turn(np.cross(ahead, (0., 0., -1.)), toes) @ (ankle - heel)
+        level = BED - .008 + over + from_heel[2]
+        long = np.sqrt((.965 * b.leg) ** 2 - (level - middle[2]) ** 2 - (apart - .09) ** 2)
+        goal = middle * (1., 1., 0.) + turn(Z, yaw) @ (SIDES[t_] * apart, -long, 0.) + (0., 0., level) - from_heel
+        return np.array((goal[0] - heel[0], heel[1] - goal[1], goal[2]))
+
+    def pose(t):
+        out = inner(t)
+        yaw, _, (x, ahead, rise) = out.lay
+        middle = hip + (out.hips[0] + x, -out.hips[1] - ahead, out.hips[2] + rise)
+        for t_ in 'lr':
+            late = 0. if t_ == lead else .05
+            on, off = ease((t - .10 - late) / .18), ease((t - .50 - late) / .08)
+            if t <= .08 + late or off >= 1.:
+                continue
+            there = beside(t_, middle, yaw, high)
+            share = np.array((on, on, ease((t - .08 - late) / .15)))                  # up first, or the sole would brush the floor
+            way = (1. - share) * np.array(end.feet[t_]) + share * there + (0., .10 * np.sin(np.pi * on), 0.)
+            out.feet[t_] = tuple((1. - off) * way + off * np.array(out.feet[t_]))
+            out.roll[t_] = tuple((1. - off) * np.array((on * toes, on * yaw)) + off * np.array(out.roll[t_]))
+            out.knees[t_] = (.18 * (1. - on), 1. - on, .35 + .65 * on)
+        return out
+    return replace(clip, pose=pose)
+
+
 def GetUp(b, S):
     if S['doze']:
         return replace(StandUp(b, bare(S)), aside=True)

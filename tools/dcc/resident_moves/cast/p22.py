@@ -90,3 +90,6 @@ def Work(b, S):
     k.at(.56, hands_r=Reach(shift=tuple(ready)), hands_l=Reach(shift=tuple(ready)), head=(-6., 0., 0.))
     k.at(.72, back=(9., 0., 0.), head=(10., 0., 0.), hands_r=HOLD, hands_l=HOLD).at(.82, back=(9., 0., 0.), head=(10., 0., 0.))
     return plumb(Clip('Work', 174, k.pose, loop=True))
+
+
+def LieDown(b, S): return m.swept(b, S, m.LieDown(b, S))        # noqa: E704

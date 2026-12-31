@@ -4,6 +4,7 @@
 
 Prints every pair whose worst joint differs by more than the limit in millimetres, or 12 degrees. The game blends over a
 fifth of a second, which hides a breath but no jump. Loops are entered and left at any time, so their own sway counts too.
+At a meal the hands go up to the bowl, so there only the shift of the cloth is compared, and from every frame of a seated loop.
 """
 import argparse
 import json
@@ -19,8 +20,19 @@ CHAIN = (('SitDown', 'Sit'), ('Sit', 'StandUp'), ('SitDownBare', 'SitBare'), ('S
          ('Sleep', 'GetUp'), ('GetUp', 'SitBare'), ('TakeOff', 'Rest'), ('Rest', 'PutOn'), ('Rest', 'PickUp'), ('PutDown', 'Rest'), ('Rest', 'SitDownBare'),
          ('StandUpBare', 'Rest'))
 DOZE = (('Rest', 'LieDown'), ('LieDown', 'Sleep'), ('Sleep', 'GetUp'), ('GetUp', 'Rest'))
+MEAL = (('SitDownBare', 'Eat'),)
+ANYWHERE = (('SitBare', 'Eat'), ('Eat', 'SitBare'), ('Eat', 'StandUpBare'), ('SitBare', 'StandUpBare'), ('Sit', 'StandUp'))        # left at any moment
 STANCE = ('SitDown', 'TakeOff', 'DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut', 'Salute', 'StumbleF', 'StumbleB', 'StumbleL', 'StumbleR', 'Work')      # begin in the stance
 BACK = ('StandUp', 'PutOn', 'DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut', 'Salute', 'StumbleF', 'StumbleB', 'StumbleL', 'StumbleR')                 # and end in it
+
+
+def cloth_apart(person, a, c):
+    """The same for how far cloth has shifted from where the body alone would carry it."""
+    rig, new = person.rig, np.arange(person.bones, len(person.rig.names))
+    by = lambda w, k: np.einsum('nij,nj->ni', w[k][:, :3, :3], rig.head[new]) + w[k][:, :3, 3]
+    shift = lambda w: by(w, new) - by(w, np.array(rig.parent)[new])
+    far = np.linalg.norm(shift(a) - shift(c), axis=1)
+    return 1000. * far.max(), rig.names[new[int(far.argmax())]], 0., 'cloth'
 
 
 def apart(person, a, c):
@@ -50,6 +62,9 @@ def one(job):
     rows = []
     for a, c in pairs(i):
         rows.append((i, f'{a} > {c}', *apart(person, clip(a)[-1], clip(c)[0])))
+    if not body:
+        rows += [(i, f'{a} > {c}', *cloth_apart(person, clip(a)[-1], clip(c)[0])) for a, c in MEAL]
+        rows += [(i, f'{a} anywhere > {c}', *max((cloth_apart(person, w, clip(c)[0]) for w in clip(a)), key=lambda r: r[0])) for a, c in ANYWHERE]
     rows += [(i, f'stance > {n}', *apart(person, stance, clip(n)[0])) for n in STANCE]
     rows += [(i, f'{n} > stance', *apart(person, clip(n)[-1], stance)) for n in BACK]
     return rows

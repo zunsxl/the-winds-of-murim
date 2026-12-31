@@ -81,6 +81,11 @@ public:
 	{
 		return Facts;
 	}
+	/** The hand for doors. The other one keeps what it holds. */
+	bool OpensWithLeft() const
+	{
+		return !Facts.bRightHand;
+	}
 	const FMurimResidentMoveModel& GetMoves() const
 	{
 		return Moves;
