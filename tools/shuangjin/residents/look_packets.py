@@ -146,14 +146,15 @@ def layout(frames, ids, heads, light, full):
     # Use the spare row on sheet 08 for two details or the escort's hip.
     for k in range(0, len(ids), 2):
         rows = [figure(frames[i]) for i in ids[k:k + 2]]
-        if len(rows) == 1 and model == 1:
-            rows.append([(frames[i]["epic", "portrait", "night"], 990, 1080) for i in looks.PORTER_NIGHT])
-        elif len(rows) == 1 and loads:
-            rows.append(loads)
-            loads = []
-        elif len(rows) == 1 and wear:
-            rows.append(wear)
-            wear = []
+        if len(rows) == 1:
+            if model == 1:
+                rows.append([(frames[i]["epic", "portrait", "night"], 990, 1080) for i in looks.PORTER_NIGHT])
+            elif loads:
+                rows.append(loads)
+                loads = []
+            elif wear:
+                rows.append(wear)
+                wear = []
         yield f"{1 + k // 2:02d}", rows
 
     yield "a", [[panel(row, "portrait", 660, 1200) for row in heads],
