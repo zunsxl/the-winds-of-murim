@@ -95,6 +95,12 @@ public:
 	double DoorTurnDeg(const AMurimResidentActor& Person, const AMurimDoorActor& Door) const;
 	/** The eight corners of the bundle where it is now, in the world. Empty without one. */
 	static TArray<FVector, TInlineAllocator<8>> BundleCornersCm(const AMurimResidentActor& Person);
+	/** The same for what they hold of their own in that hand. */
+	static TArray<FVector, TInlineAllocator<8>> OwnCornersCm(const AMurimResidentActor& Person, bool bLeftHand);
+	/** Whatever is before the body and goes further than the hand on a leaf: the bundle, or a tray. */
+	static TArray<FVector, TInlineAllocator<8>> WideCornersCm(const AMurimResidentActor& Person);
+	/** They turn one side to a leaf, or what they hold would go through it. */
+	static bool StandsSideways(const AMurimResidentActor& Person);
 	/** A hand is out, on a leaf or on its way back from it. */
 	bool IsAtDoor(const AMurimResidentActor& Person) const;
 	/** Still on its way to the leaf or on it. A stumble or CancelReach ends that. */

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
 #include "Components/BoxComponent.h"
+#include "StaticMeshResources.h"
 #include "Tests/Runtime/MurimResidentTestFeet.h"
 #include "Tests/Runtime/MurimResidentTestWalk.h"
 
@@ -447,6 +448,29 @@ double LeafToBody(const AMurimDoorActor& Door, const AMurimResidentActor& Person
 }
 } // namespace MurimResidentFeet
 
+namespace MurimResidentFeet
+{
+/** Every point of what they hold of their own in that hand, where the body draws it now. */
+TArray<FVector> OwnPointsCm(const AMurimResidentActor& Person, bool bLeftHand, const FTransform* Joint = nullptr)
+{
+	TArray<FVector> Out;
+	const UStaticMeshComponent* Piece =
+	    Person.GetThing(bLeftHand ? EMurimResidentThing::Left : EMurimResidentThing::Right);
+	if (Piece && !Person.GetMoves().HasThingsOff() && Piece->GetStaticMesh()->GetRenderData())
+	{
+		const FName Hand = bLeftHand ? TEXT("hand_l") : TEXT("hand_r");
+		const FTransform Place = Person.UnbindOf(Hand) * (Joint ? *Joint : Person.GetMesh()->GetSocketTransform(Hand));
+		const FPositionVertexBuffer& Points =
+		    Piece->GetStaticMesh()->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+		for (uint32 Index = 0; Index < Points.GetNumVertices(); ++Index)
+		{
+			Out.Add(Place.TransformPosition(FVector(Points.VertexPosition(Index))));
+		}
+	}
+	return Out;
+}
+} // namespace MurimResidentFeet
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentHandTest, "MurimGame.Runtime.Residents.T_ENG_82_HandOnTheDoor",
                                  MurimResidentFeet::Flags)
 bool FMurimResidentHandTest::RunTest(const FString&)
@@ -477,6 +501,9 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 	int32 ByHand = 0;
 	int32 WithBundle = 0;
 	double LeastBundle = 1.0e9;
+	double LeastOwn = 1.0e9;
+	int32 WithTray = 0;
+	TMap<int32, double> Touching; // Smaller things in the other hand that reach the leaf, by person
 	double Closest = 1.0e9;
 	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
 	{
@@ -514,6 +541,7 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				}
 				bool bHeld = false;    // Whoever has a load of their own sets the bundle down before they walk off
 				double Bundle = 1.0e9; // From its nearest corner to the leaf, as that begins to move
+				double Own = 1.0e9;
 				double Nearest = 1.0e9;
 				FString Hands;
 				FString Aim;
@@ -593,6 +621,10 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 						bHand = true;
 						const FVector Off = Door->LeafNormal(Person.GetActorLocation(), bLeft, Turned);
 						const FVector Leaf = Door->PalmOnLeaf(Person.GetActorLocation(), bLeft, 110.0, 0.0, Turned);
+						for (const FVector& Corner : OwnPointsCm(Person, !bLeft))
+						{
+							Own = FMath::Min(Own, ((Corner - Leaf) | Off) + AMurimDoorActor::PalmCm);
+						}
 						for (const FVector& Corner : UMurimResidentMoveSubsystem::BundleCornersCm(Person))
 						{
 							bHeld = Person.GetMoves().HoldsBundle();
@@ -615,6 +647,18 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s holds the bundle %.1f cm off the leaf"), Id,
 				                         *Door->GetDoorId(), *From, Bundle),
 				         !bHeld || (Bundle > 0.0 && Bundle < 1.0e8));
+				// The hand on the leaf takes along what it holds. The other one keeps a tray or a ledger out of it.
+				const bool bWide =
+				    UMurimResidentMoveSubsystem::StandsSideways(Person) && !Person.GetMoves().HoldsBundle();
+				WithTray += bWide ? 1 : 0;
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s holds a thing of their own %.1f cm off the leaf"),
+				                         Id, *Door->GetDoorId(), *From, Own),
+				         !bWide || Own > 0.0);
+				if (Own <= 0.0)
+				{
+					Touching.FindOrAdd(Id) = FMath::Min(Touching.FindOrAdd(Id), Own);
+				}
+				LeastOwn = bWide ? FMath::Min(LeastOwn, Own) : LeastOwn;
 				LeastBundle = FMath::Min(LeastBundle, Bundle);
 				ByHand += bAsked && bHand ? 1 : 0;
 				WithBundle += bHeld ? 1 : 0;
@@ -636,6 +680,14 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 	    FString::Printf(TEXT("T-ENG-82 %d of %d doors opened by hand, %d of them with a bundle, that at least %.1f cm "
 	                         "and the leaf %.1f cm off"),
 	                    ByHand, Checked, WithBundle, LeastBundle, Closest));
+	AddInfo(FString::Printf(TEXT("T-ENG-82 %d times past a leaf with a tray or a ledger, at least %.1f cm off it"),
+	                        WithTray, LeastOwn));
+	for (const auto& Pair : Touching)
+	{
+		AddInfo(FString::Printf(TEXT("T-ENG-82 the thing in the other hand of %d goes up to %.1f cm into a leaf"),
+		                        Pair.Key, -Pair.Value));
+	}
+	TestTrue(TEXT("T-ENG-82 somebody holds a tray"), WithTray > 0);
 	return !HasAnyErrors();
 }
 

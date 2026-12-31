@@ -52,6 +52,8 @@ public:
 		return UnposedSec < 0.25 || UnposedFrames <= 2; // One long frame of somebody in view is no absence
 	}
 	double GetPointingYawDeg(EMurimResidentMove Move) const;
+	/** Where a clip has a joint, in the space of the mesh. */
+	bool ReadJoint(EMurimResidentMove Move, FName Name, double Share01, FTransform& Out) const;
 	/** Back to the delivered stance and walk. */
 	void ForgetClips();
 	void ForgetClip(EMurimResidentMove Move);

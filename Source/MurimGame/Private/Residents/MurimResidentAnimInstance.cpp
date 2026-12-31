@@ -203,6 +203,19 @@ double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLef
 	return Left > 0.0 ? Shoulder.X + FMath::Sqrt(Left) : OutOfReachCm;
 }
 
+bool UMurimResidentAnimInstance::ReadJoint(EMurimResidentMove Move, FName Name, double Share01, FTransform& Out) const
+{
+	const FMurimResidentClip* Clip = Player->Find(Move);
+	const USkeleton* Skeleton = Clip ? Clip->Sequence->GetSkeleton() : nullptr;
+	const int32 Joint = Skeleton ? Skeleton->GetReferenceSkeleton().FindBoneIndex(Name) : INDEX_NONE;
+	if (Joint == INDEX_NONE)
+	{
+		return false;
+	}
+	Out = FMurimResidentRig::SampleJoint(*Clip->Sequence, Joint, Share01 * Clip->LengthSec);
+	return true;
+}
+
 double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) const
 {
 	FVector Hands[2];

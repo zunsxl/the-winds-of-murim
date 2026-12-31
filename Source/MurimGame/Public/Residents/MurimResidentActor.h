@@ -75,6 +75,8 @@ public:
 	void LearnMoves(const FMurimResidentMoves& InMoves);
 	/** Loads load, tools and shared things once, before they are first needed. */
 	void PrepareThings();
+	/** From this joint back to where things of their own were cut from the whole person. */
+	FTransform UnbindOf(FName Joint) const;
 	const FMurimResidentMoves& GetMoveFacts() const
 	{
 		return Facts;

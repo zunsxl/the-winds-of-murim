@@ -453,6 +453,10 @@ bool FMurimResidentHeightsTest::RunTest(const FString&)
 				Spec.HingeSign = Hinge;
 				auto* Door = Game.Stage.Street.World->SpawnActor<AMurimDoorActor>();
 				Door->InitializeFromSpec(Spec);
+				// The routes turn whoever holds a tray side on to the leaf before the hand goes out.
+				Game.Person->PrepareThings();
+				Game.Person->SetActorRotation(FRotator(0.0, Bodies.DoorTurnDeg(*Game.Person, *Door), 0.0));
+				Game.Run(0.6);
 				const double Sec = Bodies.UseDoor(Game.Person, Door);
 				Game.Run(Sec);
 				double Late = 0.0;

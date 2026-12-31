@@ -872,7 +872,7 @@ bool UMurimResidentNavigationSubsystem::TurnsBack(const AMurimResidentActor& Wal
 		return false;
 	}
 	Walk.TurnBackSec += Walk.Door->GetDoorModel().IsFullyOpen() ? Seconds : 0.0;
-	const bool bTurns = Walker.GetMoves().HoldsBundle() && FMath::Abs(TurnLeftDeg) > FacesDeg;
+	const bool bTurns = UMurimResidentMoveSubsystem::StandsSideways(Walker) && FMath::Abs(TurnLeftDeg) > FacesDeg;
 	return bTurns || (Anim && Anim->IsPosed() && !Anim->GetPlayer().GetSteps().IsSettled());
 }
 
@@ -882,7 +882,8 @@ FVector UMurimResidentNavigationSubsystem::HeadingAtDoor(const AMurimResidentAct
 {
 	const auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
 	const bool bNear = Bodies && (bDoorAhead || Bodies->IsAtDoor(Walker));
-	const AMurimDoorActor* Door = bNear && Walker.GetMoves().HoldsBundle() ? DoorOf(Walk.Legs[Walk.Next]) : nullptr;
+	const AMurimDoorActor* Door =
+	    bNear && UMurimResidentMoveSubsystem::StandsSideways(Walker) ? DoorOf(Walk.Legs[Walk.Next]) : nullptr;
 	bSideways = Door != nullptr;
 	if (!Door)
 	{
@@ -909,6 +910,10 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 	}
 	const FLeg& Leg = Walk.Legs[Walk.Next];
 	const bool bDoorAhead = !Walk.Door.IsValid() && !Walk.Passing.IsSet() && OpensLater(Leg);
+	if (bDoorAhead)
+	{
+		Walker.PrepareThings(); // How they stand before a leaf depends on what they hold
+	}
 	bool bSideways = false;
 	const FVector Heading = HeadingAtDoor(Walker, Walk, bDoorAhead, bSideways);
 	FRotator Facing;

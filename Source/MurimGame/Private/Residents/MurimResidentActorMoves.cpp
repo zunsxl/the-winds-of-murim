@@ -108,6 +108,12 @@ void AMurimResidentActor::PrepareThings()
 	}
 }
 
+FTransform AMurimResidentActor::UnbindOf(FName Joint) const
+{
+	const USkeletalMesh* Shape = Mesh->GetSkeletalMeshAsset();
+	return Shape ? MurimResidentActorMoves::BindOf(*Shape, Joint).Inverse() : FTransform::Identity;
+}
+
 void AMurimResidentActor::WarnOfMissing(const TArray<FString>& Missing) const
 {
 	UE_LOG(LogMurimGame, Warning, TEXT("%s goes without these moves: %s"), *FMurimResidentsConfig::NameOf(Resident.Id),

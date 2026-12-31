@@ -235,10 +235,10 @@ void UMurimResidentMoveSubsystem::LeanIn(const AMurimResidentActor& Person, FErr
 	// Somebody who stoops has the head far ahead of the shoulders. It stays clear of the leaf, whatever the arm lacks.
 	double Gap = FMath::Min((Palm - Mesh.GetBoneLocation(TEXT("head")) - Coming) | Ahead,
 	                        (Palm - Mesh.GetBoneLocation(TEXT("spine_05")) - Coming) | Ahead);
-	for (const FVector& Corner : BundleCornersCm(Person))
+	for (const FVector& Corner : WideCornersCm(Person))
 	{
 		// It may touch the leaf but not go into it.
-		Gap = Person.GetMoves().HoldsBundle() ? FMath::Min(Gap, HeadGapCm + ((Palm - Corner - Coming) | Ahead)) : Gap;
+		Gap = FMath::Min(Gap, HeadGapCm + ((Palm - Corner - Coming) | Ahead));
 	}
 	const double More =
 	    FMath::Min(FMath::Clamp(Lacks, 0.0, FMath::Max(0.0, Errand.RoomCm - Errand.LeanCm)), Gap - HeadGapCm);
