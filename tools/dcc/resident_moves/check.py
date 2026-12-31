@@ -20,7 +20,7 @@ Feet and joints always use every frame, because they cost nothing.
 | grasp | A thing moves and no hand is within 30 mm of it. Broom and bundle need both hands |
 | joint | An elbow or knee bent the wrong way, a neck beyond its range, a jump between frames |
 
-Only these decide whether a clip passes. The measures below find places, and each says "fault" or "view": a fault is one that a cut, hole or blotch in the
+Only these decide whether a clip passes. A cut, hole or blotch that is gone within 0.15 s counts only from twice its limit. The measures below find places, and each says "fault" or "view": a fault is one that a cut, hole or blotch in the
 same frame and spot of the screen shows. They stay in the report as warnings.
 
 | Raw measure | What it finds |
@@ -34,7 +34,12 @@ Limits, with the reasons, are in LIMITS, check_cut.py and check_solids.py. check
 or a sleeve one of the two surfaces ends, where they cut each other both go on. "seen" keeps the rule of check_seen.py: cloth up to 12 mm behind, 9 mm from
 the edge of the cloth, and all of the patch that hangs together with it. What the delivered stance and walk already show of the same two layers is allowed.
 
-Weak points. Lines between two things that already cut each other in the delivered walk count only when they are half as long again, so an old fault can
+How far to trust it. Judged by eye without knowing the answer, on 155 places that also served to make the rules: 36 of 38 faults found, 57 of 78 harmless
+places called so, 39 left open. On 28 fresh ones: every fault that lasts (5), none of three that show for 0.1 s, 8 of 12 harmless places called so. Look at
+--pictures before curing one.
+
+Weak points. The inside of a cloth is sometimes taken for its outer side (the edge of the hide apron of 03), and a hem band that dips into its own sleeve
+draws a line. Lines between two things that already cut each other in the delivered walk count only when they are half as long again, so an old fault can
 hide a new one. A flap that lies over a hand with its own edge draws no line. Dark folds in dark cloth count less, by the colours of the preview and not of
 the game's light. Hair and small trims only stand in front of things. Cloth deeper than 7 cm behind other cloth is trusted only through its points nearer
 to it. A door is measured only if moves.json gives it as "solids". Unreal's own part (foot lock, aim of a hand at the real door, other seat heights) is not
@@ -118,7 +123,7 @@ def ready(person):
     return person.checked
 
 
-MEASURE = 'cut 5'                                          # change this when patches, depths, check_cut.lines() or cuts() measure otherwise, so that the kept references are renewed
+MEASURE = 'cut 8'                                          # change this when patches, depths, check_cut.lines() or cuts() measure otherwise, so that the kept references are renewed
 
 
 class Reference:
@@ -143,7 +148,9 @@ class Reference:
                     self.lines, self.hole = {tuple(k): v for k, v in json.loads(str(kept['lines']))}, float(kept['hole'])
                     return
         if len(person.rig.names) > getattr(person, 'bones', 999):              # the delivered walk knows no cloth joints
-            bare = ready(Person(person.i, cloth=False))
+            bare = Person(person.i, cloth=False)
+            bare.parts['Body'].v = person.parts['Body'].v.copy()                # hidden.py shrinks what nobody sees there either
+            bare = ready(bare)
             self.allowed, self.usual, self.joints, self.lines, self.hole = bare.allowed, bare.usual, bare.joints, bare.lines, bare.hole
             return
         walk, _ = check_walk.walk(person, self.PHASES)
@@ -417,11 +424,14 @@ def give(kind, along):
     return np.where(kind == 'upper', upper - 20. * along, limit)
 
 
-def look_inside(scene, frame):
-    deep, near = scene.depths()
+def look_inside(scene, frame, drawn=True):
+    """drawn: leave out what the surfaces hide by stepping apart. Without it, the plain depth, which check_cut.py asks for where it already sees a line."""
+    if getattr(scene, 'kept_depths', (None,))[0] != id(scene.world):
+        scene.kept_depths = id(scene.world), scene.depths()
+    deep, near = scene.kept_depths[1]
     level = scene.level[scene.tri].mean(axis=1)
     # What went in no deeper than the surfaces step apart is not seen. Half of it, because one looks along the cloth as well.
-    much = deep - scene.usual - SHOWN * under.STEP * np.clip(level[scene.goals[near]] - level[scene.of], 0., None)
+    much = deep - scene.usual - drawn * SHOWN * under.STEP * np.clip(level[scene.goals[near]] - level[scene.of], 0., None)
     out = []
     limit = scene.limit
     bad = np.flatnonzero(much > limit)
@@ -538,10 +548,11 @@ def check_clip(person, clip, every=3, pictures=None, checks=('feet', 'seen', 'in
     until = dict(zip(frames, [*frames[1:], count if clip.loop else count - 1]))      # a frame stands for the time to the next one that was measured
     for f in rows:
         f['shown_s'] = round(sum(max(until.get(k, k + 1) - k, 1) for k in f['frames']) / 30., 2)
-    flash = [f for f in rows if f['check'] in check_cut.SHOWN and f['shown_s'] < check_cut.BRIEF and f['size'] < 2. * f['limit'] and count > 1]
+        f['far'] = check_cut.far(f, [g for g in raw if g['check'] == 'seen'])
+    flash = [f for f in rows if f['check'] in check_cut.SHOWN and f['shown_s'] < check_cut.BRIEF and f['size'] < max(check_cut.LONG, f['limit']) and count > 1]
     rows = [f for f in rows if not any(f is g for g in flash)]
     warnings += [{**f, 'verdict': 'view'} for f in flash]
-    out = {'id': person.i, 'key': person.key, 'move': clip.name, 'passed': not rows, 'findings': [{**r} for r in rows], 'warnings': warnings,
+    out = {'id': person.i, 'key': person.key, 'move': clip.name, 'passed': not rows, 'passed_far': not any(f['far'] or f['check'] not in check_cut.SHOWN for f in rows), 'findings': [{**r} for r in rows], 'warnings': warnings,
            'notes': notes, 'frames': count, 'measured': len(frames), 'stretch_percent': round(stretch, 3)}
     if pictures and scenes:
         import check_pictures
@@ -563,7 +574,7 @@ def posed(reference, clip, frames, checks, scenes):
         watch = check_cut.Watch(scene)
         if 'seen' in checks:
             found += look_seen(scene, k, reference.allowed, watch.gather)
-            found += watch.faults(k, deep, reference.lines, reference.hole)
+            found += watch.faults(k, look_inside(scene, k, False) if 'inside' in checks else [], reference.lines, reference.hole)
         if 'inside' in checks:
             found += deep + look_grasp(scene, k)
         if 'seat' in checks and clip.solids:

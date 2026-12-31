@@ -9,7 +9,7 @@
   {
    "id": 1,
    "key": "Porter",
-   "mesh": "ce6c2232ceb65188500e4c531974228260768ac09e932f2f290ca4e8a89f648a",
+   "mesh": "f17d84f1b3c7653da509e978cf89cef01c2802fba2411308fdd4010a1cadec41",
    "levels": [
     {
      "points": 113612,
@@ -34,7 +34,7 @@
   {
    "id": 2,
    "key": "Pilot",
-   "mesh": "eceddb0d0429886f5118418e56a5e342b3a74ad5b595a6d86b2aeec786d29c47",
+   "mesh": "05bbf4471e168b19833598c446b2c12b2a97b33bf90f257e8d060f30ee0bf80c",
    "levels": [
     {
      "points": 130402,
@@ -59,7 +59,7 @@
   {
    "id": 3,
    "key": "Shipwright",
-   "mesh": "5424f3661beae3d34efbf82298bd308ac047a087108478b6ee7111b0e50a95fe",
+   "mesh": "7ad7820ee1a5886a7ed1716b4e8c9f6598f51becb1b1e518467715e12ca72851",
    "levels": [
     {
      "points": 112850,
@@ -84,7 +84,7 @@
   {
    "id": 4,
    "key": "Runner",
-   "mesh": "5ba0f8056b54dde722a324a6ba13b9d43141dae2afbf0354972cb941b058e79e",
+   "mesh": "820e2c21a476119eb91b46fb2083a06124b14e1b48090ec4b02f65e46503a1a0",
    "levels": [
     {
      "points": 129285,
@@ -109,7 +109,7 @@
   {
    "id": 5,
    "key": "TeaFactor",
-   "mesh": "8e5f9638d1578f1ab7f5841164d429df6fdbddd495629a8a40b9a7cff94a2cbc",
+   "mesh": "5c8d0da5111654a81fe24d0e2e03f3c36846e4c0e2440249f22e636bd4212a94",
    "levels": [
     {
      "points": 123718,
@@ -134,7 +134,7 @@
   {
    "id": 6,
    "key": "FishSeller",
-   "mesh": "d0743540f6b2d34905233b706c0e4138a68174968f36c88926d45f0451908699",
+   "mesh": "d18841b23bf7c60217611877cdc29ee8c0324b2596bf12e89a1f9d93a7c66377",
    "levels": [
     {
      "points": 132478,
@@ -159,7 +159,7 @@
   {
    "id": 7,
    "key": "Dyer",
-   "mesh": "ff82b2cb6b2027f3bf9bd1adbae6088b44281f568e79e967c7f53c120b1c2894",
+   "mesh": "cabd636bcf8b871fae03ebba6887728dcc8a898d5e91cfc0d0a09f262f1b715a",
    "levels": [
     {
      "points": 125014,
@@ -184,7 +184,7 @@
   {
    "id": 8,
    "key": "Cook",
-   "mesh": "e67ffbd9d34506a64c601feacc0a0034ba52806906febdf61dd34f5cfc7b39c6",
+   "mesh": "274652ddedf31028c6571321df8fd47c71f6119d41db92e03800c187c30dd85a",
    "levels": [
     {
      "points": 125683,
@@ -209,7 +209,7 @@
   {
    "id": 9,
    "key": "Inspector",
-   "mesh": "e3a03514c47ffefee581781528a2eabd054ab8011bf3a0011ff68167e6ea84eb",
+   "mesh": "fb3fb072325a2333e3c0f2d1033ebfd8a966f9c5b2610ac6c42f4e9351fdfd31",
    "levels": [
     {
      "points": 96185,
@@ -234,7 +234,7 @@
   {
    "id": 10,
    "key": "Scribe",
-   "mesh": "1ad5754b0e4e1e5dbb7cd3581451a856c77cc79add039bedd6d75840ac5c7a1c",
+   "mesh": "41d68d63a499e92298e93c2e9419c9cbd8eb4c6a218856412e38ec1d8457fe87",
    "levels": [
     {
      "points": 139469,
@@ -259,7 +259,7 @@
   {
    "id": 11,
    "key": "Constable",
-   "mesh": "02ec4e47a8eb7e3757fdfc0b1cb373c0ce9f522a9d84ba96d7ca9c0819d059b2",
+   "mesh": "b2528c858112a8d398d7d1948ddc0f61c7731da3580560c64da59e6be0f69df1",
    "levels": [
     {
      "points": 97249,
@@ -284,7 +284,7 @@
   {
    "id": 12,
    "key": "Broker",
-   "mesh": "133094a5071a14763668b7758b4bc6d2cf742b8eeec08b87e263a678b9d4137f",
+   "mesh": "cf60e7ae94257db5f1b3a085d64f44ef9b4c0f366457bc2cec4e00ed08ba5a25",
    "levels": [
     {
      "points": 146913,
@@ -309,7 +309,7 @@
   {
    "id": 13,
    "key": "TeaHost",
-   "mesh": "1444dd6f06a7e351ea887c3318bb4e54e39c1ce1db11551ea8308814799f955a",
+   "mesh": "db3a73f5375365cdb3373fb03eb3e65b115db400831890fdfa6da2f6fffab3a5",
    "levels": [
     {
      "points": 130774,
@@ -334,7 +334,7 @@
   {
    "id": 14,
    "key": "LanternMaker",
-   "mesh": "7f721f4782d9c95eadd750e022a80b472cb8ecd8d3426eb729b0683e63156f2c",
+   "mesh": "c5ecbe9645cf53b639bdc174952382194970b1a7c4f6e641e6dea3470e193e14",
    "levels": [
     {
      "points": 133195,
@@ -359,7 +359,7 @@
   {
    "id": 15,
    "key": "Instructor",
-   "mesh": "85d598863cca5a1cf78d39f54b8ef72818ba20cabec67b0bce58af7f32e19e56",
+   "mesh": "611fbff13f6e5ad2e59635ef37fa3765e6e883d1868fd356def5b718c9beb687",
    "levels": [
     {
      "points": 115233,
@@ -384,7 +384,7 @@
   {
    "id": 16,
    "key": "Escort",
-   "mesh": "052fa307d1a8d9e366155dbdc75f839825a393685f91bf67263e542f05412aa1",
+   "mesh": "f1f36ec17dd88d2e3efb36b2f3c3056b2376057175428e87db8e89b9b39a9604",
    "levels": [
     {
      "points": 148205,
@@ -409,7 +409,7 @@
   {
    "id": 17,
    "key": "Orchard",
-   "mesh": "fc6b5cdfdd96197c2cf36f245ad2ece2990027a8ff5ea361c693d085cb3f14e2",
+   "mesh": "e7e1d7a57da56f28d046144cc57601adbdf58d038a7099b017a782487dac199e",
    "levels": [
     {
      "points": 134694,
@@ -434,7 +434,7 @@
   {
    "id": 18,
    "key": "Weaver",
-   "mesh": "26a44552a3f0e65589ae09e94c7bf28b76f76b2e826b50fe94462e8f9932f7e2",
+   "mesh": "08de202317bf7cfda34158ddcebb5e1b70d2d753f387ad335e8dd11b41bd51a0",
    "levels": [
     {
      "points": 133680,
@@ -459,7 +459,7 @@
   {
    "id": 19,
    "key": "Mender",
-   "mesh": "733f1f4424c03ab7bc087c1d8c309eb5157042080275de0aa616b74ea85da2c2",
+   "mesh": "552ec9cf32a48f51b713756f9abed572e652d609ff6355b17a29c3255242e959",
    "levels": [
     {
      "points": 133113,
@@ -484,7 +484,7 @@
   {
    "id": 20,
    "key": "WaterCarrier",
-   "mesh": "97f814311263516f1b48ea8bf817112630bbcb3462b526c4248b60dd3faa8737",
+   "mesh": "ad7710573dacc113795cb03891b10a19d0305adf11e78b94478bcd0cea1facc1",
    "levels": [
     {
      "points": 127899,
@@ -509,7 +509,7 @@
   {
    "id": 21,
    "key": "Florist",
-   "mesh": "e6d3e7fbd1d27f8d19e5c30099e7009fcb3ec8c55bb4de48db592c88ff632cd4",
+   "mesh": "2320095c74a7905b76a870bdc1d040088fe6ff1e366a6def215b57f3f11c4a08",
    "levels": [
     {
      "points": 134521,
@@ -534,7 +534,7 @@
   {
    "id": 22,
    "key": "Attendant",
-   "mesh": "bba4f17841b63b7019c57fd0b78e99ca43c9653d2f925ab9a419905df4feaef5",
+   "mesh": "089bd43902afe505981cd4286e54d3c4d2a57616c665dbc1f07f163247435797",
    "levels": [
     {
      "points": 148176,
@@ -559,7 +559,7 @@
   {
    "id": 23,
    "key": "SignalKeeper",
-   "mesh": "cb3f9f4827f8f2f6490eee0f3d0fdf5bcdc88df19ef585d0d89b53ef5f5c49cb",
+   "mesh": "1d97ed5801b34b37a40055db25bfda26780747125ea3c9097a84c005e498ff64",
    "levels": [
     {
      "points": 130150,
@@ -584,7 +584,7 @@
   {
    "id": 24,
    "key": "Watchman",
-   "mesh": "59a2d712a271ab2932c8ce7156977ea6687dac738e91f02383f39bca4a3a472d",
+   "mesh": "9d1659e5ecf095103f298b145d6cba582d21cb3bf067c05d49e0a6ebe2ffb4ab",
    "levels": [
     {
      "points": 217077,

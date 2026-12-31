@@ -47,7 +47,7 @@ After new levels run `python tools/dcc/resident_moves/under.py` and `python tool
 
 ## Cloth joints
 
-Whoever has a design in `Staging/Characters/Residents/Cloth` gets more joints below the waist ([CLOTH.md](../../dcc/resident_moves/CLOTH.md)). Each hangs on a delivered joint and takes over a share of what that one carried. **At rest every point is where it was delivered, in every pose**, so the delivered `Idle` and `Walk`, the rules and the tables above stay as they are. Only the other moves have tracks for these joints.
+Whoever has a design in `Staging/Characters/Residents/Cloth` gets more joints for what hangs ([CLOTH.md](../../dcc/resident_moves/CLOTH.md)). Each hangs on a delivered joint and takes over a share of what that one carried. **At rest every point is where it was delivered, in every pose**, so the delivered `Idle` and `Walk`, the rules and the tables above stay as they are. Only the other moves have tracks for these joints.
 
 The delivered FBX files stay untouched. [cloth_rig.py](../../dcc/resident_moves/cloth_rig.py) copies them to `Saved/ResidentMoves/rigged` byte for byte, except for the new joints and the weights of the points that the design names, and `import_residents.py` takes those copies. It replaces the mesh and its skeleton only. Clips, instances and things of the same folder stay. These people have up to eight joints a point and keep the weights in 16 bits: with the usual 8 a skirt was up to 3.4 mm off.
 

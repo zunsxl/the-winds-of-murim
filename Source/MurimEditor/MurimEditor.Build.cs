@@ -35,6 +35,8 @@ public class MurimEditor : ModuleRules
                 "Slate",
                 "SlateCore",
                 "InputCore",
+                "MovieScene",
+                "MovieSceneTracks",
                 "NiagaraCore"
             }
         );

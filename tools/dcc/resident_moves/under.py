@@ -41,7 +41,7 @@ ORDER = {
     9: 'case:0 belt|sash:1 coat (front|back):2.4 coat:2 LEG:4',
     10: 'cord|knot|writing:0 sash:1 vest:2 skirt|sleeve|neckband:3 LEG:4',
     11: 'saber|cord|hide yoke:0 belt|plate|stud:1 coat side:2.4 coat|waist cloth|vent:2 linen|neckband:3 LEG:4',
-    12: 'cord:0 sash:1 under:3.5 (band|facing|gold|line):2 robe|sleeve|wrist:2.2 LEG:4',
+    12: 'cord:0 sash:1 under:3.5 (gold|line):2 (band|facing):2.35 robe|sleeve|wrist:2.7 LEG:4',
     13: 'cord|mend:0 waist cloth:1 apron:2 jacket|collar|cuff:3 skirt|sleeve|wrist:4 LEG:5',
     14: 'cross-belt|knot|ring|patch|chest:0 sash:1 apron:2 coat|sleeve:3 linen|neckband:4 LEG:4',
     15: 'knot|darn:0 sash:1 coat|sleeve:2 LEG:3',
@@ -51,10 +51,12 @@ ORDER = {
     19: 'knot|patch|chest|shoulder:0 sash:1 apron|cloth:2 jacket|collar:3 under:4 LEG:5',
     20: 'barrel|rope|knot|pad:0 sash:1 tail|shirt:2 LEG:3',
     21: 'knot:0 sash:1 jacket|sleeve|collar:2 over apron:3 under apron:4 skirt:5 LEG:6',
-    22: 'knot|loop:0 sash:1 under:3.5 (band|facing|gold|line):2 robe|sleeve|wrist|collar:2.2 LEG:4',
+    22: 'knot|loop:0 sash:1 under:3.5 (gold|line):2 (band|facing):2.35 robe|sleeve|wrist|collar:2.7 LEG:4',
     23: 'cape|horn|rack|ring:0 belt:1 waist cloth|smock|sleeve:2 LEG:3',
     24: 'pauldron|strap|knot|ring|cord:0 mantle:.3 tasset|belt|under sash:1 baldric|board|plates|yoke:2 under coat body|under coat gore:3 under coat right front:4.2 under coat left front:4.5 under coat left back:4.8 gore|under coat|neckband:4 coat:3 LEG:5',
 }
+WRAPPED = ()                                               # cloth wound round bare shins
+BELT_FIRST = (2, 3)                                        # tools on the belt stand before jacket and tunic
 TUCKED = (11, 20)                                          # trousers in the boots or bindings
 HEAD = (.14, .28)                                          # metres from the neck and the head between which the step grows
 Z = np.array((0., 0., 1.))
@@ -130,7 +132,7 @@ def levels(figure):
     level = np.zeros(len(x))
     main = cloth & ~soft & (arm < .5)
     legs = np.isin(figure.limb_names[figure.share.argmax(axis=1)], ('leg_l', 'leg_r', 'foot_l', 'foot_r')) & (group == 'Body')
-    rank[legs] = float(ORDER[figure.person.i].rsplit(':', 1)[1]) - .6      # boots stand before the trousers in them
+    rank[legs] = float(ORDER[figure.person.i].rsplit(':', 1)[1]) - (0. if figure.person.i in WRAPPED else .6)      # boots stand before the trousers in them
     mine = np.flatnonzero(cloth | legs)
     for r in np.unique(rank[main]):                        # outermost first, so that a step counts from where the garment above went to
         there = np.flatnonzero(main & (rank == r))
@@ -165,7 +167,8 @@ def levels(figure):
     level *= np.clip((far - HEAD[0]) / (HEAD[1] - HEAD[0]), 0., 1.)
     level[figure.share[:, list(figure.limb_names).index('head')] * (cloth | (x[:, 2] > neck[2] + .06)) > .5] = 0.
     level *= np.clip((x[:, 2] - FLOOR[0]) / (FLOOR[1] - FLOOR[0]), 0., 1.)
-    return level - HAND * np.maximum(arm, group == 'Held')
+    belt = np.array([n.startswith('Gear belt') and figure.person.i in BELT_FIRST for n in figure.names])[of]
+    return level - HAND * np.maximum(np.maximum(arm, group == 'Held'), belt)
 
 
 def along(figure):

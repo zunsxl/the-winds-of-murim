@@ -3196,6 +3196,12 @@
     "aux_rust_knot_1_02",
     "aux_rust_knot_1_03"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/01.npz",
+    "sha256": "6df1e416caf3e3170eee9462a95b0130e389eccddb191c885721e0b04e3fc95b"
+   },
    "vertices": [
     113612,
     58287,
@@ -3642,6 +3648,12 @@
     "aux_madder_knot_1_01",
     "aux_madder_knot_1_02"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/02.npz",
+    "sha256": "16435d3c9f5ea58f0ee1935e270d817c6869142b5869676b284d3c0604e6e427"
+   },
    "vertices": [
     130402,
     64953,
@@ -4126,6 +4138,12 @@
    "helpers": [
     "aux_sling_knot_1_01"
    ],
+   "cloth": {
+    "joints": 153,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/03.npz",
+    "sha256": "2e904fb94d31fe11a3ac53620a7d4939914cafd4cbcc3c342035085ed529ecdd"
+   },
    "vertices": [
     112850,
     53909,
@@ -4610,6 +4628,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 152,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/04.npz",
+    "sha256": "c894ded0a5d52efd242da5d6b1be3412426457f87d031cf99279f5f2dbb70ec0"
+   },
    "vertices": [
     129285,
     62358,
@@ -5074,6 +5098,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 151,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/05.npz",
+    "sha256": "3b849050affbf2023cadf4ab007f101d4d86ce809ca6feed7611e1a6af4f4bc5"
+   },
    "vertices": [
     123718,
     59402,
@@ -5586,6 +5616,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/06.npz",
+    "sha256": "5b7e1a7624bd1cbe221a222553837ca9d99c4e7e9b3c3e2691d6abb5fcf8f9ef"
+   },
    "vertices": [
     132478,
     72068,
@@ -6030,6 +6066,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/07.npz",
+    "sha256": "2df961e6c559a410c9285951cfbfbf4d340cfb85b20bd4dc14ed16c907db6d27"
+   },
    "vertices": [
     125014,
     62655,
@@ -6506,6 +6548,12 @@
     "aux_sling_knot_1_01",
     "aux_sling_knot_1_02"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/08.npz",
+    "sha256": "bff14b812e1ebe81110aa9aed0ac97c5ff50b49683b35ce45509f3510ed3ebb5"
+   },
    "vertices": [
     125683,
     58706,
@@ -6978,6 +7026,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/09.npz",
+    "sha256": "9d9cd4d17524cf3db44c249f7d966a60d05401b852a4e37882c9797ba47a7579"
+   },
    "vertices": [
     96185,
     48430,
@@ -7462,6 +7516,12 @@
     "aux_sash_cord_1_02",
     "aux_sash_cord_1_03"
    ],
+   "cloth": {
+    "joints": 153,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/10.npz",
+    "sha256": "c9b141853343c9543a155fb0f64ad01471a691bbbb793cab2f75533f44ae041b"
+   },
    "vertices": [
     139469,
     70104,
@@ -8005,6 +8065,12 @@
    "helpers": [
     "aux_gear_a_01"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/11.npz",
+    "sha256": "dd062db92327b9cbe0af1fd531edfcd18cab2a2ec3b327afdebbe6c0b75e406e"
+   },
    "vertices": [
     97249,
     51393,
@@ -8545,6 +8611,12 @@
     "aux_sash_cord_1_02",
     "aux_sash_cord_1_03"
    ],
+   "cloth": {
+    "joints": 151,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/12.npz",
+    "sha256": "92a3b492d5b779c005a10ef557973da3cf54ffd564de167f341e6a00f46e4535"
+   },
    "vertices": [
     146913,
     73426,
@@ -9158,6 +9230,12 @@
     "aux_apron_cord_1_02",
     "aux_apron_cord_1_03"
    ],
+   "cloth": {
+    "joints": 152,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/13.npz",
+    "sha256": "62f8258095ea58f75c6b0b44fba73570cb749e22be9a021e35c013a4f8ee122f"
+   },
    "vertices": [
     130774,
     61780,
@@ -9681,6 +9759,12 @@
     "aux_gear_a_01",
     "aux_cross_belt_1_01"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/14.npz",
+    "sha256": "885e974f735a18e677847a7369acc9a708a842377c868d523361f74c5888c587"
+   },
    "vertices": [
     133195,
     65324,
@@ -10251,6 +10335,12 @@
    "helpers": [
     "aux_gear_a_01"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/15.npz",
+    "sha256": "a1831b21dcbc50870274dfbbad5a1c229b326669be37d3eeecfac70448362dca"
+   },
    "vertices": [
     115233,
     56499,
@@ -10742,6 +10832,12 @@
     "aux_scarf_knot_1_02",
     "aux_scarf_knot_1_03"
    ],
+   "cloth": {
+    "joints": 152,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/16.npz",
+    "sha256": "e7967630d3ef9f4b306188067cb6139a148a260c6ff4a8cb2c54ac9e7c8ab8d0"
+   },
    "vertices": [
     148205,
     70387,
@@ -11283,6 +11379,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/17.npz",
+    "sha256": "d3ff4a7fdcc9dae79883af64950740224ccf1bfaa05f2993f1ca3ebf636ad771"
+   },
    "vertices": [
     134694,
     66546,
@@ -11728,6 +11830,12 @@
    "helpers": [
     "aux_gear_a_01"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/18.npz",
+    "sha256": "c961c6f800df20eb6dc3f21be4bb0da9f2885e547aaa0cc28ffce4874148be9e"
+   },
    "vertices": [
     133680,
     65462,
@@ -12260,6 +12368,12 @@
     "aux_beard_02",
     "aux_gear_a_01"
    ],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/19.npz",
+    "sha256": "8374ada93498b2e0f56f1b8d58f14efeeb69898998472def53b24935a0c3024c"
+   },
    "vertices": [
     133113,
     57549,
@@ -12763,6 +12877,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 150,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/20.npz",
+    "sha256": "2251b13fa2216ca969d4c0e2ac13b4c7b68569109a7592c4ddbdb44d3e393a1c"
+   },
    "vertices": [
     127899,
     61145,
@@ -13257,6 +13377,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 152,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/21.npz",
+    "sha256": "4c5a8185e56e939c5ab4563604cea0587cc8094abaae090784b240ecee05a4cd"
+   },
    "vertices": [
     134521,
     68588,
@@ -13700,6 +13826,12 @@
     "aux_sleeve_r_top_01",
     "aux_gear_a_01"
    ],
+   "cloth": {
+    "joints": 152,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/22.npz",
+    "sha256": "55b2b371d98a3bc6daa6ec65944525e0e58cba375d34332f0349cf49f8a67593"
+   },
    "vertices": [
     148176,
     72502,
@@ -14268,6 +14400,12 @@
    },
    "joints": 89,
    "helpers": [],
+   "cloth": {
+    "joints": 152,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/23.npz",
+    "sha256": "2fbe0fa770e182a279b10220054991f745d3ffc1a36bc842a0042e58e23b13c3"
+   },
    "vertices": [
     130150,
     66201,
@@ -14800,6 +14938,12 @@
     "aux_tasset_r_b_01",
     "aux_tasset_r_c_01"
    ],
+   "cloth": {
+    "joints": 156,
+    "offCm": 1e-05,
+    "design": "Staging/Characters/Residents/Cloth/24.npz",
+    "sha256": "ff6f64218a787e4e7561fde23e0b21fb5c9bf682f4d3b48fdd4410c9c3b5bacb"
+   },
    "vertices": [
     217077,
     105255,

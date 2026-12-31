@@ -79,6 +79,9 @@ class Person:
             for name, q in self.parts.items():
                 old = q.ids, q.w
                 q.ids, q.w = (np.concatenate((k, np.zeros_like(k)), axis=1) for k in old)      # eight influences
+                if f'{name}_v' in data:
+                    q.v[data[f'{name}_which']] = data[f'{name}_v']                          # hidden.py
+                    continue
                 if f'{name}_which' in data:
                     which = data[f'{name}_which']
                     self.delivered[name] = which, old[0][which].copy(), old[1][which].copy()

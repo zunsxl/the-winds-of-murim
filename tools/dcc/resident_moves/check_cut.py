@@ -1,6 +1,7 @@
 """Lines where two surfaces cut each other, as a player sees them. What check.py uses to tell a fault from a view.
 
-    lines(scene, view, middle) -> Lines           every pixel edge at which one drawn surface goes into another
+    lines(posed, who, view, middle, which) -> Lines      every pixel edge at which one drawn surface goes into another
+    Watch(scene).gather(view, middle), then .faults(...)  what of it a player sees as a fault in one frame
 
 A border between two things on the screen is one of three. At the silhouette of a limb, at a hem and at the rim of a sleeve one of the two
 ENDS there: nothing of it goes on beside the border. That is how things look that lie on each other or open to a view. Where they CUT each
@@ -23,9 +24,11 @@ from check_gpu import PIXEL, SIZE
 CLOSE = .012                                               # metres: how far behind each other two surfaces lie one pixel from their common line, both sides together
 HEM, DIP = 6, .06                                          # pixels (1 cm) that both must go on behind each other, and metres that they may lie apart there
 DIPS = .25                                                 # how much of a line counts where they do not
+AT_ONCE = 3000                                             # so many of them come with the first read
+SLOTS = 16                                                 # views whose hollow() is read together
 MANY = 60000                                               # pixel edges a picture may report
 SHOWN = 'cut', 'hole', 'blotch'                            # the checks of this file, all of them faults that a player sees
-BRIEF = .15                                                # seconds: what is gone sooner must be twice as large
+BRIEF, LONG = .2, 120.                                                                                    # seconds and mm: a line that is gone sooner must be so long
 NOBODY = 0xffff                                            # hair, stitches, frays: they cross everything
 
 # The nearest surface behind the front one that belongs to whom the neighbour pixel shows.
@@ -68,11 +71,11 @@ void main(){ uint k = gl_GlobalInvocationID.x; if(k >= total) return; uint x = h
 
 # The inside of the skin, seen where nothing hides it: the body is hollow and open under a skirt.
 HOLLOW = '''#version 460
-layout(std430, binding=9) buffer J { uint many; uint x; uint y; uint z; };
-uniform sampler2D deep;
+layout(std430, binding=9) buffer J { uvec4 sums[]; };
+uniform sampler2D deep; uniform int slot;
 void main(){ if(gl_FrontFacing) discard;
  ivec2 at = ivec2(gl_FragCoord.xy); if(gl_FragCoord.z > texelFetch(deep, at, 0).x + 1e-6) discard;
- atomicAdd(many, 1u); atomicAdd(x, uint(at.x)); atomicAdd(y, uint(at.y)); atomicAdd(z, uint(gl_FragCoord.z * 4096.)); }'''
+ atomicAdd(sums[slot].x, 1u); atomicAdd(sums[slot].y, uint(at.x)); atomicAdd(sums[slot].z, uint(at.y)); atomicAdd(sums[slot].w, uint(gl_FragCoord.z * 4096.)); }'''
 
 
 @dataclass
@@ -92,6 +95,7 @@ def _tools(card):
         card.beside = card.gl.program(vertex_shader=gpu.VERTEX, fragment_shader=BESIDE)
         card.meet, card.reach = card.gl.compute_shader(MEET), card.gl.compute_shader(REACH)
         card.hollow = card.gl.program(vertex_shader=gpu.VERTEX, fragment_shader=HOLLOW)
+        card.hollows = card.gl.buffer(reserve=16 * SLOTS)
         card.meetings = card.gl.buffer(reserve=16 + 16 * MANY)
     return card.beside, card.meet
 
@@ -116,6 +120,7 @@ def lines(posed, who, view, middle, which, worth=None):
     card.meetings.write(b'\0' * 16)
     card.meetings.bind_to_storage_buffer(9)
     gl.disable(moderngl.CULL_FACE)
+
     def draw(go, steps, most):
         for name, sign in (('ahead', 1), ('before', -1)):
             board = card.board(name)
@@ -135,11 +140,15 @@ def lines(posed, who, view, middle, which, worth=None):
         meet['go'].value, meet['range'].value, meet['near'].value = go, gpu.RANGE, CLOSE
         meet.run(SIZE // 16, SIZE // 16)
         gl.memory_barrier()
-    count = int(np.frombuffer(card.meetings.read(4), 'u4')[0])
-    few = min(count, MANY)
+    few = 0
 
     def told():
-        a = np.frombuffer(card.meetings.read(16 * few, offset=16), 'u4').reshape(-1, 4) if few else np.zeros((0, 4), 'u4')
+        nonlocal few
+        a = np.frombuffer(card.meetings.read(16 + 16 * max(few, AT_ONCE)), 'u4').reshape(-1, 4)      # one read, because every read waits for the card
+        few = min(int(a[0, 0]), MANY)
+        if few > len(a) - 1:
+            a = np.frombuffer(card.meetings.read(16 + 16 * few), 'u4').reshape(-1, 4)
+        a = a[1:few + 1]
         return Lines((a[:, 0] & 4095).astype('i8'), (a[:, 0] >> 12 & 4095).astype('i8'), a[:, 1].astype('i8'), a[:, 2].astype('i8'), a[:, 3].copy().view('f4'), (a[:, 0] >> 26 & 3) == 3)
 
     found = told()
@@ -159,12 +168,16 @@ def lines(posed, who, view, middle, which, worth=None):
 SEEN = 40.                                                 # mm of plainly visible line, the same as check_solids.EXIT: at 2 m that is 1.1 degrees, half a thumb at arm's length
 CUT_OFF = 15.                                              # mm where a limb lies too deep in something as well: the width of a finger that ends at a knee
 BLOTCH = 100.                                              # mm of plain border between layers that a seat or bed presses to one height, 2.5 times SEEN: they flicker through each other
-ALIKE = .25                                                # difference of the two tones (length in RGB, black to white is 1.7) from which a line is plain
-SHADE = .35                                                # how much of that may come from light and shade alone. Panels of one coat that cross look like a fold
+DYE = 5.                                                   # and dE between the dyes alone, without light and shade: two panels of one coat stay one coat
+FAR, FAR_DYE, FAR_LONG = 15., 10., 60.                     # the same for what one finds in the whole figure at 6 m, and mm of such a line
+FAR_PATCH, FAR_HOLE, FAR_DEEP = 2000., 5000., 30.          # mm2 of something that ought to be hidden, mm2 of the hollow body, mm that a limb is gone in something
+DIFFERS = 8.                                               # CIE dE between the drawn colours on both sides from which a player tells them apart. A crease in one dye has less
 ISLAND = 1.55                                              # times as long as it is wide: a ragged line, or one that comes back to where it began, runs round a patch
 TOUCH, MOSTLY = .010, .3                                   # metres and share: cloth of which so much lies so near to another in the stance lies on it
 JOIN = 3                                                   # pixels between parts of one line
 SLIVER = .005                                              # metres that must show of both sides along a line. A strip of lining between belt and coat is no more than an outline
+ROUND = 8                                                  # pixels round a line whose colours are compared (1.4 cm)
+RIM = .03                                                  # metres from the end of a sleeve: there an arm leaves it, and touching is no cut
 BAND = 6                                                   # pixels on each side of a line in which that is measured
 FOREARM = 30.                                              # mm, the limits of check.give() below which a point sits well past the elbow
 AROUND = .15                                               # metres on the screen between a depth that was measured and the line that shows it
@@ -199,6 +212,12 @@ class Things:
         k = len(f.names)
         self.over[:k, :k] = (f.over > 0) | (f.over.T > 0)
         self.near[:k, :k] = lying(f)
+        # An arm and the sleeves and cuffs on it, and where these end.
+        side, body = np.r_[np.array(f.side), [''] * (count - k)], self.group == 'Body'
+        own = (side[:, None] == side[None]) & (side != '')[:, None]
+        self.sleeve = own & ((body[:, None] & (self.group == 'cloth')[None]) | (body[None] & (self.group == 'cloth')[:, None]))
+        self.end = np.zeros(len(scene.tri), bool)
+        self.end[:n] = ends(f)
         self.limb = np.zeros((count, count), bool)         # a forearm and its own hand never rest on each other
         for side in 'lr':
             if f'Body arm_{side}' in self.names and f'Body hand_{side}' in self.names:
@@ -214,6 +233,30 @@ class Things:
         """Whether two things may touch: a hand, tool or limb and something that does not cover it in the stance."""
         firm = np.isin(self.group, ('Body', 'Held'))
         return (firm[a] | firm[b]) & ~self.over[a, b] & ~self.near[a, b] & ~self.limb[a, b]
+
+
+def ends(figure):
+    """Triangles of sleeves and cuffs that lie within RIM of an edge of their outer side."""
+    if not hasattr(figure, 'sleeve_ends'):
+        out = np.zeros(len(figure.tri), bool)
+        side = np.array(figure.side)[figure.layer]
+        cloth = np.flatnonzero((figure.group[figure.layer] == 'cloth') & (side != '') & ((figure.kind & gpu.OUTER) > 0))
+        if len(cloth):
+            from check_figure import weld
+            k = weld(figure.at_stance)
+            t = k[figure.tri[cloth]]
+            for layer in np.unique(figure.layer[cloth]):
+                mine = np.flatnonzero(figure.layer[cloth] == layer)
+                edge = np.sort(np.concatenate((t[mine][:, :2], t[mine][:, 1:], t[mine][:, [2, 0]])), axis=1).astype('i8')
+                one, count = np.unique(edge[:, 0] * (k.max() + 1) + edge[:, 1], return_counts=True)
+                dots = np.unique(np.r_[one[count == 1] // (k.max() + 1), one[count == 1] % (k.max() + 1)])
+                if len(dots):
+                    place = np.zeros((k.max() + 1, 3))
+                    place[k] = figure.at_stance
+                    far = cKDTree(place[dots]).query(figure.at_stance[figure.tri[cloth[mine]]].mean(axis=1), distance_upper_bound=RIM)[0]
+                    out[cloth[mine[np.isfinite(far)]]] = True
+        figure.sleeve_ends = out
+    return figure.sleeve_ends
 
 
 def lying(figure):
@@ -246,6 +289,38 @@ def tones(points, tri, rgb, eye):
     return rgb ** .7 * (.35 + .25 * n[:, 2] + .7 * np.maximum(0., n @ lamp / np.linalg.norm(lamp)))[:, None]
 
 
+def lab(rgb):
+    """CIE L*a*b* of display colours from 0 to 1."""
+    rgb = np.clip(rgb, 0., 1.)
+    flat = np.where(rgb > .04045, ((rgb + .055) / 1.055) ** 2.4, rgb / 12.92)
+    xyz = flat @ np.array(((.4124, .2126, .0193), (.3576, .7152, .1192), (.1805, .0722, .9505))) / (.9505, 1., 1.089)
+    f = np.where(xyz > .008856, np.cbrt(xyz), 7.787 * xyz + 16. / 116.)
+    return np.stack((116. * f[..., 1] - 16., 500. * (f[..., 0] - f[..., 1]), 200. * (f[..., 1] - f[..., 2])), axis=-1)
+
+
+SPOTS = np.array([(x, y) for x in range(-ROUND, ROUND + 1, 2) for y in range(-ROUND, ROUND + 1, 2) if x * x + y * y <= ROUND * ROUND])
+
+
+def contrast(scene, view, e, pick, eye, island):
+    """For the chosen edges the difference (dE) between what the picture shows of both things round them, and that of their dyes. Of a thing of which
+    next to nothing shows there is no telling, unless it is a patch by itself."""
+    t = scene.things
+    ids = front(scene, view)[np.clip(e.row[pick][:, None] + SPOTS[:, 1], 0, SIZE - 1), np.clip(e.col[pick][:, None] + SPOTS[:, 0], 0, SIZE - 1)].astype('i8') - 1
+    some, back = np.unique(ids, return_inverse=True)
+    colour, dye = np.zeros((len(some), 3)), np.zeros((len(some), 3))
+    real = some >= 0
+    colour[real] = lab(tones(scene.points, scene.tri[some[real]], t.rgb[some[real]], eye))
+    dye[real] = lab(t.rgb[some[real]])
+    back, who = back.reshape(ids.shape), np.where(ids >= 0, t.who[ids], NOBODY)
+    masks = [who == own[:, None] for own in (t.who[e.a[pick]], t.who[e.b[pick]])]
+    count = [m.sum(axis=1) for m in masks]
+    out = []
+    for kind in (colour, dye):
+        one, two = (np.einsum('nkc,nk->nc', kind[back], m) / np.maximum(c, 1)[:, None] for m, c in zip(masks, count))
+        out.append(np.where(np.minimum(*count) >= np.where(island, 1, 3), np.linalg.norm(one - two, axis=1), 0.))
+    return out
+
+
 def cuts(scene, view, middle, least=None):
     """Lines of one view that a player can see, one entry per line that hangs together. Call it right after card.look(view, middle).
     least: mm of line between two things that are worth a look. Without it half of what can become a fault."""
@@ -258,7 +333,7 @@ def cuts(scene, view, middle, least=None):
         low, high = np.minimum(a, b), np.maximum(a, b)
         key = low * 4096 + high
         # Inside of an open hem or sleeve things may lie as they like, and a bolster on its bed.
-        good = ~(t.inner[e.a] | t.inner[e.b]) & ~(solid[low] & solid[high])
+        good = ~(t.inner[e.a] | t.inner[e.b]) & ~(solid[low] & solid[high]) & ~(t.sleeve[low, high] & (t.end[e.a] | t.end[e.b]))
         need = np.where(t.contact(low, high), .5 * CUT_OFF, .5 * SEEN) if least is None else np.full(len(key), least)
         if len(key):
             _, back = np.unique(key, return_inverse=True)
@@ -292,11 +367,10 @@ def cuts(scene, view, middle, least=None):
         return []
     _, right, top, eye = gpu.camera(view, middle)
     pick, part = pick[use[part]], part[use[part]]
-    one_side, other = e.a[pick], e.b[pick]
-    apart = np.linalg.norm(t.rgb[one_side] ** .7 - t.rgb[other] ** .7, axis=1)
-    apart += SHADE * np.linalg.norm(tones(scene.points, scene.tri[one_side], t.rgb[one_side], eye) - tones(scene.points, scene.tri[other], t.rgb[other], eye), axis=1)
     mean = lambda v: np.bincount(part, v, count) / np.maximum(many, 1)
-    plain, col, row, deep = np.minimum(1., mean(apart) / ALIKE), mean(e.col[pick]), mean(e.row[pick]), mean(e.deep[pick])
+    differ, dyes = contrast(scene, view, e, pick, eye, island[part])
+    strong = mean((differ > FAR) & (dyes > FAR_DYE))
+    plain, col, row, deep = mean((differ > DIFFERS) & (dyes > DYE)), mean(e.col[pick]), mean(e.row[pick]), mean(e.deep[pick])
     out, shown = [], None
     for q in np.flatnonzero(use):
         pair = int(one[q]), int(two[q])
@@ -306,7 +380,7 @@ def cuts(scene, view, middle, least=None):
             if width(shown, t.named, e.col[some], e.row[some], pair) < SLIVER:
                 continue
         place = middle + (col[q] + .5 - SIZE / 2) * PIXEL * right + (row[q] + .5 - SIZE / 2) * PIXEL * top - (deep[q] - .5) * gpu.RANGE * eye
-        out.append({'view': list(view), 'pair': pair, 'mm': long[q], 'seen': long[q] * plain[q], 'island': bool(island[q]), 'place': place})
+        out.append({'view': list(view), 'pair': pair, 'mm': long[q], 'seen': long[q] * plain[q], 'strong': long[q] * strong[q], 'island': bool(island[q]), 'place': place})
     return out
 
 
@@ -328,8 +402,8 @@ def width(shown, named, col, row, pair):
     return min(((part == k) & band).sum() for k in pair) / many * PIXEL
 
 
-def hollow(scene, view, middle):
-    """(mm2 of the inside of the body, its place) in the picture that lines() has just looked at."""
+def hollow(scene, view, middle, slot):
+    """Count the inside of the body in the picture that lines() has just looked at. holes() tells the result."""
     card, gl, posed, t = scene.card.card, scene.card.card.gl, scene.card, scene.things
     if not hasattr(posed, 'draw_hollow'):
         posed.draw_hollow = gl.vertex_array(card.hollow, [(posed.p, '4f', 'p'), (posed.back, '1f', 'u')], gl.buffer(np.ascontiguousarray(posed.tri[t.hull], 'i4').tobytes()))
@@ -337,8 +411,8 @@ def hollow(scene, view, middle):
     card.hollow['m'].write(m.T.astype('f4').tobytes())
     card.hollow['eye'].write(eye.astype('f4').tobytes())
     card.hollow['top'].value, card.hollow['span'].value = posed.bench
-    card.meetings.write(b'\0' * 16)
-    card.meetings.bind_to_storage_buffer(9)
+    card.hollow['slot'].value = slot
+    card.hollows.bind_to_storage_buffer(9)
     board = card.board('ahead')
     board[0].use()
     board[0].clear(depth=1.)
@@ -348,18 +422,24 @@ def hollow(scene, view, middle):
     posed.draw_hollow.render()
     gl.enable(moderngl.DEPTH_TEST)
     gl.memory_barrier()
-    many, x, y, z = (int(k) for k in np.frombuffer(card.meetings.read(16), 'u4'))
-    if not many:
-        return 0., middle
-    place = middle + (x / many + .5 - SIZE / 2) * PIXEL * right + (y / many + .5 - SIZE / 2) * PIXEL * top - (z / many / 4096. - .5) * gpu.RANGE * eye
-    return many * PIXEL ** 2 * 1e6, place
+
+
+def holes(card, views):
+    """[(mm2 of the inside of the body, view, place)] of the views that hollow() has counted: (view, middle), one per slot."""
+    out = []
+    for (many, x, y, z), (view, middle) in zip(np.frombuffer(card.hollows.read(16 * len(views)), 'u4').reshape(-1, 4).astype(float), views):
+        if many:
+            _, right, top, eye = gpu.camera(view, middle)
+            place = middle + (x / many + .5 - SIZE / 2) * PIXEL * right + (y / many + .5 - SIZE / 2) * PIXEL * top - (z / many / 4096. - .5) * gpu.RANGE * eye
+            out.append((float(many * PIXEL ** 2 * 1e6), list(view), place))
+    return out
 
 
 def blotches(scene, view, middle):
     """(mm of border, names, place) where settle.py has pressed several layers onto one plane. Which of them one sees changes from pixel to pixel."""
     top, t = scene.clip.top, scene.things
     if getattr(scene, 'pressed', (None,))[0] != id(scene.world):
-        flat = (scene.raw < top.z) & (np.abs(scene.points[:, 2] - top.z - gpu.GAP) < 1e-4)
+        flat = (scene.raw < top.z) & (np.abs(scene.points[:, 2] - top.z - gpu.GAP) < 1e-3)
         mine = flat[scene.tri].all(axis=1)
         scene.pressed = id(scene.world), mine, scene.points[np.unique(scene.tri[mine])]
     _, flat, x = scene.pressed
@@ -377,7 +457,7 @@ def blotches(scene, view, middle):
     r, c = r + r0, c + c0
     if not len(r):
         return None
-    plain = np.minimum(1., np.linalg.norm(t.rgb[one] ** .7 - t.rgb[two] ** .7, axis=1) / ALIKE)
+    plain = np.linalg.norm(lab(t.rgb[one]) - lab(t.rgb[two]), axis=1) > DIFFERS
     pair = np.sort(np.c_[t.who[one], t.who[two]], axis=1)
     kinds, count = np.unique(pair, axis=0, return_counts=True)
     names = tuple(t.names[k] if k < len(t.names) else 'trim' for k in kinds[count.argmax()])
@@ -390,17 +470,27 @@ class Watch:
     """Collects what the cameras see of one frame: give gather() to Scene.patches(), then ask faults()."""
 
     def __init__(self, scene):
-        self.scene, self.parts, self.holes, self.blots = scene, [], [], []
+        self.scene, self.parts, self.blots, self.views, self.known = scene, [], [], [], []
+        _tools(scene.card.card)
+        scene.card.card.hollows.write(b'\0' * 16 * SLOTS)
 
     def gather(self, view, middle):
         self.parts += cuts(self.scene, view, middle)
-        size, place = hollow(self.scene, view, middle)
-        if size > .3 * HOLE:
-            self.holes.append((size, list(view), place))
+        hollow(self.scene, view, middle, len(self.views))
+        self.views.append((view, middle))
+        if len(self.views) == SLOTS:
+            self.known, self.views = self.holes, []
+            self.scene.card.card.hollows.write(b'\0' * 16 * SLOTS)
         if self.scene.clip.top:
             blot = blotches(self.scene, view, middle)
             if blot:
                 self.blots.append((*blot, list(view)))
+
+    @property
+    def holes(self):
+        if self.views:
+            self.known, self.views = self.known + holes(self.scene.card.card, self.views), []
+        return self.known
 
     def totals(self, deep=None):
         """{(name, name): [(mm seen, view, place)]}, one entry per view. deep: what look_inside() found, for things that may touch."""
@@ -411,11 +501,12 @@ class Watch:
                 continue
             if deep is not None and t.contact(a, b) and not any(beside_it(p, f, (t.names[a], t.names[b])) for f in deep):
                 continue
-            row = out.setdefault((t.names[a], t.names[b]), {}).setdefault(tuple(p['view']), [0., None, 0.])
+            row = out.setdefault((t.names[a], t.names[b]), {}).setdefault(tuple(p['view']), [0., None, 0., 0., 0.])
             row[0] += p['seen']
+            row[3 + (not p['island'])] += p['strong']
             if p['seen'] > row[2]:
-                row[1:] = p['place'], p['seen']
-        return {k: [(row[0], list(v), row[1]) for v, row in views.items()] for k, views in out.items()}
+                row[1:3] = p['place'], p['seen']
+        return {k: [(row[0], list(v), row[1], row[3], row[4]) for v, row in views.items()] for k, views in out.items()}
 
     def usual(self):
         """The most of each pair in one view, for the delivered poses."""
@@ -429,9 +520,11 @@ class Watch:
             if t.contact(*(t.names.index(n) for n in pair)) and not any(t.group[t.names.index(n)] == 'Held' for n in pair):
                 least = CUT_OFF                            # totals() has asked for the depth. A handle in a fist always shows some line
             limit = max(least, AS_DELIVERED * usual.get(pair, 0.))
-            seen, view, place = max(rows, key=lambda r: r[0])
+            seen, view, place, *_ = max(rows, key=lambda r: r[0])
             if seen > limit:
-                out.append(finding('cut', frame, view, pair, place, seen, limit, 'mm of line', views=int(sum(r[0] > limit for r in rows))))
+                gone = max((f['size'] for f in deep if t.contact(*(t.names.index(n) for n in pair)) and set(f['pieces'][:1]) & set(pair)), default=0.)
+                out.append(finding('cut', frame, view, pair, place, seen, limit, 'mm of line', views=int(sum(r[0] > limit for r in rows)),
+                                   patch_mm=round(float(max(r[3] for r in rows))), strong_mm=round(float(max(r[3] + r[4] for r in rows))), gone_mm=round(float(gone))))
         if self.blots:
             size, pair, place, view = max(self.blots, key=lambda b: b[0])
             if size > BLOTCH:
@@ -458,6 +551,17 @@ def beside_it(part, found, names):
     first = str(found['pieces'][0])
     same = any(n == first or n.startswith(first) or n.split()[0] == 'Body' == first.split()[0] and n[-1] == first[-1] for n in names)
     return same and aside(part['place'], found['place'], part['view']) < AROUND
+
+
+def far(f, shown):
+    """Whether one finds a fault in the whole figure, as from the usual 6 m: a strong patch by itself, a large piece of something that ought to be hidden,
+    a limb that is gone in something, or a wide look into the body. shown: the patches of look_seen() in the same frames."""
+    if f['check'] == 'hole':
+        return f['size'] > FAR_HOLE
+    if f['check'] != 'cut':
+        return False
+    large = any(p['size'] > FAR_PATCH and p['frame'] in f['frames'] and set(p['pieces']) == set(f['pieces']) for p in shown)
+    return f['patch_mm'] > FAR_LONG or f['strong_mm'] > FAR_LONG and (large or f['gone_mm'] > FAR_DEEP and f['strong_mm'] > 1.5 * FAR_LONG)
 
 
 def verdict(found, faults):

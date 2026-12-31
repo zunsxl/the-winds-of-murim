@@ -184,7 +184,7 @@ def joints(person, clip, usual):
         speed = (np.roll(at, -1, axis=0) - at) if clip.loop else np.diff(at, axis=0)
         change = np.linalg.norm(speed - np.roll(speed, 1, axis=0), axis=2)[0 if clip.loop else 1:]
         if len(change) > 2:
-            usually = np.quantile(change, .9, axis=0)
+            usually = np.quantile(change, .75, axis=0)    # not higher, or one pop in a short clip excuses itself
             over = change - (POPS + 2. * usually)
             f, j = np.unravel_index(over.argmax(), over.shape)
             if over[f, j] > 0.:

@@ -21,3 +21,14 @@ def run(script, job, log, *flags):
     told = [line[:400] for line in lines if any(mark in line for mark in marks) and 'No smoothing group' not in line]      # normals are imported
     print(*told[-60:], sep='\n', flush=True)
     return any('[THINGS] COMPLETE' in line for line in lines)
+
+
+def inside(work):
+    """Runs in Unreal: gives `work` the job, and tells `run` how it ended."""
+    import traceback
+    import unreal as ue
+    try:
+        work(json.loads(os.environ['THINGS_JOB']))
+        ue.log('[THINGS] COMPLETE')
+    except Exception:  # Unreal exits with 0 here, so the launcher reads the log
+        ue.log_error('[THINGS] failed\n' + traceback.format_exc())

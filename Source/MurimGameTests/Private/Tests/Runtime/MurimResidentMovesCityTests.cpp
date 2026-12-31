@@ -91,6 +91,34 @@ bool FMurimResidentStairsTest::RunTest(const FString&)
 		Gap = FMath::Max(Gap, Watch.GapCm);
 	}
 	AddInfo(FString::Printf(TEXT("T-ENG-80 worst slide on a stair %.4f cm, worst gap %.4f cm"), Worst, Gap));
+	// Boards and slabs are drawn higher than the flat floor that bodies collide with. Soles go by what is drawn.
+	const FMurimFooting Footing(*Feet.City.World, Feet.City.Person);
+	double Deepest = 0.0;
+	double Raised = 0.0;
+	for (const AMurimDoorActor* Door : Feet.City.Doors->GetRegisteredDoors())
+	{
+		for (const TCHAR* const End : {TEXT("/in"), TEXT("/out")})
+		{
+			const FVector Place = Feet.City.Target(Door->GetDoorId() + End);
+			FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentDrawnFloor), true, Feet.City.Person);
+			FHitResult Hit;
+			double Sole = 0.0;
+			const FVector Up(0.0, 0.0, 3.0);
+			if (Footing.SoleMeets(Place, 40.0, 42.0, Sole) &&
+			    Feet.City.World->LineTraceSingleByChannel(Hit, Place + Up, Place - Up, ECC_Pawn, Drawn) &&
+			    !Hit.bStartPenetrating)
+			{
+				Deepest = FMath::Max(Deepest, Hit.Location.Z - Sole);
+				Raised = FMath::Max(Raised, Sole - Place.Z);
+			}
+		}
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-80 no sole is %.3f cm below the drawn floor of a landing"), Deepest),
+	         Deepest < 0.3 && Raised > 0.3);
+	AddInfo(
+	    FString::Printf(TEXT("T-ENG-80 soles at the doors at most %.3f cm in the drawn floor, which lies up to %.2f cm "
+	                         "over the surveyed one"),
+	                    Deepest, Raised));
 	return !HasAnyErrors();
 }
 

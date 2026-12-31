@@ -54,46 +54,59 @@ def same_but_skin(before, after):
     return [k for k in old if old[k] != new.get(k)], [k for k in new if k not in old]
 
 
+def joint_faults(design, joints):
+    for name, parent, at in zip(design['names'], design['parents'], design['at']):
+        up, rest = joints[name]
+        if up != parent or rest is not None and np.abs(rest[:3, 3] - rig.UPRIGHT[:3, :3] @ (100. * at)).max() > 1e-6:
+            yield f'{name} hangs or rests elsewhere'
+
+
+def shares(design, clusters, points):
+    """One column per joint, delivered ones first."""
+    table = {n: k for k, n in enumerate([*design['known'], *design['names']])}
+    out = np.zeros((points, len(table)), 'f4')
+    for name, (index, weight) in clusters.items():
+        np.add.at(out[:, table[name]], index, weight)
+    return out
+
+
+def weight_faults(design, part, full, before, after):
+    """What is wrong with the weights `after` beside the delivered ones, and what to tell. full: this is the level the design is made for."""
+    known, wrong = len(design['known']), []
+    count, together = (after > 0).sum(1), np.zeros((len(after), known))
+    np.add.at(together.T, design['above'], after.T)
+    off, differs = np.abs(together - before[:, :known]).max(), int((np.abs(after - before).max(1) > 1e-6).sum())
+    if count.max() > rig.SPLIT or off > 1e-6:
+        wrong.append(f'up to {count.max()} joints a point, a joint carries {off:.7f} more or less')
+    if part not in design['weights']:
+        return wrong + [f'{differs} points changed that the design does not name'] * bool(differs), ''
+    if not differs:
+        wrong.append('nothing hangs on the cloth joints')
+    if full:
+        which, ids, w = design['weights'][part]
+        want = before.copy()
+        want[which] = rig.dense(ids, w, want.shape[1])
+        if np.abs(want - after).max() > 1e-6:
+            wrong.append(f'weights differ from the design by {np.abs(want - after).max():.4f}')
+    return wrong, f'{differs} of {len(after)} points divided, {count.max()} joints at most, delivered share off by {off:.1e}'
+
+
 def faults(i):
     person = people.Person(i, cloth=False)
     design, wrong = rig.read_design(i, person), []
-    names = [*design['known'], *design['names']]
     for level in fbx.LEVELS:
         before, after = fbx.STAGE / level / f'{person.stem}.fbx', rig.OUT / level / f'{person.stem}.fbx'
         changed, new = same_but_skin(before, after)
         if changed or len(new) != 2 * len(design['names']) or {k[0] for k in new} != {b'Model', b'NodeAttribute'}:
             wrong.append(f'{person.stem} {level}: {len(changed)} records changed, {len(new)} new ones')
         (old, _), (now, joints) = skin_of(before), skin_of(after)
-        for name, parent, at in zip(design['names'], design['parents'], design['at']):
-            if joints[name][0] != parent or joints[name][1] is not None and np.abs(joints[name][1][:3, 3] - rig.UPRIGHT[:3, :3] @ (100. * at)).max() > 1e-6:
-                wrong.append(f'{person.stem} {level}: {name} hangs or rests elsewhere')
+        wrong += [f'{person.stem} {level}: {text}' for text in joint_faults(design, joints)]
         for mesh, (v, clusters) in now.items():
-            part, table = mesh.removeprefix(f'{person.stem}_').split('.')[0], {n: k for k, n in enumerate(names)}
-            dense, plain = np.zeros((len(v), len(names)), 'f4'), np.zeros((len(v), len(names)), 'f4')
-            for into, of in ((dense, clusters), (plain, old[mesh][1])):
-                for name, (index, weight) in of.items():
-                    np.add.at(into[:, table[name]], index, weight)
-            count, carried = (dense > 0).sum(1), plain[:, :len(design['known'])].copy()
-            together = np.zeros_like(carried)
-            np.add.at(together.T, design['above'], dense.T)
-            if count.max() > rig.SPLIT or np.abs(together - carried).max() > 1e-6:
-                wrong.append(f'{person.stem} {level} {part}: up to {count.max()} joints a point, a joint carries {np.abs(together - carried).max():.7f} more or less')
-            differs = np.flatnonzero(np.abs(dense - plain).max(1) > 1e-6)
-            if part not in design['weights']:
-                if len(differs):
-                    wrong.append(f'{person.stem} {level} {part}: {len(differs)} points changed that the design does not name')
-                continue
-            which, ids, w = design['weights'][part]
-            if level == 'FBX':
-                want = plain.copy()
-                want[which] = 0.
-                np.add.at(want, (np.repeat(which, ids.shape[1]), ids.ravel()), w.ravel())
-                if np.abs(want - dense).max() > 1e-6:
-                    wrong.append(f'{person.stem} {level} {part}: weights differ from the design by {np.abs(want - dense).max():.4f}')
-            elif not len(differs):
-                wrong.append(f'{person.stem} {level} {part}: nothing hangs on the cloth joints')
-            print(f'{person.stem} {level} {part}: {len(differs)} of {len(v)} points divided, {count.max()} joints at most, '
-                  f'delivered share off by {np.abs(together - carried).max():.1e}')
+            part = mesh.removeprefix(f'{person.stem}_').split('.')[0]
+            bad, told = weight_faults(design, part, level == 'FBX', *(shares(design, c, len(v)) for c in (old[mesh][1], clusters)))
+            wrong += [f'{person.stem} {level} {part}: {text}' for text in bad]
+            if told:
+                print(f'{person.stem} {level} {part}: {told}')
     return wrong
 
 

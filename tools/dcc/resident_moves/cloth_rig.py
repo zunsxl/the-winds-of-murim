@@ -113,32 +113,37 @@ def read_design(i, person):
     """The design, checked against the delivered rig."""
     with np.load(design_file(i)) as data:
         rows = {k: data[k] for k in data.files}
-    names, parents, at = [str(n) for n in rows['joints']], [str(n) for n in rows['parents']], rows['at'].astype('d')
     with np.load(people.PEOPLE / f'{i:02d}.npz') as data:       # the delivered joints, whatever person.py adds to them
         known = [str(n) for n in data['joints']]
-    total = len(known) + len(names)
-    if not names or len(names) > MOST or len(set(names)) != len(names) or set(names) & set(known) or not all(n.startswith('cloth_') for n in names):
-        raise ValueError(f'{person.stem}: bad names of cloth joints')
-    if lost := set(parents) - set(known):
-        raise ValueError(f'{person.stem}: {sorted(lost)} are no joints to hang on')
-    if at.shape != (len(names), 3) or not np.isfinite(at).all():
-        raise ValueError(f'{person.stem}: bad places of cloth joints')
+    names, parents, at = read_joints(rows, known, person.stem)
     above = np.r_[np.arange(len(known)), [known.index(n) for n in parents]]
-    weights = {}
-    for part, q in person.parts.items():
-        if f'{part}_which' not in rows:
-            continue
-        which, ids, w = rows[f'{part}_which'].astype('i8'), rows[f'{part}_ids'].astype('i8'), rows[f'{part}_w'].astype('d')
-        if len(np.unique(which)) != len(which) or len(which) and (which.min() < 0 or which.max() >= len(q.v)):
-            raise ValueError(f'{person.stem} {part}: names points twice or points that are not there')
-        if ids.shape != (len(which), SPLIT) or w.shape != ids.shape or ids.min(initial=0) < 0 or ids.max(initial=0) >= total or w.min(initial=0.) < 0.:
-            raise ValueError(f'{person.stem} {part}: bad weights')
-        if np.abs(dense(above[ids], w, len(known)) - dense(q.ids[which], q.w[which], len(known))).max(initial=0.) > SAME:
-            raise ValueError(f'{person.stem} {part}: a joint and its cloth joints carry another share than the joint did')
-        weights[part] = which, ids, w
-    if lost := {k.rsplit('_', 1)[0] for k in rows if k.endswith('_which')} - set(person.parts):
+    weights = {part: read_weights(rows, part, q, above, len(known), person.stem) for part, q in person.parts.items() if f'{part}_which' in rows}
+    if lost := {k.rsplit('_', 1)[0] for k in rows if k.endswith('_which')} - set(weights):
         raise ValueError(f'{person.stem} has no parts {sorted(lost)}')
     return dict(names=names, parents=parents, at=at, known=known, above=above, weights=weights)
+
+
+def read_joints(rows, known, stem):
+    names, parents, at = [str(n) for n in rows['joints']], [str(n) for n in rows['parents']], rows['at'].astype('d')
+    if not 0 < len(set(names)) == len(names) <= MOST or set(names) & set(known) or not all(n.startswith('cloth_') for n in names):
+        raise ValueError(f'{stem}: bad names of cloth joints')
+    if lost := set(parents) - set(known):
+        raise ValueError(f'{stem}: {sorted(lost)} are no joints to hang on')
+    if at.shape != (len(names), 3) or not np.isfinite(at).all():
+        raise ValueError(f'{stem}: bad places of cloth joints')
+    return names, parents, at
+
+
+def read_weights(rows, part, q, above, known, stem):
+    """(points, joints, weights) of one part. above: the delivered joint that each joint is or hangs on."""
+    which, ids, w = rows[f'{part}_which'].astype('i8'), rows[f'{part}_ids'].astype('i8'), rows[f'{part}_w'].astype('d')
+    if len(np.unique(which)) != len(which) or not np.isin(which, np.arange(len(q.v))).all():
+        raise ValueError(f'{stem} {part}: names points twice or points that are not there')
+    if ids.shape != (len(which), SPLIT) or w.shape != ids.shape or not np.isin(ids, np.arange(len(above))).all() or w.min(initial=0.) < 0.:
+        raise ValueError(f'{stem} {part}: bad weights')
+    if np.abs(dense(above[ids], w, known) - dense(q.ids[which], q.w[which], known)).max(initial=0.) > SAME:
+        raise ValueError(f'{stem} {part}: a joint and its cloth joints carry another share than the joint did')
+    return which, ids, w
 
 
 def dense(ids, w, joints):
@@ -395,7 +400,7 @@ def digest(path):
 def stamp(i, stem):
     """What a patched file was made of."""
     sources = [fbx.STAGE / level / f'{stem}.fbx' for level in fbx.LEVELS]
-    return dict(recipe=RECIPE, tool=digest(__file__), design=digest(design_file(i)), sources=[digest(p) for p in sources])
+    return dict(recipe=RECIPE, design=digest(design_file(i)), sources=[digest(p) for p in sources])
 
 
 def is_current(i, stem):

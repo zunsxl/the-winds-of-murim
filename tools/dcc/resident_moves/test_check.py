@@ -256,6 +256,36 @@ class Sight(unittest.TestCase):
         self.assertIn('blotch', kinds(flat))
         self.assertNotIn('blotch', kinds(self.report(p, p.start().world().copy(), top=Top(hip[0], hip[1], -.01, 1., 1.))))
 
+    def test_a_small_cut_that_flashes_up_is_a_view_and_a_large_one_not(self):
+        p = person(5)
+        still, bad = p.start().world().copy(), self.shin_back(p, 70.)
+        worlds = np.repeat(still[None], 24, axis=0)
+        worlds[12] = bad
+        cut = lambda: [f for f in check.check_clip(p, Clip('Test', worlds), checks=('seen',))['findings'] if f['check'] == 'cut']
+        kept = check_cut.BRIEF
+        try:
+            self.assertEqual({f['frames'][0] for f in cut()} | {12}, {12})
+            check_cut.BRIEF = 0.
+            every = cut()
+        finally:
+            check_cut.BRIEF = kept
+        self.assertTrue(any(f['size'] < 2. * f['limit'] for f in every))
+        self.assertTrue(all(f['size'] >= 2. * f['limit'] for f in cut()))
+
+    def test_cloth_that_pops(self):
+        p = person(1)
+        rig = p.rig
+        from pose_rig import Rig
+        rest = np.concatenate((rig.rest, np.eye(4)[None]))
+        rest[-1, :3, 3] = rig.at('thigh_l')
+        fake = type('Dressed', (), {'rig': Rig(rig.names + ['cloth_000'], [rig.names[k] if k >= 0 else '' for k in rig.parent] + ['pelvis'], rest), 'start': p.start})()
+        worlds = np.repeat(np.concatenate((p.start().world(), p.rig.world()[rig.ids['pelvis']][None]))[None], 20, axis=0)
+        usual = check.ready(p).joints
+        worlds[:, -1, 0, 3] += .002 * np.arange(20)
+        self.assertEqual(check_feet.joints(fake, Clip('Test', worlds), usual), [])
+        worlds[10, -1, 0, 3] += .06
+        self.assertEqual({tuple(f['pieces']) for f in check_feet.joints(fake, Clip('Test', worlds), usual)}, {('cloth_000', 'jump')})
+
     def test_a_look_into_the_hollow_body(self):
         p = person(5)
         world = np.eye(4)
@@ -296,7 +326,11 @@ class Bad(unittest.TestCase):
         hand = lambda deep, name: [f for f in raw(self.report(p, in_belly(p, deep), name)) if f['check'] == 'inside' and 'hand_l' in f['pieces'][0]]
         self.assertTrue(any(f['size'] > 25. for f in hand(.05, 'Stance')))
         self.assertFalse(hand(.03, 'Test'))                 # in a move the hand steps out before the clothes, see under.py
-        self.assertTrue(hand(.14, 'Test'))
+
+    def test_the_line_shows_a_hand_that_the_drawing_order_cannot_save(self):
+        p = person(1)
+        cut = lambda deep: [f for f in self.report(p, in_belly(p, deep))['findings'] if f['check'] == 'cut' and any('hand_l' in n for n in f['pieces'])]
+        self.assertTrue(any('Rust sash' in f['pieces'] for f in cut(.14)))    # the sash goes across the back of the hand
 
     def test_hand_beside_the_body_is_no_fault(self):
         p = person(1)

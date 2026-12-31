@@ -125,6 +125,7 @@ class Figure:
         h = hashlib.sha256()
         for f in (PEOPLE / f'{self.person.i:02d}.npz', HERE / 'check_figure.py', HERE / 'check_gpu.py'):
             h.update(f.read_bytes())
+        h.update(self.person.parts['Body'].v.tobytes())    # hidden.py may have shrunk it
         return h.hexdigest()
 
     def skin(self, world, points=None):

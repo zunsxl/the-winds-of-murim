@@ -10,10 +10,8 @@ import argparse
 import array
 from concurrent.futures import ProcessPoolExecutor
 import json
-import os
 from pathlib import Path
 import sys
-import traceback
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'Saved/ResidentMoves/readback'
@@ -134,16 +132,11 @@ def read(actors, i, path):
     ue.log(f'[THINGS] {i:02d} {stem} read')
 
 
-def inside():
-    try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
-        files = {int(p.stem.split('_')[2]): p for p in (ROOT / 'Content/Characters/Residents').glob('*/SK_SJ2_*.uasset')}
-        for i in json.loads(os.environ['THINGS_JOB'])['ids']:
-            read(actors, i, files[i])
-        ue.log('[THINGS] COMPLETE')
-    except Exception:  # Unreal exits with 0 here, so the launcher reads the log
-        ue.log_error('[THINGS] failed\n' + traceback.format_exc())
+def read_all(job):
+    actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    files = {int(p.stem.split('_')[2]): p for p in (ROOT / 'Content/Characters/Residents').glob('*/SK_SJ2_*.uasset')}
+    for i in job['ids']:
+        read(actors, i, files[i])
 
 
 try:
@@ -153,6 +146,8 @@ except ImportError:
 
 if __name__ == '__main__':
     if ue:
-        inside()
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import things_unreal
+        things_unreal.inside(read_all)
     else:
         raise SystemExit(main())

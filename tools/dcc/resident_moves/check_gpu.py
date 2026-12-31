@@ -25,7 +25,8 @@ uniform uint count; uniform vec4 top; uniform vec2 span;
 void main(){ uint i = gl_GlobalInvocationID.x; if(i >= count) return;
  vec4 q = vec4(rest[i].xyz, 1.); vec3 o = vec3(0.);
  for(uint k = i * 8u; k < i * 8u + 8u; k++) if(w[k] > 0.){ uint j = ids[k] * 3u; o += w[k] * vec3(dot(rows[j], q), dot(rows[j + 1u], q), dot(rows[j + 2u], q)); }
- float z = o.z; if(rest[i].w > .5 && top.w > .5 && z < top.z && abs(o.x - top.x) <= span.x && abs(o.y - top.y) <= span.y) o.z = top.z;
+ float z = o.z; if(rest[i].w > .5 && top.w > .5 && z < top.z && abs(o.x - top.x) <= span.x && abs(o.y - top.y) <= span.y) o.z = top.z - .0008 * (1. - exp((z - top.z) / .06));      // SEAT in aside.py: what hung deeper stays lower
+
  p[i] = vec4(o, z); }'''                                    # the last number is the height before settle.py raised the point
 
 STEPPED = '''uniform vec4 top; uniform vec2 span;

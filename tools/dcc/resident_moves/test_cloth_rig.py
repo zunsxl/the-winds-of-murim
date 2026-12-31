@@ -123,7 +123,9 @@ class Patched(unittest.TestCase):
 @unittest.skipUnless(np, 'Needs NumPy and SciPy')
 class Build(unittest.TestCase):
     def test_one_person_alone_leaves_the_shared_tables(self):
-        with mock.patch.object(cloth_build.subprocess, 'run') as run, mock.patch.object(cloth_build, 'print', create=True):
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=cloth_build.ROOT / 'Saved') as tmp, mock.patch.object(cloth_build, 'OUT', Path(tmp)), \
+                mock.patch.object(cloth_build.subprocess, 'run') as run, mock.patch.object(cloth_build, 'print', create=True):
             run.return_value.returncode = 0
             self.assertEqual(cloth_build.main(['--ids', '5', '--since', 'clips']), 0)
         called = [Path(c.args[0][2]).stem for c in run.call_args_list]
