@@ -33,7 +33,8 @@ def astride(make):
     return made
 
 
-Eat, Sweep, PickUp = stout(.13, 'Eat', 'Sweep', 'PickUp')
+Sweep, PickUp = stout(.13, 'Sweep', 'PickUp')
+Eat, = stout(.24, 'Eat')          # folded any tighter the forearm would come through its sleeve
 PickUp = astride(PickUp)
 
 

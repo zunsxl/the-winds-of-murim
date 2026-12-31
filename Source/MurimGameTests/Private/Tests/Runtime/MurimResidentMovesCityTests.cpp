@@ -623,14 +623,20 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 								    FMath::RadiansToDegrees(FMath::Acos(-(Off | Person.GetActorForwardVector()))));
 							}
 						}
-						if (const int32 Inside = InLeaf(*Door, Points); Turned > 0.0 && Inside > 0)
+						const double Turn = FMath::Abs(Feet.Bodies->DoorTurnDeg(Person, *Door));
+						MostTurned.FindOrAdd(Id) =
+						    bBundle ? MostTurned.FindOrAdd(Id) : FMath::Max(MostTurned.FindOrAdd(Id), Turn);
+					}
+					if (Door->GetDoorModel().IsMoving() &&
+					    Door->GetDoorModel().GetTargetState() == EMurimDoorTargetState::Open)
+					{
+						// Until it stands open, also once the hand has let go.
+						const TArray<FVector> Points = OwnPointsCm(Person, !Person.OpensWithLeft());
+						if (const int32 Inside = InLeaf(*Door, Points); Inside > 0)
 						{
 							++SweptFrames;
 							SweptPoints = FMath::Max(SweptPoints, Inside);
 						}
-						const double Turn = FMath::Abs(Feet.Bodies->DoorTurnDeg(Person, *Door));
-						MostTurned.FindOrAdd(Id) =
-						    bBundle ? MostTurned.FindOrAdd(Id) : FMath::Max(MostTurned.FindOrAdd(Id), Turn);
 					}
 					if (bShut && Door->GetDoorModel().GetOpenAmount01() > 0.0)
 					{
@@ -733,6 +739,9 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				{
 					AddInfo(FString::Printf(TEXT("WORST thing %d %s "), Id, *(Door->GetDoorId() + From)) + OwnAt);
 				}
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s has the opening leaf in their thing for %d frames"), Id,
+				                         *Door->GetDoorId(), *From, SweptFrames),
+				         SweptFrames <= 4);
 				if (SweptFrames > 0)
 				{
 					Swept.FindOrAdd(Id) += FString::Printf(TEXT(" %s%s %d frames %d points,"), *Door->GetDoorId(),

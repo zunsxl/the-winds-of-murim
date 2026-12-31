@@ -941,6 +941,7 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	Errand.LeanCm = 0.0;
 	Errand.bShort = false;
 	Errand.bAtDoor = true;
+	Errand.bBacksOff = false;
 	Errand.bLeftHand = Plan.bLeft;
 	Errand.TurnDeg = Plan.TurnDeg;
 	Errand.TurnedTo = Door;

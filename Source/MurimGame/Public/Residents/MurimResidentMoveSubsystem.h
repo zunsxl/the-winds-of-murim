@@ -166,6 +166,7 @@ private:
 		bool bLeftHand = false;
 		bool bShort = false;
 		bool bPulls = false;
+		bool bBacksOff = false; // Out of the way of the leaf that they pulled, until it stands open
 		bool bOnSeat = false;
 		bool bSeatShown = false;     // To the surfaces
 		bool bAtDoor = false;        // Until the arm is back, whatever has become of the door
@@ -215,6 +216,9 @@ private:
 	static void StepSway(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static bool IsShort(const AMurimResidentActor& Person, const FErrand& Errand, const AMurimDoorActor& Door);
 	static void FadeHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	/** Whoever holds a thing goes back before the leaf that swings towards them. How far depends on the room behind. */
+	static void BackOff(AMurimResidentActor& Person, FErrand& Errand, const FVector& Away);
+	static void StepBackOff(AMurimResidentActor& Person, FErrand& Errand);
 	static void LeaveDoor(AMurimResidentActor& Person, FErrand& Errand);
 	static void LeanIn(const AMurimResidentActor& Person, FErrand& Errand, const FVector& Palm, const FVector& Ahead);
 	static bool Holds(const AMurimResidentActor& Person, const FErrand& Errand, const FVector& Palm, double Turned,
