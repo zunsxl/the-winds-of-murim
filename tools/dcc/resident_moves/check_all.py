@@ -1,6 +1,6 @@
 """Check every move of every resident in parallel and say in one table what is left to do.
 
-    python -B tools/dcc/resident_moves/check_all.py [--ids 1 2] [--moves Sit Eat] [--jobs 4] [--full] [--pictures DIR] [--report FILE]
+    python -B tools/dcc/resident_moves/check_all.py [--ids 1 2] [--moves Sit Eat] [--jobs 4] [--full] [--pictures DIR] [--report FILE] [--faults FILE] [--add]
 
 Prints one row per move and one column per person: a dot passes, a letter names the worst finding (see LETTERS), a dash has no file. Below it
 come the findings that hit most people. Everything goes to Saved/ResidentMoves/checks/report.json. The processes run below normal
@@ -22,7 +22,7 @@ from person import IDS, ROOT  # noqa: E402
 sys.path.insert(0, str(HERE))                              # person opens the way to another check.py. Ours comes first
 
 REPORT = ROOT / 'Saved/ResidentMoves/checks/report.json'
-LETTERS = {'slide': 'S', 'scuff': 'S', 'floor': 'F', 'seen': 'V', 'inside': 'I', 'grasp': 'G', 'seat': 'C', 'joint': 'J', 'error': '!'}
+LETTERS = {'slide': 'S', 'scuff': 'S', 'floor': 'F', 'seen': 'V', 'inside': 'I', 'grasp': 'G', 'cut': 'X', 'hole': 'H', 'blotch': 'B', 'seat': 'C', 'joint': 'J', 'error': '!'}
 MOST_JOBS = 8
 
 
@@ -39,17 +39,30 @@ def one(job):
     """All asked moves of one person."""
     i, moves, every, pictures = job
     import check
-    person, rows = check.Person(i), []
+    rows = []
     there = check.moves_of(i)
     for move in moves or there:
         if move not in there:
             continue
         try:
+            person = check.person_for(i, move)
             rows.append(check.check_clip(person, check.load(person, move), every, pictures))
         except Exception as fault:                          # a broken file must not hide the other 600 results
             what = {'check': 'error', 'frame': 0, 'view': None, 'pieces': [type(fault).__name__, str(fault)[:120]], 'place': [0, 0, 0], 'size': 1, 'limit': 0, 'unit': '', 'frames': [0]}
-            rows.append({'id': i, 'key': person.key, 'move': move, 'passed': False, 'findings': [what], 'warnings': [], 'notes': [], 'seconds': 0.})
+            rows.append({'id': i, 'key': str(i), 'move': move, 'passed': False, 'findings': [what], 'warnings': [], 'notes': [], 'seconds': 0.})
     return rows
+
+
+def grave(f):
+    """How bad a fault is: how many times the least that a player sees, less when it is gone in under half a second."""
+    from check_cut import SEEN
+    size = f['size'] / (SEEN if f['check'] in ('cut', 'blotch') else max(f['limit'], 1e-6))
+    return round(min(size, 10.) * min(1., .3 + 1.4 * f.get('shown_s', .5)), 2)
+
+
+def ranked(rows):
+    """Every fault with its person and move, the worst first."""
+    return sorted(({'id': r['id'], 'key': r['key'], 'move': r['move'], 'grave': grave(f), **f} for r in rows for f in r['findings']), key=lambda f: -f['grave'])
 
 
 def table(rows):
@@ -75,6 +88,18 @@ def common(rows, most=20):
     return '\n'.join(out)
 
 
+def keep(rows, args):
+    """Write what there is. With --add the people of an older report that are not checked now stay in it."""
+    old = json.loads(args.report.read_text(encoding='utf-8'))['clips'] if args.add and args.report.is_file() else []
+    now = {(r['id'], r['move']) for r in rows}
+    rows = sorted([r for r in old if (r['id'], r['move']) not in now] + rows, key=lambda r: r['id'])
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps({'passed': bool(rows) and all(r['passed'] for r in rows), 'full': args.full, 'clips': rows}, indent=1) + '\n', encoding='utf-8', newline='\n')
+    if args.faults:
+        args.faults.write_text(json.dumps(ranked(rows), indent=1) + '\n', encoding='utf-8', newline='\n')
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--ids', type=int, nargs='+', default=list(IDS))
@@ -83,6 +108,8 @@ def main():
     parser.add_argument('--full', action='store_true', help='every frame')
     parser.add_argument('--pictures')
     parser.add_argument('--report', type=Path, default=REPORT, help='another file, when several people check at the same time')
+    parser.add_argument('--add', action='store_true', help='keep the other clips of that report')
+    parser.add_argument('--faults', type=Path, help='also write all faults, the worst first')
     args = parser.parse_args()
     start, rows = time.time(), []
     os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
@@ -90,10 +117,9 @@ def main():
         waiting = {pool.submit(one, (i, args.moves, 1 if args.full else 3, args.pictures)): i for i in args.ids}
         for done in as_completed(waiting):
             rows += done.result()
+            keep(rows, args)                               # after every person, because a whole run takes half an hour
             print(f'{waiting[done]:02d} done, {time.time() - start:.0f} s', file=sys.stderr, flush=True)
-    rows.sort(key=lambda r: r['id'])
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps({'passed': bool(rows) and all(r['passed'] for r in rows), 'full': args.full, 'clips': rows}, indent=1) + '\n', encoding='utf-8', newline='\n')
+    rows = keep(rows, args)
     print(table(rows))
     print('. passes   ' + '   '.join(f'{b} {a}' for a, b in LETTERS.items() if a != 'scuff') + '   - no file')
     print(common(rows))

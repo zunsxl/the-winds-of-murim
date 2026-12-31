@@ -3,7 +3,7 @@
     python -B clips.py [--ids 1 2] [--moves Sit Eat] [--jobs 6]
     python -B clips.py --pack [--check]
 
-Writes Saved/ResidentMoves/clips/<NN>/<Move>.npz and moves.json. A file is rewritten only if its numbers changed.
+Writes Saved/ResidentMoves/clips_body/<NN>/<Move>.npz and moves.json. Run cloth_solve.py afterwards. A file is rewritten only if its numbers changed.
 --pack writes Content/Data/ResidentMoves.json, the compact form that the game reads, from the moves.json of all 24.
 With --check it only compares.
 """
@@ -22,7 +22,7 @@ from moves import ALL, moves_of, seat, settings, top_of
 from person import IDS, ROOT
 from pose_rig import quaternion
 
-OUT = ROOT / 'Saved/ResidentMoves/clips'
+OUT = ROOT / 'Saved/ResidentMoves/clips_body'                  # bodies alone. cloth_solve.py adds the cloth and writes `clips`
 GAME = ROOT / 'Content/Data/ResidentMoves.json'
 WHIP, SPREAD = 24., 3.              # degrees a frame, and frames
 MOST = 64 * 1024                    # bytes that the game reads
@@ -150,6 +150,8 @@ def packed():
             raise SystemExit(f'{i:02d} has no {missing}. Run clips.py first')
         moves = {}
         for name, row in told['moves'].items():
+            if name in ('Idle', 'Walk'):               # the game knows the delivered two
+                continue
             out = {'frames': row['frames']}
             if 'cycleCm' in row:
                 out['cycleCm'] = number(row['cycleCm'])

@@ -12,9 +12,13 @@ verify   opens the saved clips in a new session and compares every joint at ever
 bounds   how far each move reaches, in Saved/ResidentMoves/bounds.json. Needs no Unreal
 prove    compares a recomputed Walk with the delivered one. This is the test of the axes
 
-The contract is tools/dcc/resident_moves/README.md. The delivered Idle and Walk are never written. NumPy does the maths here
-and Unreal gets local joint transforms as plain floats. The hash of those floats is stored in the asset, so a clip that did
-not change is recognised from its file and not touched.
+The contract is tools/dcc/resident_moves/README.md. The delivered Idle and Walk are never written. The cloth joints
+(tools/dcc/resident_moves/CLOTH.md) have no tracks there and rest, which leaves every point where it was delivered. --still lets them
+rest in the other clips too, for trials. NumPy does the maths here and Unreal gets local joint transforms as plain floats. The hash of
+those floats is stored in the asset, so a clip that did not change is recognised from its file and not touched.
+
+The editor keeps 32 bytes for every key of every channel. On people with cloth joints, keys that a straight line gives back within
+THIN are left out (UMurimAnimKeysLibrary), which makes the assets a third as large. verify still reads every joint at every frame.
 """
 from __future__ import annotations
 
@@ -34,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = ROOT / 'Saved/ResidentMoves'
 CLIPS, HANDOVER, REPORT = SCRATCH / 'clips', SCRATCH / 'handover', SCRATCH / 'verify.json'
+WHOLE = SCRATCH / 'whole.json'
 RECORD = ROOT / 'Staging/Characters/Residents/game.json'
 CONTENT, FOLDER = ROOT / 'Content/Characters/Residents', '/Game/Characters/Residents'
 IDS = range(1, 25)
@@ -45,6 +50,11 @@ DELIVERED = ('Idle', 'Walk')
 PLANTED = ('foot_l', 'foot_r', 'ball_l', 'ball_r', 'hand_l', 'hand_r')
 LIMIT_MM = .3                                    # any joint at any key, also after compression. Turning clear of SNAP takes up to .25 at a fingertip
 LIMIT_DEG = dict(raw=.05, compressed=.3)         # the engine's codec keeps .1 mm at 3 cm from a joint, which is .19 degrees
+# Keys that a straight line gives back within cm and degrees are left out, see `fill`: for cloth joints, and for the body.
+# Together they took all 816 clips from 1500 MB to under 500. A clip that misses LIMIT_MM with it goes into WHOLE and keeps its body.
+THIN = dict(cloth=(.03, .2), body=(.001, .004))
+CLOTH_MM = 1.                                    # what a cloth joint may be off with that, and in the compressed clip
+CLOTH_DEG = .5                                   # the same for a cloth joint. Its points lie some 10 cm round it, where this is .9 mm
 PROOF_MM, PROOF_DEG = .1, .05
 BIND_CM = .01                                    # between the packed rig and Unreal's own bind pose
 LOOP_MM, LOOP_DEG = .1, .05
@@ -210,7 +220,17 @@ def packed_person(i):
     return Person(i)
 
 
-def read_clips(folder, person, chosen=()):
+def resting(person, turns, moves):
+    """The same clip with the cloth joints at rest on the joints they hang on. Only for trials."""
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    still = slice(person.bones, None)
+    more = np.roll(Rotation.from_matrix(person.turns[still]).as_quat(), 1, axis=1)
+    return (np.concatenate((turns[:, :person.bones], np.tile(more, (len(turns), 1, 1))), 1),
+            np.concatenate((moves[:, :person.bones], np.tile(person.moves[still], (len(moves), 1, 1))), 1))
+
+
+def read_clips(folder, person, chosen=(), still=False):
     """{move: (facts, motions from the bind pose)} of one person, and what is wrong with the files."""
     import numpy as np
     home = folder / f'{person.i:02d}'
@@ -226,6 +246,10 @@ def read_clips(folder, person, chosen=()):
         try:
             with np.load(home / f'{move}.npz') as data:
                 turns, moves = keys_of(facts, data['turns'].astype('d'), data['moves'].astype('d'))
+                if still:
+                    turns, moves = resting(person, turns, moves)
+                elif 'joints' in data and [str(n) for n in data['joints']] != list(person.rig.names):
+                    raise ValueError('it moves other joints than the rig has. Solve the cloth again')
             if turns.shape[1] != len(person.rig.names):
                 raise ValueError(f'{turns.shape[1]} joints instead of {len(person.rig.names)}')
             if not (np.isfinite(turns).all() and np.isfinite(moves).all() and abs(np.linalg.norm(turns, axis=-1) - 1.).max() < 1e-3):
@@ -321,9 +345,29 @@ def lost_mm(rows, parent):
     return most
 
 
-def stamp(names, rows, exact=False):
+def thinning(names, kept):
+    """[tolerance of cloth joints, of the others]. kept: the body keeps all keys. So do people without cloth joints."""
+    return [THIN['cloth'], (0., 0.) if kept else THIN['body']] if any(n.startswith('cloth_') for n in names) else []
+
+
+def whole():
+    """The clips whose body keeps all keys."""
+    return set(json.loads(WHOLE.read_text(encoding='utf8'))) if WHOLE.is_file() else set()
+
+
+def spare(jobs):
+    """Give the body of the clips that missed the limits all its keys. False when there are none, or none that this could help."""
+    bad = {row['clip'] for row in json.loads(REPORT.read_text(encoding='utf8'))['clips'] if not row['ok']} & {j['name'] for j in jobs if j['thin']}
+    if not (more := bad - whole()):
+        return False
+    print(f'[MOVES] {len(more)} clips again with all keys of the body: {sorted(more)[:12]}', flush=True)
+    write(WHOLE, sorted(whole() | more))
+    return True
+
+
+def stamp(names, rows, exact=False, thin=None):
     """The hash of what Unreal gets, so an equal clip from another run of the generator counts as unchanged."""
-    head = json.dumps([RECIPE, FPS, list(names), list(rows.shape), *(['exact'] if exact else [])]).encode()
+    head = json.dumps([RECIPE, FPS, list(names), list(rows.shape), *(thinning(names, False) if thin is None else thin), *(['exact'] if exact else [])]).encode()
     return hashlib.sha256(head + rows.tobytes()).hexdigest()
 
 
@@ -348,11 +392,12 @@ def depth(parent, i):
     return n
 
 
-def hand_over(i, folder, chosen, rows):
+def hand_over(i, folder, chosen, rows, still=False):
     """Write what Unreal needs for one person. Returns its job rows and faults."""
     person = packed_person(i)
-    clips, faults = read_clips(folder, person, chosen)
-    bind, jobs = bind_pose(person), []
+    clips, faults = read_clips(folder, person, chosen, still)
+    names = person.rig.names
+    bind, jobs, kept = bind_pose(person), [], whole()
     for move, (facts, w) in clips.items():
         if move in DELIVERED:
             continue
@@ -361,17 +406,19 @@ def hand_over(i, folder, chosen, rows):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data.tobytes())
         exact = lost_mm(data, person.rig.parent) > EXACT_MM
-        jobs.append(dict(id=i, key=person.key, move=move, name=asset_name(i, person.key, move), folder=f'{FOLDER}/{person.key}',
-                         skeleton=rows[i]['skeleton'], joints=person.rig.names, parent=person.rig.parent, keys=data.shape[1],
-                         data=str(path), read=str(SCRATCH / 'read' / asset_name(i, person.key, move)), exact=exact,
-                         stamp=stamp(person.rig.names, data, exact)))
+        name = asset_name(i, person.key, move)
+        thin = thinning(names, name in kept)
+        jobs.append(dict(id=i, key=person.key, move=move, name=name, folder=f'{FOLDER}/{person.key}',
+                         skeleton=rows[i]['skeleton'], joints=names, parent=person.rig.parent, keys=data.shape[1],
+                         data=str(path), read=str(SCRATCH / 'read' / name), exact=exact,
+                         thin=thin, stamp=stamp(names, data, exact, thin)))
     return jobs, faults
 
 
-def gather(people, folder, chosen, rows):
+def gather(people, folder, chosen, rows, still=False):
     """The jobs of all people, or an error that lists every bad file."""
     with ThreadPoolExecutor(4) as pool:
-        found = list(pool.map(lambda i: hand_over(i, folder, chosen, rows), people))
+        found = list(pool.map(lambda i: hand_over(i, folder, chosen, rows, still), people))
     if faults := [text for _, bad in found for text in bad]:
         raise SystemExit('\n'.join(faults))
     return [job for jobs, _ in found for job in jobs]
@@ -431,13 +478,15 @@ def compare(job):
     want = played(np.fromfile(job['data'], '<f4').reshape(shape), job['parent'])
     path = asset_file(job['id'], job['key'], job['move'])
     row = dict(clip=job['name'], keys=job['keys'], bytes=path.stat().st_size, sha256=digest(path), exact=job.get('exact', False))
-    planted = [names.index(n) for n in PLANTED]
+    planted, soft = [names.index(n) for n in PLANTED], np.char.startswith(names, 'cloth_')
     for kind in ('raw', 'compressed'):
         have = placed(np.fromfile(f'{job["read"]}.{kind}', '<f4').reshape(shape[1], shape[0], FLOATS).astype('d'))
         away, turned = astray(have, want)
-        row[kind] = dict(mm=worst(away, names), deg=worst(turned, names),
+        row[kind] = dict(mm=worst(away * ~soft, names), deg=worst(turned * ~soft, names),
+                         clothMm=worst(away * soft, names), clothDeg=worst(turned * soft, names),
                          plantedMm=worst(away[:, planted], PLANTED), plantedDeg=worst(turned[:, planted], PLANTED))
-    row['ok'] = all(row[kind]['mm'][0] <= LIMIT_MM and row[kind]['deg'][0] <= most for kind, most in LIMIT_DEG.items())
+    limits = [dict(mm=LIMIT_MM, deg=most, clothMm=CLOTH_MM, clothDeg=CLOTH_DEG) for most in LIMIT_DEG.values()]
+    row['ok'] = all(row[kind][what][0] <= most for kind, limit in zip(LIMIT_DEG, limits) for what, most in limit.items())
     return row
 
 
@@ -470,7 +519,7 @@ def read_back(jobs, again=False):
 
 def report(rows, fresh):
     """Write and print the worst of all clips. True when none is beyond the limits."""
-    kinds = [(kind, what) for kind in ('raw', 'compressed') for what in ('mm', 'deg', 'plantedMm', 'plantedDeg')]
+    kinds = [(kind, what) for kind in ('raw', 'compressed') for what in ('mm', 'clothMm', 'deg', 'clothDeg', 'plantedMm', 'plantedDeg')]
     summary = {f'{kind} {what}': max((row[kind][what] + [row['clip']] for row in rows), key=lambda v: v[0]) for kind, what in kinds}
     bad, size = [row['clip'] for row in rows if not row['ok']], sum(row['bytes'] for row in rows) / 1e6
     write(REPORT, dict(limitMm=LIMIT_MM, limitDeg=LIMIT_DEG, megabytes=round(size, 2), exact=[r['clip'] for r in rows if r['exact']],
@@ -527,9 +576,9 @@ def scale_for(row, low, high):
     return max(1., float((np.maximum(high - centre, centre - low) / half).max()))
 
 
-def measure(i, folder, chosen, row):
+def measure(i, folder, chosen, row, still=False):
     person = packed_person(i)
-    clips, faults = read_clips(folder, person, chosen)
+    clips, faults = read_clips(folder, person, chosen, still)
     if faults:
         raise SystemExit('\n'.join(faults))
     hulls, out = corners(person), {}
@@ -541,10 +590,10 @@ def measure(i, folder, chosen, row):
     return dict(id=i, key=person.key, scale=max(m['scale'] for m in out.values()), moves=out)
 
 
-def reach(people, folder, chosen, rows):
+def reach(people, folder, chosen, rows, still=False):
     """bounds.json: the box of each move in mesh component space, and the BoundsScale that covers it on the delivered mesh."""
     with ThreadPoolExecutor(4) as pool:
-        found = list(pool.map(lambda i: measure(i, folder, chosen, rows[i]), people))
+        found = list(pool.map(lambda i: measure(i, folder, chosen, rows[i], still), people))
     path = SCRATCH / 'bounds.json'
     old = json.loads(path.read_text(encoding='utf8'))['residents'] if path.is_file() else []
     kept = {r['id']: r for r in old}
@@ -601,6 +650,7 @@ def options(arguments):
     ap.add_argument('--moves', nargs='+', default=[], help='only these moves')
     ap.add_argument('--clips', type=Path, default=CLIPS, help='folder with NN/moves.json')
     ap.add_argument('--all', action='store_true', help='verify also reads clips that have passed before')
+    ap.add_argument('--still', action='store_true', help='cloth joints rest, for trials')
     ap.add_argument('--batch', type=int, default=len(IDS), help='people per Unreal session of an import')
     args = ap.parse_args(arguments)
     if unknown := [s for s in args.steps if s not in STEPS]:
@@ -620,20 +670,24 @@ def main(arguments=None):
     people, rows = list(dict.fromkeys(args.ids)), roster()
     if 'check' in args.steps:
         with ThreadPoolExecutor(4) as pool:
-            found = list(pool.map(lambda i: read_clips(args.clips, packed_person(i), args.moves), people))
+            found = list(pool.map(lambda i: read_clips(args.clips, packed_person(i), args.moves, args.still), people))
         if faults := [text for _, bad in found for text in bad]:
             raise SystemExit('\n'.join(faults))
         print(f'[MOVES] {sum(len(clips) for clips, _ in found)} clip files of {len(people)} people are sound', flush=True)
     if {'import', 'verify', 'prove'} & set(args.steps) and not read_binds(people, rows):
         return 1
     if {'import', 'verify'} & set(args.steps):
-        jobs = gather(people, args.clips, args.moves, rows)
+        jobs = gather(people, args.clips, args.moves, rows, args.still)
         if 'import' in args.steps and not bring_in(jobs, args.batch):
             return 1
         if 'verify' in args.steps and not read_back(jobs, args.all):
-            return 1
+            if 'import' not in args.steps or not spare(jobs):
+                return 1
+            jobs = gather(people, args.clips, args.moves, rows, args.still)
+            if not bring_in(jobs, args.batch) or not read_back(jobs):
+                return 1
     if 'bounds' in args.steps:
-        reach(people, args.clips, args.moves, rows)
+        reach(people, args.clips, args.moves, rows, args.still)
     if 'prove' in args.steps and not prove(people, args.clips, rows):
         return 1
     return 0
@@ -690,6 +744,10 @@ def fill(clip, job):
         turns = [ue.Quat(*r[3:]) for r in rows] if turned else [ue.Quat(*rows[0][3:])] * keys
         if not control.add_bone_curve(joint, False) or not control.set_bone_track_keys(joint, places, turns, [one] * keys, False):
             raise RuntimeError(f"{job['name']} takes no keys for {joint}")
+    # The editor keeps 32 bytes for each key and channel. Ninety cloth joints made a clip of four seconds 2.6 MB large.
+    if thin := job['thin']:
+        if ue.MurimAnimKeysLibrary.thin_bone_keys(clip, 'cloth_', *(ue.Vector2D(*t) for t in thin)) < 0:
+            raise RuntimeError(f"{job['name']} keeps its keys in a form that cannot be thinned")
     control.close_bracket(False)
 
 

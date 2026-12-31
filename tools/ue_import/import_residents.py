@@ -5,7 +5,9 @@
   python -B tools/ue_import/import_residents.py surfaces --masters Wet        rebuild selected surfaces, all without a name
 
 prepare  measures each person's skin, draws the stand-in maps and lets Blender write down where the joints are
-import   runs the lab's own recipe (tools/dcc/shuangjin_r2/engine) inside the game project. What did not change is kept
+import   runs the lab's own recipe (tools/dcc/shuangjin_r2/engine) inside the game project. What did not change is kept.
+         Whoever has a design in Staging/Characters/Residents/Cloth gets the delivered meshes with cloth joints, which
+         tools/dcc/resident_moves/cloth_rig.py makes first. Idle and Walk need no more than before, because the cloth joints rest there
 verify   opens the saved assets in a new session, compares them with Blender and with the lab, and writes game.json
 eyes     measures the eyeballs on the delivered GLB files and writes eyes.json. Needs no Unreal
 
@@ -23,6 +25,7 @@ import os
 import struct
 import subprocess
 import sys
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,6 +39,11 @@ LAB = ART / 'unreal.json'                       # what the lab read back from it
 RECORDS = ROOT / 'Staging/Characters/Residents'      # beside the delivery, whose own audit allows no other file in its folder
 GAME, EYES = RECORDS / 'game.json', RECORDS / 'eyes.json'
 SCRATCH = ROOT / 'Saved/Residents/ARCH-002'
+CLOTH, RIGGED = RECORDS / 'Cloth', ROOT / 'Saved/ResidentMoves/rigged'      # designs of cloth joints, and the meshes that have them
+CLOTH_RIG = ROOT / 'tools/dcc/resident_moves/cloth_rig.py'
+CLOTH_CM = .01                                  # between a cloth joint in Unreal and in the design
+# A cloth joint goes half a metre from its place when somebody sits, and 1/255 of that is 2 mm: ripples in a smooth skirt.
+PRECISE = 'use_full_precision_u_vs', 'use_high_precision_skin_weights'
 CONTENT = ROOT / 'Content/Characters/Residents'
 FOLDER = '/Game/Characters/Residents'
 POOL, WET, EXPOSED = '/Game/Core/MPC_MurimWorldState', 'Wetness', 0
@@ -184,6 +192,26 @@ def skeleton(name):
     return name.replace('SK_', 'SKEL_', 1)
 
 
+def design(i):
+    return CLOTH / f'{i:02d}.npz'
+
+
+def rigged(name):
+    """The mesh files with cloth joints, full detail first. The delivered ones differ in nothing but these joints and their weights."""
+    return [RIGGED / level / f'{name}.fbx' for level in ('FBX', 'LOD1', 'LOD2')]
+
+
+def cloth(i, key):
+    """What cloth_rig.py noted about a person's cloth joints: joints, parents, atCm. None without a design."""
+    return json.loads((RIGGED / f'{stem(i, key)}.json').read_text(encoding='utf8')) if design(i).is_file() else None
+
+
+def dress(people):
+    """Make the meshes with cloth joints for all who have a design. What is up to date stays."""
+    if ids := [i for i in people if design(i).is_file()]:
+        subprocess.run([sys.executable, '-B', str(CLOTH_RIG), '--ids', *map(str, ids)], cwd=ROOT, check=True)
+
+
 def sources(i, key):
     """The delivered files of one person: meshes, clips, own maps, and the Blender file and GLB they are compared with."""
     name = stem(i, key)
@@ -297,7 +325,7 @@ def launch(step, ids, masters=()):
     command = [sys.executable, '-B', str(ROOT / 'tools/shuangjin/common/dcc.py'), 'ue', '/Engine/Maps/Templates/Template_Default',
                f'-ExecutePythonScript={Path(__file__).resolve().as_posix()}', '-unattended', '-nop4', '-nosplash', '-nosound',
                '-stdout', '-FullStdOutLogOutput', '-RenderOffscreen',
-               *(['-EnablePlugins=GeometryScripting,MeshModelingToolset'] if step == 'verify' else [])]
+               *(['-EnablePlugins=GeometryScripting,MeshModelingToolset,SkeletalMeshModelingTools'] if step == 'verify' else [])]
     env = {**os.environ, 'RES_JOB': json.dumps(dict(step=step, ids=ids, masters=list(masters))), 'PYTHONDONTWRITEBYTECODE': '1', 'RES_PYTHON': sys.executable}
     lines = []
     with log.open('w', encoding='utf8', errors='replace') as out, subprocess.Popen(
@@ -386,6 +414,8 @@ def record(people, hashes):
     for i, key in people.items():
         row = json.loads((SCRATCH / 'read' / f'{i:02d}.json').read_text(encoding='utf8'))
         mine = [f for f in sources(i, key)]
+        if 'cloth' in row:
+            row['cloth'] = dict(row['cloth'], design=design(i).relative_to(ROOT).as_posix(), sha256=digest(design(i)))
         rows.append(dict(row, **({'note': NOTES[i]} if i in NOTES else {}), sources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in mine}))
     surfaces = json.loads((SCRATCH / 'read' / 'surfaces.json').read_text(encoding='utf8'))
     old = json.loads(GAME.read_text(encoding='utf8')) if GAME.is_file() else {}
@@ -680,6 +710,8 @@ def main(arguments=None):
         prepare(people)
     if {'import', 'verify'} & set(steps) and (absent := [i for i, key in people.items() if not joint_file(i, key).is_file()]):
         raise SystemExit(f'Run prepare first for {absent}')
+    if {'import', 'verify'} & set(steps):
+        dress(people)
     if 'surfaces' in steps and not launch('surfaces', [], args.masters):
         return 1
     if 'import' in steps:
@@ -763,6 +795,19 @@ def person_values():
     return values
 
 
+def clear(who):
+    """Take the mesh and its skeleton away and nothing else: clips, surfaces and things of the same folder stay and find the new ones."""
+    lib = ue.EditorAssetLibrary
+    for path in (who.path, f'{who.folder}/{skeleton(who.stem)}'):
+        for _ in range(6):                         # a file that was just read stays locked for some seconds
+            if not lib.does_asset_exist(path) or lib.delete_asset(path):
+                break
+            ue.SystemLibrary.collect_garbage()
+            time.sleep(3.)
+        else:
+            raise RuntimeError(f'Cannot clear {path}')
+
+
 def lab(trial=None):
     """The lab's own modules, set to the game's folders, maps, weather and committed values. Only an import may bring a trial."""
     people = lab_module('people')
@@ -774,6 +819,9 @@ def lab(trial=None):
     guest.source_stamp = digest                    # the lab goes by path and date, which differ on every computer
     people.home = lambda source, key: f'{FOLDER}/{key}' if source == 'r2' else f'{FOLDER}/_{source}/{key}'
     people.skeleton_name = skeleton
+    people.clear, as_delivered = clear, people.Person.files
+    people.precise = lambda who: PRECISE if design(who.i).is_file() else PRECISE[:1]
+    people.Person.files = lambda who: rigged(who.stem) if who.source == 'r2' and design(who.i).is_file() else as_delivered(who)
     people.clip_name = lambda name: name.replace('A_SK_', 'A_', 1)
     materials.BASE, materials.TEX = FOLDER + '/Surfaces', FOLDER + '/Textures'
     materials.shelf = lambda p: f'{FOLDER}/{p.key}' if p else materials.BASE
@@ -907,6 +955,9 @@ def step_import(job):
         if mesh is None or lib.get_metadata_tag(mesh, 'SJ2Stamp') != mark:
             mesh = people.import_mesh(who)
             lib.set_metadata_tag(mesh, 'SJ2Stamp', mark)
+        editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
+        for level in range(editor.get_lod_count(mesh)):
+            people.sharpen(who, editor, mesh, level)
         people.shadows(who, mesh)
         for path in who.clips():
             if path.stem.rsplit('_', 1)[1] in CLIPS:
@@ -932,11 +983,10 @@ def rest_pose(mesh):
     return out
 
 
-def poses(who, people, verify, mesh):
-    """How far the worst joint is from Blender, in mm: bind pose, stance, and the middle of both clips."""
+def poses(who, people, verify, mesh, rest):
+    """How far the worst joint is from Blender, in mm: bind pose, stance, and the middle of both clips. `rest` has no cloth joints."""
     marks = who.marks()
     joints, middle = marks['joints'], marks['halfway']
-    rest = rest_pose(mesh)
     if set(rest) != set(joints):
         raise RuntimeError(f'{who.stem} has other joints than Blender: {sorted(set(rest) ^ set(joints))}')
     off = dict(BindMesh=round(max(10. * math.dist((t.x, t.y, t.z), middle['Bind']['joints'][n]) for n, t in rest.items()), 4),
@@ -953,6 +1003,22 @@ def poses(who, people, verify, mesh):
     stand, = [o for o in task.get_objects() if isinstance(o, ue.AnimSequence)]
     off['Stand'] = verify.astray(stand, 0, joints)
     return off
+
+
+def check_cloth(mesh, rest, wanted, need):
+    """The cloth joints of the mesh are those of the design, rest where it says and hang where it says. Returns what to note."""
+    name, have = mesh.get_name(), {n: t for n, t in rest.items() if n.startswith('cloth_')}
+    if not wanted:
+        need(not have, f'{name} has cloth joints without a design')
+        return {}
+    need(set(have) == set(wanted['joints']), f'{name} has other cloth joints than its design: {sorted(set(have) ^ set(wanted["joints"]))}')
+    off = max(math.dist(have[n].to_tuple(), at) for n, at in zip(wanted['joints'], wanted['atCm']) if n in have)
+    need(off < CLOTH_CM, f'{name} has a cloth joint {off:.4f} cm from its place')
+    reader = ue.SkeletonModifier()
+    reader.set_skeletal_mesh(mesh)
+    for n, parent in zip(wanted['joints'], wanted['parents']):
+        need(str(reader.get_parent_name(n)) == parent, f'{name} {n} hangs on {reader.get_parent_name(n)} instead of {parent}')
+    return dict(cloth=dict(joints=len(have), offCm=round(off, 5)))
 
 
 def shape_moves(mesh, count):
@@ -1029,8 +1095,8 @@ def check_mesh(who, mesh, row, then, need):
     need(row['face_shapes'] == SHAPES, f'{name} has {row["face_shapes"]} face shapes')
     need(mesh.skeleton.get_name() == skeleton(name), f'{name} uses {mesh.skeleton.get_name()}')
     need(mesh.get_editor_property('physics_asset') is None, f'{name} has a physics asset')
-    need(all(editor.get_lod_build_settings(mesh, n).get_editor_property('use_full_precision_u_vs') for n in range(row['lods'])),
-         f'{name} has rounded UVs')
+    need(all(editor.get_lod_build_settings(mesh, n).get_editor_property(what) for n in range(row['lods'])
+             for what in (PRECISE if cloth(who.i, who.p.key) else PRECISE[:1])), f'{name} has rounded UVs or weights')
     return moved
 
 
@@ -1098,17 +1164,19 @@ def check_person(i, modules, lab_rows, need):
     then, = [r for r in lab_rows['residents'] if r['asset'] == name]
     row = verify.row(who, mesh, people.inspect(who, mesh))
     who.tested(mesh, *(who.clip(c) for c in CLIPS))             # stops if one was made from other files than those on disk
+    rest = rest_pose(mesh)
     moved = check_mesh(who, mesh, row, then, need)
+    hung = check_cloth(mesh, rest, cloth(i, who.p.key), need)
     switch = FARTHER.get(i, SWITCH)
     saved = check_levels(name, mesh, switch, need)
     dark = check_shadows(who, mesh, row, people, need)
     bound, pictures = check_slots(who, mesh, materials, lab_rows['textures'], need)
-    off = poses(who, people, verify, mesh)
+    off = poses(who, people, verify, mesh, {n: t for n, t in rest.items() if not n.startswith('cloth_')})
     need(max(off.values()) <= LIMIT, f'{name} moves away from Blender, in mm: {off}')
     (SCRATCH / 'read' / f'{i:02d}.json').write_text(json.dumps(dict(
         id=i, key=who.p.key, mesh=mesh.get_path_name().split('.')[0], skeleton=mesh.skeleton.get_path_name().split('.')[0],
         clips={c: dict(asset=who.clip(c).get_path_name().split('.')[0], seconds=round(who.clip(c).get_play_length(), 4)) for c in CLIPS},
-        joints=row['joints'], helpers=[str(n) for n in rest_pose(mesh) if str(n).startswith('aux_')], vertices=row['vertices'],
+        joints=row['joints'], helpers=[n for n in rest if n.startswith('aux_')], **hung, vertices=row['vertices'],
         faceShapes=row['face_shapes'], slots=row['material_slots'], sectionSlots=row['section_slots'], noShadowSlots=dark,
         boundsCm=then['bounds_cm'], centreCm=then['centre_cm'],
         widenedCm={k: [round(v, 2) for v in mesh.get_editor_property(k + '_bounds_extension').to_tuple()] for k in ('negative', 'positive')},

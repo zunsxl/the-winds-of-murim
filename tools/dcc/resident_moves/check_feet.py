@@ -14,6 +14,7 @@ FAST = 24.                                                 # degrees a frame: 72
 JERK = 9.                                                  # degrees a frame that the speed may change from one frame to the next, plus twice the usual
 ROLLS = 1.5                                                # degrees between sole and floor from which a foot rolls over heel or toes
 HIPS = 70.                                                 # mm a frame: 2.1 m/s
+POPS = 12.                                                 # mm a frame that the speed of cloth may change, plus twice the usual: a hem that jumps so far within 1/30 s pops
 SPARE = 6.                                                 # degrees allowed on top of what the delivered poses do
 
 
@@ -154,7 +155,7 @@ def joints(person, clip, usual):
         return found
     # How far every joint turns against its parent from one frame to the next, round the seam of a loop too.
     up = np.array(rig.parent)
-    use = np.array([i for i, n in enumerate(rig.names) if up[i] >= 0 and not n.startswith(('ik_', 'interaction', 'center'))])
+    use = np.array([i for i, n in enumerate(rig.names) if up[i] >= 0 and not n.startswith(('ik_', 'interaction', 'center', 'cloth_'))])
     own = np.einsum('fnji,fnjk->fnik', clip.worlds[:, up[use], :3, :3], clip.worlds[:, use, :3, :3])
     after = np.roll(own, -1, axis=0) if clip.loop else own[1:]
     own = own if clip.loop else own[:-1]
@@ -175,7 +176,21 @@ def joints(person, clip, usual):
         if over[f, j] > 0.:
             n, k = rig.names[use[j]], (f if clip.loop else f + 1) % count
             found.append(finding('joint', k, None, (n, 'jump'), where(n, k), change[f, j], JERK + 2. * usually[j], 'degrees a frame'))
-    # The hips are the only joint that moves by itself.
+    # Cloth joints only shift what hangs on them (CLOTH.md), so there the way counts and not the turn.
+    cloth = np.array([i for i, n in enumerate(rig.names) if n.startswith('cloth_')], int)
+    if len(cloth):
+        own = np.linalg.solve(clip.worlds[:, up[cloth]], clip.worlds[:, cloth])
+        at = 1000. * (np.einsum('fnij,nj->fni', own[:, :, :3, :3], rig.head[cloth]) + own[:, :, :3, 3])
+        speed = (np.roll(at, -1, axis=0) - at) if clip.loop else np.diff(at, axis=0)
+        change = np.linalg.norm(speed - np.roll(speed, 1, axis=0), axis=2)[0 if clip.loop else 1:]
+        if len(change) > 2:
+            usually = np.quantile(change, .9, axis=0)
+            over = change - (POPS + 2. * usually)
+            f, j = np.unravel_index(over.argmax(), over.shape)
+            if over[f, j] > 0.:
+                n, k = rig.names[cloth[j]], (f if clip.loop else f + 1) % count
+                found.append(finding('joint', k, None, (n, 'jump'), where(n, k), change[f, j], POPS + 2. * usually[j], 'mm a frame'))
+    # The hips are the only joint of the body that moves by itself.
     hips = np.array([where('pelvis', k) for k in range(count)])
     far = 1000. * np.linalg.norm((np.roll(hips, -1, axis=0) - hips) if clip.loop else np.diff(hips, axis=0), axis=1)
     k = int(far.argmax())

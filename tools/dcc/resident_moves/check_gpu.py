@@ -17,14 +17,14 @@ SOFT, OUTER, COVER, GONE, SOLID, SHEET = 1, 2, 4, 8, 16, 32          # what a tr
 SKIN = '''#version 460
 layout(local_size_x=128) in;
 layout(std430, binding=0) readonly buffer A { vec4 rest[]; };
-layout(std430, binding=1) readonly buffer B { uvec4 ids[]; };
-layout(std430, binding=2) readonly buffer C { vec4 w[]; };
+layout(std430, binding=1) readonly buffer B { uint ids[]; };                          // eight a point
+layout(std430, binding=2) readonly buffer C { float w[]; };
 layout(std430, binding=3) readonly buffer D { vec4 rows[]; };
 layout(std430, binding=4) writeonly buffer E { vec4 p[]; };
 uniform uint count; uniform vec4 top; uniform vec2 span;
 void main(){ uint i = gl_GlobalInvocationID.x; if(i >= count) return;
  vec4 q = vec4(rest[i].xyz, 1.); vec3 o = vec3(0.);
- for(int k = 0; k < 4; k++){ uint j = ids[i][k] * 3u; o += w[i][k] * vec3(dot(rows[j], q), dot(rows[j + 1u], q), dot(rows[j + 2u], q)); }
+ for(uint k = i * 8u; k < i * 8u + 8u; k++) if(w[k] > 0.){ uint j = ids[k] * 3u; o += w[k] * vec3(dot(rows[j], q), dot(rows[j + 1u], q), dot(rows[j + 2u], q)); }
  float z = o.z; if(rest[i].w > .5 && top.w > .5 && z < top.z && abs(o.x - top.x) <= span.x && abs(o.y - top.y) <= span.y) o.z = top.z;
  p[i] = vec4(o, z); }'''                                    # the last number is the height before settle.py raised the point
 
@@ -192,7 +192,8 @@ class Posed:
         four = lambda x, t: np.ascontiguousarray(x, t).tobytes()
         self.count, self.tri = len(rest), tri
         self.rest = gl.buffer(four(np.c_[rest, np.zeros(len(rest)) if sinks is None else sinks], 'f4'))
-        self.ids, self.w = gl.buffer(four(ids, 'u4')), gl.buffer(four(w, 'f4'))
+        wide = lambda k: k if k.shape[1] == 8 else np.concatenate((k, np.zeros((len(k), 8 - k.shape[1]), k.dtype)), axis=1)
+        self.ids, self.w = gl.buffer(four(wide(ids), 'u4')), gl.buffer(four(wide(w), 'f4'))
         self.p = gl.buffer(reserve=16 * self.count, dynamic=True)
         self.rows = None
         self.kind, self.layer = gl.buffer(four(kind, 'u4')), gl.buffer(four(layer, 'u4'))

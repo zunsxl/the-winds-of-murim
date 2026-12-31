@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -530,6 +531,35 @@ class Trial(unittest.TestCase):
         self.assertEqual(re.findall(r"= lab\((.*)\)\n", script), ["trial_values(['import'])", ""])
 
 
+DRESS = res.dress
+
+
+def setUpModule():
+    patch = mock.patch.object(res, "dress")            # it would patch 72 files, and needs scratch files that a fresh checkout lacks
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
+class Cloth(unittest.TestCase):
+    """People with a design get the delivered meshes with cloth joints."""
+
+    def test_only_those_with_a_design_are_dressed(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(res, "CLOTH", Path(tmp)), mock.patch.object(res.subprocess, "run") as run:
+            DRESS({5: "TeaFactor"})
+            run.assert_not_called()
+            self.assertIsNone(res.cloth(5, "TeaFactor"))
+            res.design(5).touch()
+            DRESS({5: "TeaFactor", 6: "FishSeller"})
+        self.assertEqual(run.call_args.args[0][-2:], ["--ids", "5"])
+
+    def test_only_the_mesh_and_its_skeleton_are_replaced(self):
+        gone = []
+        lib = types.SimpleNamespace(does_asset_exist=lambda path: path not in gone, delete_asset=lambda path: gone.append(path) or True)
+        with mock.patch.object(res, "ue", types.SimpleNamespace(EditorAssetLibrary=lib)):
+            res.clear(types.SimpleNamespace(path="/Game/A/SK_SJ2_05_T", folder="/Game/A", stem="SK_SJ2_05_T"))
+        self.assertEqual(gone, ["/Game/A/SK_SJ2_05_T", "/Game/A/SKEL_SJ2_05_T"])
+
+
 class LabIsUnchanged(unittest.TestCase):
     """The lab and the game share one recipe. Without the game's settings the lab keeps its own folders and rain."""
 
@@ -558,7 +588,7 @@ class LabIsUnchanged(unittest.TestCase):
     def test_the_importer_sets_names_that_exist(self):
         script = Path(res.__file__).read_text(encoding="utf8")
         for module, names in (("materials", ("BASE", "TEX", "shelf", "POOL", "WET", "EXPOSED", "PEAK", "ROOFED", "SKY_SOFT", "OVERHEAD", "SHUT",
-                                                   "PLAIN_SHADOW", "TUNE", "EYE_SCATTERS")), ("people", ("home", "skeleton_name", "clip_name"))):
+                                                   "PLAIN_SHADOW", "TUNE", "EYE_SCATTERS")), ("people", ("home", "skeleton_name", "clip_name", "clear", "precise"))):
             text = (LAB / f"{module}.py").read_text(encoding="utf8")
             for name in names:
                 self.assertRegex(script, rf"{module}\.{name}\b")
@@ -680,6 +710,13 @@ class Record(unittest.TestCase):
         known = res.pins()
         for name, value in [*self.data["sharedSources"].items(), *(p for r in self.rows.values() for p in r["sources"].items())]:
             self.assertEqual(known[name], value, name)
+
+    def test_the_cloth_joints_are_those_of_the_designs(self):
+        for i, row in self.rows.items():
+            self.assertEqual("cloth" in row, res.design(i).is_file(), row["key"])
+            if "cloth" in row:
+                self.assertEqual(row["cloth"]["sha256"], res.digest(res.design(i)), f"{row['key']} was imported with another design")
+                self.assertTrue(row["cloth"]["joints"] > 0 and row["cloth"]["offCm"] < res.CLOTH_CM, row["key"])
 
     def test_weather_and_textures(self):
         self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))

@@ -179,18 +179,18 @@ def Loaded(b, S):
                 aside=True, carry={'ik_hand_gun': 'Bundle'}, things=bundle_in_arms)
 
 
-def Frail(b, S):
-    return gait(b, S, 'Frail', 46, .55 * S['step'], duty=.70, lift=.028, crouch=.045, lean=10., stoop=(17., 0., 0.), head=(-16., 0., 0.), sway=.020, bounce=.004,
-                twist=2.5, heel=5., toe=13., arm=5., width=.095)
+def Frail(b, S, name='Frail', arm=5., **more):
+    return gait(b, S, name, 46, .55 * S['step'], duty=.70, lift=.028, crouch=.045, lean=10., stoop=(17., 0., 0.), head=(-16., 0., 0.), sway=.020, bounce=.004,
+                twist=2.5, heel=5., toe=13., arm=arm, width=.095, **more)
 
 
 LONG = (5, 7, 9, 10, 11, 12, 13, 15, 16, 18, 21, 22, 24)      # skirts and coats to the calf
 
 
-def Snow(b, S):
+def Snow(b, S, name='Snow', arm=9., **more):
     """Knees high and feet set down level. Under a long skirt the steps are lower and wider, so that the knees stay inside it."""
     how = dict(step=.84 * S['step'], lift=.10, crouch=0., width=.12) if b.person.i in LONG else dict(step=.88 * S['step'], lift=.15, crouch=.035, width=.105)
-    return gait(b, S, 'Snow', 42, duty=.62, lean=8., stoop=(3., 0., 0.), head=(3., 0., 0.), sway=.024, bounce=.014, twist=3., toe=20., arm=9., flat=1., **how)
+    return gait(b, S, name, 42, duty=.62, lean=8., stoop=(3., 0., 0.), head=(3., 0., 0.), sway=.024, bounce=.014, twist=3., toe=20., arm=arm, flat=1., **how, **more)
 
 
 # ---------------------------------------------------------------- seated
@@ -962,6 +962,8 @@ def WalkBare(b, S):
     return gait(b, S, 'WalkBare', 34, S['step'], aside=True, arm=16.)
 
 
+def FrailBare(b, S): return Frail(b, bare(S), 'FrailBare', 9., aside=True)          # noqa: E704
+def SnowBare(b, S): return Snow(b, bare(S), 'SnowBare', 14., aside=True)            # noqa: E704
 def SitDownBare(b, S): return replace(SitDown(b, bare(S)), aside=True)          # noqa: E704
 def SitBare(b, S): return replace(Sit(b, bare(S)), aside=True)                  # noqa: E704
 def StandUpBare(b, S): return replace(StandUp(b, bare(S)), aside=True)          # noqa: E704
@@ -1160,7 +1162,7 @@ def StumbleR(b, S): return stumble(b, S, 'StumbleR', .15, -1.)          # noqa: 
 
 
 ALL = (Loaded, Frail, Snow, SitDown, Sit, StandUp, Eat, LieDown, Sleep, GetUp, Work, PickUp, PutDown, Sweep, DoorPush, DoorPull, DoorSlide,
-       GestureOut, Salute, StumbleF, StumbleB, StumbleL, StumbleR, Rest, WalkBare, SitDownBare, SitBare, StandUpBare, TakeOff, PutOn)
+       GestureOut, Salute, StumbleF, StumbleB, StumbleL, StumbleR, Rest, WalkBare, SitDownBare, SitBare, StandUpBare, TakeOff, PutOn, FrailBare, SnowBare)
 
 
 def moves_of(b, names=None):

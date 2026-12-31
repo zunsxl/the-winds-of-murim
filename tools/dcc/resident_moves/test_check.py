@@ -4,6 +4,7 @@
 
 What needs the dumped people or a graphics card is skipped where they are missing.
 """
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -20,6 +21,7 @@ try:
         del sys.modules['check']                            # the one of shuangjin_r2, from another test
     import check
     import check_all
+    import check_cut
     import check_feet
     import check_figure
     import check_gpu
@@ -41,7 +43,7 @@ KEPT = {}
 
 def person(i):
     if i not in KEPT:
-        KEPT[i] = people.Person(i)
+        KEPT[i] = people.Person(i, cloth=False)
     KEPT[i].start()
     return KEPT[i]
 
@@ -87,6 +89,11 @@ def kinds(report):
     return {f['check'] for f in report['findings']}
 
 
+def raw(report):
+    """Faults and the raw measures behind them."""
+    return report['findings'] + report['warnings']
+
+
 @unittest.skipIf(WHY, WHY)
 class Rules(unittest.TestCase):
     def test_an_interval_may_run_over_the_seam_of_a_loop(self):
@@ -109,8 +116,20 @@ class Rules(unittest.TestCase):
         out = check.worst([row(0, 200, 100, 'A'), row(3, 400, 100, 'A'), row(6, 900, 300, 'B')])
         self.assertEqual([(f['pieces'][0], f['size'], f['frames']) for f in out], [('A', 400, [0, 3]), ('B', 900, [6])])
 
+    def test_a_clip_of_another_rig_is_refused(self):
+        p = person(1)
+        few = lambda file: len(p.rig.names) + 7
+        kept, check.joints_of = check.joints_of, few
+        try:
+            with self.assertRaisesRegex((ValueError, FileNotFoundError), 'person_for|does not name'):
+                check.load(p, 'Sit')
+        finally:
+            check.joints_of = kept
+
     def test_the_table_names_the_worst_check(self):
         rows = [{'id': 1, 'move': 'Sit', 'passed': True, 'findings': []}, {'id': 2, 'move': 'Sit', 'passed': False, 'findings': [{'check': 'inside'}]}]
+        shown = lambda s: check_all.grave({'check': 'cut', 'size': 80., 'limit': 40., 'shown_s': s})
+        self.assertGreater(shown(1.), shown(.1))
         self.assertTrue(check_all.table(rows).splitlines()[1].split() == ['Sit', '.', 'I'])
 
 
@@ -174,8 +193,94 @@ class Delivered(unittest.TestCase):
         for i in (1, 12, 24):
             for move in ('Stance', 'Walk'):
                 with self.subTest(i=i, move=move):
-                    r = check.check_clip(person(i), check.load(person(i), move))
+                    r = check.check_clip(person(i), check.delivered_walk(person(i)) if move == 'Walk' else check.load(person(i), move))
                     self.assertEqual([check.line(f) for f in r['findings']], [])
+
+
+@unittest.skipIf(WHY, WHY)
+class Sight(unittest.TestCase):
+    """What a player sees as a fault, and what is only a view."""
+
+    @staticmethod
+    def shin_back(p, angle):
+        rig = p.start()
+        for joint, much in (('thigh_l', -.12 * angle), ('calf_l', angle)):
+            rig.set(joint, turn((1., 0., 0.), much) @ rig.turns[rig.ids[joint]])
+        return rig.world().copy()
+
+    def report(self, p, world, name='Test', **more):
+        return check.check_clip(p, Clip(name, world[None], **more), checks=('seen', 'inside', 'seat'))
+
+    def test_a_shin_through_the_skirt_draws_a_line_and_one_under_the_hem_none(self):
+        p = person(5)
+        cut = lambda angle: [f for f in self.report(p, self.shin_back(p, angle))['findings'] if f['check'] == 'cut' and any(check_figure.leg(n) for n in f['pieces']) and 'Full skirt' in f['pieces']]
+        self.assertEqual(cut(0.), [])
+        self.assertGreater(max(f['size'] for f in cut(70.)), check_cut.SEEN)
+
+    def test_the_raw_measure_at_the_line_is_a_fault_too(self):
+        p = person(5)
+        r = self.report(p, self.shin_back(p, 70.))
+        seen = [f for f in r['warnings'] if f['check'] == 'seen' and check_figure.leg(f['pieces'][0]) and 'skirt' in f['pieces'][1]]
+        self.assertTrue(seen)
+        self.assertEqual({f['verdict'] for f in seen}, {'fault'})
+        json.dumps(r)                                                         # no NumPy numbers in a report
+        self.assertFalse(r['passed'])
+
+    def test_hand_cut_off_by_the_belly(self):
+        p = person(1)
+        found = [f for f in self.report(p, in_belly(p, .09))['findings'] if f['check'] == 'cut']
+        self.assertTrue(any('_l' in ''.join(f['pieces']) for f in found), found)
+
+    def test_a_deep_measure_without_a_line_is_a_view(self):
+        far = check_figure.finding('inside', 3, [0, 8.], ('Body arm_l', 'Coat'), (0., 0., 1.), 30, 10, 'mm')
+        line = check_figure.finding('cut', 3, [0, 8.], ('Body arm_l', 'Coat'), (0., .4, 1.), 90, 40, 'mm of line')
+        other = {**line, 'frame': 6}
+        self.assertEqual(check_cut.verdict(far, [])[0], 'view')
+        self.assertEqual(check_cut.verdict(far, [other])[0], 'view')
+        self.assertEqual(check_cut.verdict(far, [line])[0], 'fault')         # 40 cm behind, but on the same spot of the screen
+        self.assertEqual(check_cut.verdict({**far, 'place': [.4, 0., 1.]}, [line])[0], 'view')
+
+    def test_a_crease_at_the_armpit_is_a_view_and_a_forearm_in_the_belly_a_fault(self):
+        part = {'place': np.array((0., 0., 1.)), 'view': [0, 8.]}
+        names = 'Body arm_l', 'Body trunk'
+        deep = lambda limit: check_figure.finding('inside', 0, [0, 8.], names, (0., 0., 1.), 60, limit, 'mm')
+        self.assertFalse(check_cut.beside_it(part, deep(55.), names))
+        self.assertTrue(check_cut.beside_it(part, deep(10.), names))
+        self.assertTrue(check_cut.beside_it(part, deep(55.), ('Body arm_l', 'Hide apron')))
+
+    def test_layers_pressed_to_one_height_are_blotches(self):
+        p = person(5)                                                         # her skirt spread over a table that reaches up to her knees
+        hip = p.start().posed('thigh_l')
+        top = Top(hip[0], hip[1], .60, 1., 1.)
+        flat = self.report(p, p.start().world().copy(), top=top)
+        self.assertIn('blotch', kinds(flat))
+        self.assertNotIn('blotch', kinds(self.report(p, p.start().world().copy(), top=Top(hip[0], hip[1], -.01, 1., 1.))))
+
+    def test_a_look_into_the_hollow_body(self):
+        p = person(5)
+        world = np.eye(4)
+        world[:3, :3] = turn((1., 0., 0.), 90.)                               # lying on her back, seen from her feet
+        r = self.report(p, world @ p.start().world())
+        self.assertIn('hole', kinds(r))
+        self.assertNotIn('hole', kinds(self.report(p, p.start().world().copy())))
+
+    def test_a_sliver_is_narrower_than_a_patch(self):
+        shown = np.zeros((200, 200), 'u4')
+        shown[100:] = 1
+        shown[98:100] = 2                                                     # two pixels of a third thing between 0 and 1
+        col = np.arange(40, 160)
+        self.assertLess(check_cut.width(shown, np.arange(3), col, np.full(120, 99), (1, 2)), check_cut.SLIVER)
+        shown[80:100] = 2
+        self.assertGreater(check_cut.width(shown, np.arange(3), col, np.full(120, 99), (1, 2)), check_cut.SLIVER)
+
+    def test_a_pressed_thigh_is_a_view_and_a_vanished_arm_a_fault(self):
+        row = lambda name, on, size, unit='mm': check.check_solids.cut_off(check_figure.finding('seat', 0, None, (name, on), (0, 0, 0), size, 25, unit))
+        self.assertFalse(row('Trouser leg_l', 'Seat', 50.))
+        self.assertTrue(row('Body arm_l', 'Bed', 60.))
+        self.assertTrue(row('Trouser leg_l', 'Door', 12.))
+        self.assertTrue(row('Jacket skirt', 'Seat side', 60., 'mm of line'))
+        self.assertFalse(row('Lowered hood', 'Pillow side', 60., 'mm of line'))
+        self.assertTrue(row('Body head', 'Pillow below', 43., 'mm above'))
 
 
 @unittest.skipIf(WHY, WHY)
@@ -188,7 +293,7 @@ class Bad(unittest.TestCase):
 
     def test_hand_five_centimetres_in_the_belly(self):
         p = person(1)
-        hand = lambda deep, name: [f for f in self.report(p, in_belly(p, deep), name)['findings'] if f['check'] == 'inside' and 'hand_l' in f['pieces'][0]]
+        hand = lambda deep, name: [f for f in raw(self.report(p, in_belly(p, deep), name)) if f['check'] == 'inside' and 'hand_l' in f['pieces'][0]]
         self.assertTrue(any(f['size'] > 25. for f in hand(.05, 'Stance')))
         self.assertFalse(hand(.03, 'Test'))                 # in a move the hand steps out before the clothes, see under.py
         self.assertTrue(hand(.14, 'Test'))
@@ -197,14 +302,17 @@ class Bad(unittest.TestCase):
         p = person(1)
         rig = p.start()
         reach(rig, 'l', rig.posed('hand_l') + (.10, -.05, .05))
-        self.assertNotIn('inside', kinds(self.report(p, rig.world().copy())))
+        r = self.report(p, rig.world().copy())
+        self.assertNotIn('inside', {f['check'] for f in raw(r)})
+        self.assertNotIn('cut', kinds(r))
 
     def test_leg_through_a_skirt(self):
         p = person(5)
         rig = p.start()
         for joint, angle in (('thigh_l', -8.), ('calf_l', 70.)):          # the shin swings back through the skirt
             rig.set(joint, turn((1., 0., 0.), angle) @ rig.turns[rig.ids[joint]])
-        found = [f for f in self.report(p, rig.world().copy())['findings'] if f['check'] == 'seen']
+        report = self.report(p, rig.world().copy())
+        found = [f for f in raw(report) if f['check'] == 'seen']
         self.assertTrue(any(check_figure.leg(f['pieces'][0]) and 'skirt' in f['pieces'][1] for f in found), found)
 
     def test_foot_slides_a_centimetre(self):
@@ -217,7 +325,7 @@ class Bad(unittest.TestCase):
 
     def test_walk_at_the_wrong_speed_slides(self):
         p = person(1)
-        clip = check.load(p, 'Walk')
+        clip = check.delivered_walk(p)
         clip.cycle_cm *= .9
         self.assertIn('slide', kinds(check.check_clip(p, clip, checks=('feet',))))
 
@@ -233,7 +341,7 @@ class Bad(unittest.TestCase):
         p = person(1)
         world, top = seated(p)
         seat = lambda up: check.check_solids.seat(Top(top.x, top.y, top.z + up, .17, .17))
-        sit = lambda up: [f for f in self.report(p, world, 'Sit', loop=True, solids=seat(up), top=Top(top.x, top.y, top.z + up, .17, .17))['findings'] if f['check'] == 'seat']
+        sit = lambda up: [f for f in raw(self.report(p, world, 'Sit', loop=True, solids=seat(up), top=Top(top.x, top.y, top.z + up, .17, .17))) if f['check'] == 'seat']
         self.assertEqual([check.line(f) for f in sit(0.)], [])
         self.assertTrue(any(f['unit'] == 'mm' and f['size'] > 35. for f in sit(.05)))
         self.assertTrue(any(f['unit'] == 'mm above' for f in sit(-.12)))
@@ -280,7 +388,7 @@ class Bad(unittest.TestCase):
         held = m[:3, :3] @ hand + m[:3, 3]
         self.assertNotIn('grasp', kinds(self.report(p, world, things=put(held + (.04, 0., 0.)))))
         self.assertIn('grasp', kinds(self.report(p, world, things=put(held + (.30, 0., 0.)))))
-        found = self.report(p, world, things=put(chest))['findings']
+        found = raw(self.report(p, world, things=put(chest)))
         self.assertTrue(any(f['check'] == 'inside' and f['pieces'][0] == 'Bowl' for f in found), found)
 
     def test_hidden_things_are_not_measured(self):
@@ -290,7 +398,7 @@ class Bad(unittest.TestCase):
         reach(rig, 'r', rig.posed('spine_01') + (0., -.10, 0.))
         world = rig.world().copy()
         hide = {'Equipment': p.parts['Equipment'].held == 2}
-        shown, hidden = (self.report(p, world, 'Stance', hide=hide, aside=a)['findings'] for a in (False, True))
+        shown, hidden = (raw(self.report(p, world, 'Stance', hide=hide, aside=a)) for a in (False, True))
         held = lambda rows: [f for f in rows if f['pieces'][0] == 'Held r']
         self.assertTrue(held(shown))
         self.assertFalse(held(hidden))

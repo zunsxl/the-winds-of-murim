@@ -217,6 +217,21 @@ class Plan(unittest.TestCase):
             moves.asset_file(3, "K", "Sit").write_bytes(b"new")
             self.assertEqual(list(moves.passed(jobs)), ["c1"])
 
+    def test_a_clip_that_misses_the_limits_keeps_its_body_once(self):
+        names = ["pelvis", "cloth_00"]
+        self.assertEqual(moves.thinning(names, False), [moves.THIN["cloth"], moves.THIN["body"]])
+        self.assertEqual(moves.thinning(names, True)[1], (0., 0.))
+        self.assertEqual(moves.thinning(names[:1], False), [])
+        jobs = [dict(name=n, thin=moves.thinning(names, False)) for n in "ab"]
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.multiple(moves, WHOLE=Path(tmp) / "whole.json", REPORT=Path(tmp) / "verify.json"):
+            moves.write(moves.REPORT, dict(clips=[dict(clip="a", ok=False), dict(clip="b", ok=True), dict(clip="c", ok=False)]))
+            self.assertTrue(moves.spare(jobs))
+            self.assertEqual(moves.whole(), {"a"})
+            self.assertFalse(moves.spare(jobs))
+        rows = np.zeros((2, 3, 7), "<f4")
+        self.assertNotEqual(moves.stamp(names, rows), moves.stamp(names, rows, thin=moves.thinning(names, True)))
+
     def test_only_a_clean_finished_session_passes(self):
         done = "LogPython: [MOVES] COMPLETE"
         self.assertEqual(moves.session_faults([done]), [])

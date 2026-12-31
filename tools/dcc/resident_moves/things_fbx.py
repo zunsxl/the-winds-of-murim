@@ -10,6 +10,7 @@ import zlib
 import numpy as np
 
 STAGE = Path(__file__).resolve().parents[3] / 'Staging/Characters/ShuangjinR2'
+CLOTH = STAGE.parent / 'Residents/Cloth'
 LEVELS = 'FBX', 'LOD1', 'LOD2'
 AHEAD = np.array((1., -1., 1.))         # the file has rig axes in cm. Unreal mirrors Y, and V runs downwards
 FLIP = np.array((1., -1.))
@@ -136,8 +137,16 @@ def read(path):
     return out
 
 
-def level(stem, folder):
+def delivered(stem, folder):
     return read(STAGE / folder / f'{stem}.fbx')
+
+
+def level(stem, folder):
+    """The mesh that the game shows: with its cloth joints, if somebody designed them (cloth_rig.py), else the delivered one."""
+    if (CLOTH / f'{stem.split("_")[2]}.npz').is_file():
+        import cloth_rig
+        return read(cloth_rig.current(int(stem.split('_')[2]), stem) / folder / f'{stem}.fbx')
+    return delivered(stem, folder)
 
 
 # Writing -----------------------------------------------------------------------------------------------------------------

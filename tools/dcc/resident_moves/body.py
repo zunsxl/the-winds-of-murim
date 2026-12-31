@@ -90,7 +90,7 @@ class Pose:
 
 class Body:
     def __init__(self, person):
-        self.person = p = person if isinstance(person, Person) else Person(person)
+        self.person = p = person if isinstance(person, Person) else Person(person, cloth=False)
         self.rig = rig = p.start()
         self.names = rig.names
         self.helpers = [n for n in rig.names if n.startswith('aux_') and n not in rig.follow]

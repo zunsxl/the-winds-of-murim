@@ -2,6 +2,7 @@
 import numpy as np
 from PIL import Image, ImageDraw
 
+import check_cut
 import check_gpu as gpu
 from check_gpu import PIXEL, SIZE
 
@@ -28,15 +29,22 @@ def save(scenes, report, folder, most=6):
 
 
 def shot(scene, view, f, half):
-    """half: metres from the middle to the edge. Red is what shines through, the ring is the place."""
+    """half: metres from the middle to the edge. Red is what shines through or the line of a cut, the ring is the place."""
     place = np.array(f['place'])
     middle = place if half < 1. else scene.middle()
     im = scene.card.picture(view, middle, half, CROP)
     _, right, top, _ = gpu.camera(view, middle)
-    if f['check'] == 'seen':
+    if f['check'] in ('seen', 'cut'):
         centre = scene.middle()
         many, _ = scene.card.look(view, centre)
-        cols, rows, *_ = scene.card.hits(many)
+        if f['check'] == 'seen':
+            cols, rows, *_ = scene.card.hits(many)
+        else:                                              # the line, two pixels wide
+            t = scene.things
+            e = check_cut.lines(scene.card, t.buffer, view, centre, t.part)
+            pair = [t.names.index(n) for n in f['pieces']]
+            mine = np.isin(t.who[e.a], pair) & np.isin(t.who[e.b], pair)
+            cols, rows = (np.clip(np.r_[k[mine], k[mine] + 1], 0, SIZE - 1) for k in (e.col, e.row))
         mask = np.zeros((SIZE, SIZE), bool)
         mask[rows, cols] = True
         row, col = np.mgrid[0:CROP, 0:CROP]

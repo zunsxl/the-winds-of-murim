@@ -6,7 +6,10 @@
 
 States: on, again (the same once more, which shows how much two pictures differ by themselves), off, off1, off2 (the reduced
 meshes), swap (off, with SM_..._Left, _Right and _Load in their place), seat (whatever hangs through a turned block rests on it),
-crouch and slim (halfway up from a seat, without and with what the surfaces do for a move).
+crouch and slim (halfway up from a seat, without and with what the surfaces do for a move), stance and stance2 (the first moment of
+Idle, twice), walk0 to walk3 (four moments of the delivered Walk). The last six prove that a rebuilt mesh looks as before:
+
+    ... same BEFORE AFTER [--ids 5]      counts the pixels that differ between two folders with these states
 
     ... depth NAME [--ids 16]      photographs how far away every pixel is, with the surfaces' help and without, and compares the
                                    difference with the levels of steps.py. A step along the line of sight shows nowhere else.
@@ -21,11 +24,13 @@ import traceback
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'Saved/ResidentMoves/proof'
 CONTENT = '/Game/Characters/Residents'
-STATES = 'on', 'again', 'off', 'off1', 'off2', 'swap', 'seat', 'crouch', 'slim'
+STATES = 'on', 'again', 'off', 'off1', 'off2', 'swap', 'seat', 'crouch', 'slim', 'stance', 'stance2', 'walk0', 'walk1', 'walk2', 'walk3'
+MOMENTS = dict(stance=('Idle', 0.), stance2=('Idle', 0.), **{f'walk{k}': ('Walk', .05 + k / 4.) for k in range(4)})
 VIEWS = dict(front=25., back=205.)
 SIZE = 900, 1200
 ASIDE, SEAT, SLIM = 3, 4, 10
 CLIP, SHARE = 'StandUp', .4
+FEW = .002                   # share of a picture's pixels that may differ by more than 8, beyond what two shots of one state do
 DEEP = 450, 600             # pixels of a picture of depths
 BLOCK = 45., 6., -4., 34., 16., 20.      # height, middle, half sizes and yaw of the block, as in the slots from SEAT on
 
@@ -60,6 +65,25 @@ def compare(before, after):
                 print('  {} | {} {:.4f} {} | {} {:.4f} {}'.format(shot, *row, *normal))
             worst = max([worst, *(row[2] - normal[2] for row, normal in zip(told, usual))])
     return worst
+
+
+def same(before, after, ids):
+    """Stance and Walk of two folders. Prints the worst and returns how many people changed more than FEW of their pixels."""
+    from concurrent.futures import ThreadPoolExecutor
+    shots = [(i, view, state) for i in ids for view in VIEWS for state in MOMENTS if state != 'stance2']
+    file = lambda where, i, view, state: OUT / where / f'{i:02d}_{view}_{state}.png'
+    with ThreadPoolExecutor(6) as pool:
+        told = dict(zip(shots, pool.map(lambda s: far_apart([file(before, *s), file(after, *s)]), shots)))
+        usual = {(i, view): far_apart([file(before, i, view, 'stance'), file(before, i, view, 'stance2')]) for i in ids for view in VIEWS}
+    changed = 0
+    for i in ids:
+        rows = {s: told[s][2] - usual[s[:2]][2] for s in shots if s[0] == i}
+        stance, walk = (max((v, s) for s, v in rows.items() if (s[2] == 'stance') == first) for first in (True, False))
+        bad = max(stance[0], walk[0]) > FEW * SIZE[0] * SIZE[1]
+        changed += bad
+        print(f'{i:02d}: pixels over 8 beyond the usual difference in the stance {stance[0]} ({stance[1][1]}, most {told[stance[1]][0]}), in Walk {walk[0]} ({"_".join(map(str, walk[1][1:]))}, '
+              f'most {told[walk[1]][0]}), two shots of one state {max(usual[i, v][2] for v in VIEWS)}{" LOOK" if bad else ""}')
+    return changed
 
 
 def sheet(name, states, ids):
@@ -110,7 +134,7 @@ def depths(name, ids):
 
 def main(arguments):
     parser = argparse.ArgumentParser()
-    parser.add_argument('step', choices=('shoot', 'compare', 'sheet', 'depth'))
+    parser.add_argument('step', choices=('shoot', 'compare', 'same', 'sheet', 'depth'))
     parser.add_argument('names', nargs='+')
     parser.add_argument('--ids', type=int, nargs='+', default=list(range(1, 25)))
     parser.add_argument('--states', nargs='+', choices=STATES, default=list(STATES))
@@ -122,6 +146,8 @@ def main(arguments):
     if a.step == 'sheet':
         sheet(a.names[0], a.states, a.ids)
         return 0
+    if a.step == 'same':
+        return int(same(*a.names, a.ids) > 0)
     print('pixels over 8 beyond the usual difference:', compare(*a.names))
     return 0
 
@@ -245,7 +271,7 @@ def person(studio, i, name, states, folder, first):
     body.set_skeletal_mesh_asset(ue.load_asset(f'{home}/SK_{name}'))
     body.set_custom_primitive_data_float(0, 1.)
     body.set_custom_primitive_data_float(SLIM + 1, float(i))
-    if {'crouch', 'slim'} & set(states):
+    if {'crouch', 'slim', *MOMENTS} & set(states):
         body.set_editor_property('use_ref_pose_on_init_anim', False)
         body.set_editor_property('visibility_based_anim_tick_option', ue.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
         body.set_update_animation_in_editor(True)
@@ -253,14 +279,16 @@ def person(studio, i, name, states, folder, first):
         own = beside(studio, state, home, name)
         if state in ('crouch', 'slim'):
             pose(body, f'{home}/A_{name}_{CLIP}', SHARE)
-        body.set_custom_primitive_data_float(ASIDE, 0. if state in ('on', 'again', 'seat') else float(i))
+        elif state in MOMENTS:
+            pose(body, f'{home}/A_{name}_{MOMENTS[state][0]}', MOMENTS[state][1])
+        body.set_custom_primitive_data_float(ASIDE, 0. if state in ('on', 'again', 'seat', *MOMENTS) else float(i))
         body.set_custom_primitive_data_float(SLIM, float(state == 'slim'))
         for k, value in enumerate(BLOCK):
             body.set_custom_primitive_data_float(SEAT + k, value if state == 'seat' else 0.)
         level = {'off1': 1, 'off2': 2}.get(state, 0)
         body.set_custom_primitive_data_float(2, float(level))
         body.set_forced_lod(level + 1)
-        for _ in range(6 if state == 'swap' and i == first else 2 if state in ('on', 'off', 'swap') else 1):     # surfaces compile when first drawn
+        for _ in range(6 if state == 'swap' and i == first else 2 if state in ('on', 'off', 'swap', 'stance') else 1):     # surfaces compile when first drawn
             for angle in VIEWS.values():
                 studio.look(angle)
             ue.AutomationLibrary.finish_loading_before_screenshot()

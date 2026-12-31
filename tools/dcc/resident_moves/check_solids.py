@@ -17,6 +17,7 @@ STOOL, BED = .03, .175                                     # metres thick, as st
 HOLDS = {'Sit': (0., 1.), 'SitBare': (0., 1.), 'Eat': (0., 1.), 'Sleep': (0., 1.), 'SitDown': (1., 1.), 'SitDownBare': (1., 1.),
          'StandUp': (0., 0.), 'StandUpBare': (0., 0.), 'LieDown': (1., 1.), 'GetUp': (0., 0.)}       # when the seat or bed must carry somebody
 LYING = 'LieDown', 'Sleep', 'GetUp'
+HALF = {'arm': 40., 'hand': 40., 'Gear': 40., 'Held': 40., '': 75.}      # mm: half as thick as a forearm, a thigh or a head. What sinks deeper into a seat or bed looks cut off
 
 
 class Solid:
@@ -55,12 +56,21 @@ def bed(top, head):
             Solid('pillow', (x + head * .82 - .062, y - .24, z - .02), (x + head * .82 + .062, y + .24, .592))]
 
 
+def cut_off(f):
+    """Whether a player sees a finding of this file as a fault. Flesh and bolsters give way: up to half of a limb may vanish in them. A gap below somebody
+    and cloth that comes out of the side of a seat, bed or door are seen as such."""
+    if f['unit'] == 'mm':
+        return f['size'] > next(v for k, v in HALF.items() if k in f['pieces'][0]) or f['pieces'][1] not in ('Seat', 'Bed', 'Pillow')
+    return f['unit'] != 'mm of line' or not f['pieces'][1].startswith('Pillow')
+
+
 def furnish(clip, facts, fact):
     """The furniture of a move: "solids" of its entry in moves.json, and the seat or bed under its "top"."""
     clip.solids = [Solid(s['role'], s['low'], s['high'], s.get('poses')) for s in fact.get('solids', ())]
     t = fact.get('top')
     if t:
         clip.top = Top(t['x'], t['y'], t['z'], *t['half'], t.get('yaw', 0.))
+        clip.dozes = bool(facts.get('doze'))
         clip.solids += bed(clip.top, facts.get('bed', {}).get('head', 1.)) if t['half'][0] > .5 else seat(clip.top)
 
 
@@ -209,12 +219,12 @@ def _hover(scene, frame, points, tall, gaps):
     solid = scene.matter['flesh'] | scene.matter['cloth']
     roles = {s.role: s.high[2] for s in clip.solids}
     rows = []
-    if clip.name in LYING and 'bed' in roles:
+    if clip.name in LYING and 'bed' in roles and not clip.dozes:
         head = np.isin(scene.figure.names[scene.of_point], ('Body head', 'Hair'))
         rows = [('Chest', 'bed', solid, at('spine_04'), .14, .30), ('Hips', 'bed', solid, at('pelvis'), .14, .30)]
         if 'pillow' in roles:
             rows.append(('Body head', 'pillow', head, at('head'), .16, .30))
-    elif clip.name not in LYING:
+    elif clip.name not in LYING or clip.dozes:
         rows = [('Seated body', next((r for r in ('seat', 'bed') if r in roles), None), solid, at('thigh_' + t) + (0., -.03, 0.), .05, .17) for t in 'lr']
     for part, role, mine, bone, wide, low in rows:
         if role is None:

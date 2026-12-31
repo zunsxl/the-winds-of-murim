@@ -46,7 +46,7 @@ def limbs(rig):
     out = []
     for i, name in enumerate(rig.names):
         k = i
-        while rig.names[k].startswith(('aux_', 'ik_', 'interaction', 'center')) and rig.parent[k] >= 0:
+        while rig.names[k].startswith(('aux_', 'cloth_', 'ik_', 'interaction', 'center')) and rig.parent[k] >= 0:
             k = rig.parent[k]
         n = rig.names[k]
         tail = n[-2:]
@@ -84,8 +84,12 @@ class Figure:
         limb = limbs(rig)
         self.limb_names, of = np.unique(limb, return_inverse=True)
         share = np.zeros((n, len(self.limb_names)))
-        for k in range(4):
-            np.add.at(share, (np.arange(n), of[self.ids[:, k]]), self.w[:, k])
+        ids, w = self.ids.copy(), self.w.copy()
+        for name, (which, old, much, *_) in getattr(person, 'delivered', {}).items():       # cloth joints change how a skirt moves, not what it is
+            ids[self.first[name] + which], w[self.first[name] + which] = 0, 0.
+            ids[self.first[name] + which, :old.shape[1]], w[self.first[name] + which, :old.shape[1]] = old, much
+        for k in range(self.ids.shape[1]):
+            np.add.at(share, (np.arange(n), of[ids[:, k]]), w[:, k])
         self.share = share                                  # of each point in each limb
         self.limb = self.limb_names[share[self.tri].sum(axis=1).argmax(axis=1)]
         self._layers()

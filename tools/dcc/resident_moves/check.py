@@ -13,26 +13,37 @@ Feet and joints always use every frame, because they cost nothing.
 | slide | A point of the sole that touches the ground moves more than 2 mm against it while the foot is planted |
 | scuff | A foot that no interval calls planted slides more than 10 mm along the floor |
 | floor | A sole point is deeper than 5 mm in the floor, or a planted sole more than 5 mm above it |
-| seen | A patch of an inner layer shows through the cloth that covers it in the stance |
-| inside | A hand, sleeve, held thing or load lies deeper in the body or clothes than in the delivered stance and walk |
+| cut | Two drawn surfaces go through each other along a line that a player sees, 40 mm of it plain, or 15 mm where a limb lies too deep as well |
+| hole | A look into the hollow body |
+| blotch | Layers that a seat or bed presses to one height flicker through each other |
+| seat | Somebody more than 10 mm above what should carry them, more than half a limb gone in it, or cloth that comes out of its side |
 | grasp | A thing moves and no hand is within 30 mm of it. Broom and bundle need both hands |
-| seat | Flesh deeper in a seat, bed or door than it may press, cloth that comes out of its side, or nobody carried by it |
-| joint | An elbow or knee bent the wrong way, a wrist or neck beyond its range, a jump between frames |
-| stretch | Only a warning: skin pulled past twice their length |
+| joint | An elbow or knee bent the wrong way, a neck beyond its range, a jump between frames |
 
-Limits, with the reasons, are in LIMITS. "seen" keeps the rule of check_seen.py: cloth up to 12 mm behind, 9 mm from the edge of the cloth,
-and all of the patch that hangs together with it. A view up a hem, into a vent or below a hem is no fault: there the camera sees the inner
-side of the cloth, or none. What the delivered stance and walk already show of the same two layers is allowed on top, and reported as "allowed".
+Only these decide whether a clip passes. The measures below find places, and each says "fault" or "view": a fault is one that a cut, hole or blotch in the
+same frame and spot of the screen shows. They stay in the report as warnings.
 
-Weak points. Pairs that lie either way round in the stance (lapels, the overlap of two panels) are not judged; --layers lists the pairs that are.
-Patches in Reference.allowed exist in the delivered walk and stay allowed, so an old fault between the same two layers can hide a new one of the same
-size. Hair and small trims only stand in front of things. Cloth deeper than 7 cm behind other cloth is trusted only through its points nearer to it.
-Belly against thigh and leg against leg above 15 mm are not looked at closely. A door is measured only if moves.json gives it as "solids".
-Unreal's own part (foot lock, aim of a hand at the real door, other seat heights) is not in here.
+| Raw measure | What it finds |
+|---|---|
+| seen | A patch of an inner layer in front of the cloth that covers it in the stance |
+| inside | A hand, sleeve, held thing or load deeper in the body or clothes than in the delivered stance and walk |
+| seat | Flesh or gear deeper in a seat, bed or door than it may press |
+| stretch, joint (wrist) | Skin pulled past twice its length, a wrist beyond its range |
+
+Limits, with the reasons, are in LIMITS, check_cut.py and check_solids.py. check_cut.py explains why a line tells a fault from a view: at a hem, a silhouette
+or a sleeve one of the two surfaces ends, where they cut each other both go on. "seen" keeps the rule of check_seen.py: cloth up to 12 mm behind, 9 mm from
+the edge of the cloth, and all of the patch that hangs together with it. What the delivered stance and walk already show of the same two layers is allowed.
+
+Weak points. Lines between two things that already cut each other in the delivered walk count only when they are half as long again, so an old fault can
+hide a new one. A flap that lies over a hand with its own edge draws no line. Dark folds in dark cloth count less, by the colours of the preview and not of
+the game's light. Hair and small trims only stand in front of things. Cloth deeper than 7 cm behind other cloth is trusted only through its points nearer
+to it. A door is measured only if moves.json gives it as "solids". Unreal's own part (foot lock, aim of a hand at the real door, other seat heights) is not
+in here.
 """
 import argparse
 from dataclasses import dataclass, field
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -44,7 +55,9 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 from person import IDS, ROOT, Person  # noqa: E402  first, because it opens the way to pose_rig
+from pose_rig import quaternion  # noqa: E402
 import check_walk  # noqa: E402  before the others: it sorts out sys.path
+import check_cut  # noqa: E402
 import check_feet  # noqa: E402
 import check_figure  # noqa: E402
 import check_gpu as gpu  # noqa: E402
@@ -56,7 +69,7 @@ from check_solids import Solid  # noqa: E402,F401  part of the API
 
 SHOWN = .5
 BENDS = 'PickUp', 'PutDown', 'TakeOff', 'PutOn'
-CLIPS = ROOT / 'Saved/ResidentMoves/clips'
+CLIPS = Path(os.environ.get('MURIM_CLIPS', ROOT / 'Saved/ResidentMoves/clips'))      # another folder, to check older clips
 LIMITS = {
     'slide': 2., 'scuff': 10., 'floor': 5.,                # mm
     'roll': 8., 'roll above': 12.5,                        # mm, the same two while the foot rolls over heel or toes: the delivered walks reach 7.5 and 11.9
@@ -89,6 +102,7 @@ class Clip:
     aside: object = False                                  # True or the share of the clip (from, to) in which hide and rides hold
     hide: dict = field(default_factory=dict)               # {part: mask of points} that are off the body
     rides: dict = field(default_factory=dict)              # {spare joint: {part: mask of points}} own things on a spare joint
+    dozes: bool = False                                    # sleeps sitting on the edge of the bed
     things: list = field(default_factory=list)             # (name, spare joint, points, triangles, colours) shared things
 
     def off(self, frame):
@@ -104,6 +118,9 @@ def ready(person):
     return person.checked
 
 
+MEASURE = 'cut 5'                                          # change this when patches, depths, check_cut.lines() or cuts() measure otherwise, so that the kept references are renewed
+
+
 class Reference:
     PHASES = 34                                            # of the walk
 
@@ -115,15 +132,20 @@ class Reference:
         self.person, self.figure = person, Figure(person)
         self.probes = Probes(self.figure)
         file = SCRATCH / f'reference_{person.i:02d}.npz'
-        stamp = self.figure._stamp() + check_figure.stamp(HERE / 'check.py', HERE / 'check_walk.py')
-        self.allowed = {}
+        stamp = self.figure._stamp() + check_figure.stamp(HERE / 'check_walk.py') + MEASURE
+        self.allowed, self.lines, self.hole = {}, {}, 0.
         self.usual = np.zeros(len(self.probes.of))
         if file.is_file():
             with np.load(file) as kept:
                 if str(kept['stamp']) == stamp:
                     self.allowed, self.usual = {tuple(k): v for k, v in json.loads(str(kept['allowed']))}, kept['usual']
                     self.joints = json.loads(str(kept['joints']))
+                    self.lines, self.hole = {tuple(k): v for k, v in json.loads(str(kept['lines']))}, float(kept['hole'])
                     return
+        if len(person.rig.names) > getattr(person, 'bones', 999):              # the delivered walk knows no cloth joints
+            bare = ready(Person(person.i, cloth=False))
+            self.allowed, self.usual, self.joints, self.lines, self.hole = bare.allowed, bare.usual, bare.joints, bare.lines, bare.hole
+            return
         walk, _ = check_walk.walk(person, self.PHASES)
         worlds = np.concatenate((self.figure.stance[None], walk))
         scene = Scene(self, Clip('Reference', worlds))
@@ -131,12 +153,18 @@ class Reference:
         for world in worlds:
             scene.pose(world)
             deep = np.maximum(deep, scene.depths()[0])
-            for p in scene.patches(least=20.):
+            watch = check_cut.Watch(scene)
+            for p in scene.patches(least=20., gather=watch.gather):
                 k = p['pieces']
                 self.allowed[k] = max(self.allowed.get(k, 0.), p['size'])
+            lines, hole = watch.usual()
+            self.hole = max(self.hole, hole)
+            for k, much in lines.items():
+                self.lines[k] = max(self.lines.get(k, 0.), much)
         self.usual = self.probes.spread(deep)
         self.joints = check_feet.usual_joints(person, worlds)
-        np.savez_compressed(file, stamp=stamp, usual=self.usual, allowed=json.dumps([[list(k), v] for k, v in self.allowed.items()]), joints=json.dumps(self.joints))
+        np.savez_compressed(file, stamp=stamp, usual=self.usual, allowed=json.dumps([[list(k), v] for k, v in self.allowed.items()]), hole=self.hole,
+                            lines=json.dumps([[list(k), v] for k, v in self.lines.items()]), joints=json.dumps(self.joints))
 
 
 class Scene:
@@ -152,7 +180,8 @@ class Scene:
         shown, self.riding = np.zeros(len(f.v), bool), []
         for joint, masks in clip.rides.items() if off else ():
             mine = flat(masks)
-            ids[mine], w[mine] = (self.rig.ids[joint], 0, 0, 0), (1., 0., 0., 0.)
+            ids[mine], w[mine] = 0, 0.
+            ids[mine, 0], w[mine, 0] = self.rig.ids[joint], 1.
             shown |= mine
             self.riding.append((joint, mine))
         away = flat(clip.hide) & ~shown if off else shown
@@ -186,12 +215,13 @@ class Scene:
                               np.r_[self.settles, np.zeros(len(self.v) - len(f.v), bool)], under.STEP * self.level)
         self.box_joints, self.box_weights = np.concatenate(ids), np.concatenate(w)
         self._probes(probes)
+        self.things = check_cut.Things(self)
         self.world = None
 
     @staticmethod
     def _add(v, tri, rgb, ids, w, kind, layer, x, t, c, joint, blank):
         v.append(np.asarray(x, 'd')), tri.append(np.asarray(t, 'i')), rgb.append(np.asarray(c, 'u1'))
-        ids.append(np.tile([joint, 0, 0, 0], (len(x), 1))), w.append(np.tile([1., 0., 0., 0.], (len(x), 1)))
+        ids.append(np.eye(1, ids[0].shape[1], dtype=ids[0].dtype).repeat(len(x), 0) * joint), w.append(np.eye(1, w[0].shape[1]).repeat(len(x), 0))
         kind.append(np.full(len(t), gpu.SOFT)), layer.append(np.full(len(t), blank))
 
     def _probes(self, probes):
@@ -305,12 +335,15 @@ class Scene:
             in_cloth[some[((q - c) * to).sum(axis=1) < 0.]] = 0.
         return np.maximum(in_solid, in_cloth), np.where(in_solid >= in_cloth, a, b)
 
-    def patches(self, least=None, views=VIEWS):
-        """What shows through the cloth above it, one entry per patch that hangs together, least mm2 and more."""
+    def patches(self, least=None, views=VIEWS, gather=None):
+        """What shows through the cloth above it, one entry per patch that hangs together, least mm2 and more.
+        gather(view, middle) may look at the same picture."""
         least = least or min(LIMITS['seen'].values())
         out, middle = [], self.middle()
         for view in views:
             many, sure = self.card.look(view, middle)
+            if gather:
+                gather(view, middle)
             if many * PIXEL ** 2 * 1e6 < least or sure < 3:
                 continue
             col, row, start, front, back, deep = self.card.hits(many)
@@ -363,9 +396,9 @@ def allowance(pieces, allowed):
     return 0. if bare_leg(pieces) and allowed.get(pieces, 0.) <= LIMITS['seen']['leg'] else MARGIN * allowed.get(pieces, 0.)
 
 
-def look_seen(scene, frame, allowed):
+def look_seen(scene, frame, allowed, gather=None):
     out = []
-    for p in scene.patches():
+    for p in scene.patches(gather=gather):
         more = allowance(p['pieces'], allowed)
         limit = seen_limit(p['pieces']) + more
         if p['size'] > limit:
@@ -437,6 +470,21 @@ def look_grasp(scene, frame):
     return out
 
 
+RAW = 'seen', 'inside', 'seat'                             # measures that find places. Whether a player sees a fault there, a visible line decides
+
+
+def judged(raw):
+    """The raw findings, one per check and pair and verdict of the worst: a pair is a fault if any of its frames is."""
+    out = []
+    for row in worst(raw):
+        same = [f for f in raw if f['check'] == row['check'] and f['pieces'] == row['pieces']]
+        bad = [f for f in same if f['verdict'] == 'fault']
+        if bad:
+            row = {**max(bad, key=lambda f: f['size'] / max(f['limit'], 1e-6)), 'frames': sorted({f['frame'] for f in bad})}
+        out.append(row)
+    return out
+
+
 def worst(found):
     """One entry per check and pair of pieces, the worst first, with the frames it shows in."""
     groups = {}
@@ -471,11 +519,28 @@ def check_clip(person, clip, every=3, pictures=None, checks=('feet', 'seen', 'in
     # A wrist bent too far is worth knowing, but it is neither sliding nor clipping. Elbows, knees and jumps still fail.
     strained = [f for f in found if f['check'] == 'joint' and f['pieces'][1] == 'range' and f['pieces'][0].startswith('wrist')]
     warnings += worst(strained)
-    rows = worst([f for f in found if not any(f is g for g in strained)])
+    raw = [f for f in found if f['check'] in RAW]
+    lines = [f for f in found if f['check'] in check_cut.SHOWN]
+    for f in raw:
+        if f['check'] == 'seat':
+            f['verdict'] = 'fault' if check_solids.cut_off(f) else 'view'
+        else:
+            f['verdict'], why = check_cut.verdict(f, lines)
+            if why:
+                f['shown_by'] = why['pieces']
+    warnings += judged(raw)
+    aside = {id(f) for f in strained} | {id(f) for f in raw if f['check'] != 'seat' or f['verdict'] == 'view'}
+    rows = worst([f for f in found if id(f) not in aside])
     for f in [r for r in rows if r['check'] in ('inside', 'grasp')][:6] if scenes else ():
         scene = scenes[bool(clip.off(f['frame']))]
         scene.pose(clip.worlds[f['frame']], f['frame'])
         f['view'] = scene.clearest_view(f['place'])
+    until = dict(zip(frames, [*frames[1:], count if clip.loop else count - 1]))      # a frame stands for the time to the next one that was measured
+    for f in rows:
+        f['shown_s'] = round(sum(max(until.get(k, k + 1) - k, 1) for k in f['frames']) / 30., 2)
+    flash = [f for f in rows if f['check'] in check_cut.SHOWN and f['shown_s'] < check_cut.BRIEF and f['size'] < 2. * f['limit'] and count > 1]
+    rows = [f for f in rows if not any(f is g for g in flash)]
+    warnings += [{**f, 'verdict': 'view'} for f in flash]
     out = {'id': person.i, 'key': person.key, 'move': clip.name, 'passed': not rows, 'findings': [{**r} for r in rows], 'warnings': warnings,
            'notes': notes, 'frames': count, 'measured': len(frames), 'stretch_percent': round(stretch, 3)}
     if pictures and scenes:
@@ -494,10 +559,13 @@ def posed(reference, clip, frames, checks, scenes):
             scenes[off] = Scene(reference, clip, off)
         scene = scenes[off]
         scene.pose(clip.worlds[k], k)
+        deep = look_inside(scene, k) if 'inside' in checks else []
+        watch = check_cut.Watch(scene)
         if 'seen' in checks:
-            found += look_seen(scene, k, reference.allowed)
+            found += look_seen(scene, k, reference.allowed, watch.gather)
+            found += watch.faults(k, deep, reference.lines, reference.hole)
         if 'inside' in checks:
-            found += look_inside(scene, k) + look_grasp(scene, k)
+            found += deep + look_grasp(scene, k)
         if 'seat' in checks and clip.solids:
             found += check_solids.look(scene, k, gaps)
         if 'stretch' in checks:
@@ -525,18 +593,43 @@ def sampled(person, clip, every):
     return out
 
 
-def load(person, move):
+def joints_of(file):
+    with np.load(file) as data:
+        return data['turns'].shape[1]
+
+
+def person_for(i, move, kept={}):
+    """The person with the rig that a clip was solved for: with cloth joints (CLOTH.md) or without. The last one of each kind is kept."""
+    bare = kept.get(False)
+    if bare is None or bare.i != i:
+        kept.clear()
+        bare = kept[False] = Person(i, cloth=False)
+    file = CLIPS / f'{i:02d}/{move}.npz'
+    if not file.is_file() or joints_of(file) == len(bare.rig.names):
+        return bare
+    if True not in kept:
+        kept[True] = Person(i)
+    return kept[True]
+
+
+def delivered_walk(person):
+    worlds, cycle = check_walk.walk(person)
+    return Clip('Walk', worlds, True, 'Gait', cycle, {'l': [[0., check_walk.DOWN]], 'r': [[.5, .5 + check_walk.DOWN]]})
+
+
+def load(person, move, folder=None):
     """The Clip of one move: the delivered ones by formula, everything else from the files of clips.py."""
     if move == 'Stance':
         return Clip('Stance', check_walk.stance(person)[None], plant={'l': [[0., 1.]], 'r': [[0., 1.]]})
-    folder = CLIPS / f'{person.i:02d}'
+    bodies, folder = folder is not None, folder or CLIPS / f'{person.i:02d}'      # clips_body has no cloth joints yet
     facts = json.loads((folder / 'moves.json').read_text(encoding='utf-8')) if (folder / 'moves.json').is_file() else {'moves': {}}
     if move == 'Walk' and not (folder / 'Walk.npz').is_file():
-        worlds, cycle = check_walk.walk(person)
-        return Clip('Walk', worlds, True, 'Gait', cycle, {'l': [[0., check_walk.DOWN]], 'r': [[.5, .5 + check_walk.DOWN]]})
+        return delivered_walk(person)
     if move not in facts['moves']:
         raise FileNotFoundError(f'{folder / "moves.json"} does not name {move}')
     fact = facts['moves'][move]
+    if not bodies and joints_of(folder / f'{move}.npz') != len(person.rig.names):
+        raise ValueError(f'{move} of {person.i:02d} was solved for a rig with other joints. Take the person from person_for({person.i}, {move!r})')
     worlds = worlds_from(person, folder / f'{move}.npz')
     loop = bool(fact.get('loop'))
     if loop and len(worlds) > 2 and np.abs(worlds[0] - worlds[-1]).max() < 1e-5:
@@ -553,6 +646,11 @@ def worlds_from(person, file):
     """Joint motions from the turns (w x y z, armature axes, after the parent) and moves of a clip file."""
     with np.load(file) as data:
         q, moves = data['turns'].astype('d'), data['moves'].astype('d')
+    more = len(person.rig.names) - q.shape[1]
+    if more > 0:                                           # bodies alone: the cloth joints rest on theirs as in the stance
+        still = np.array([quaternion(t) for t in person.turns[-more:]])
+        q = np.concatenate((q, np.tile(still, (len(q), 1, 1))), axis=1)
+        moves = np.concatenate((moves, np.tile(person.moves[-more:], (len(moves), 1, 1))), axis=1)
     q = q / np.linalg.norm(q, axis=2, keepdims=True)
     w, x, y, z = q.transpose(2, 0, 1)
     turns = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
@@ -588,20 +686,23 @@ def main():
     parser.add_argument('--full', action='store_true', help='every frame')
     parser.add_argument('--pictures')
     parser.add_argument('--layers', action='store_true', help='list what covers what, and the pairs that are not judged')
+    parser.add_argument('--raw', action='store_true', help='also print the raw measures with their verdicts')
     parser.add_argument('--most', type=int, default=6, help='findings to print per clip')
     args = parser.parse_args()
     good = True
     for i in args.ids:
-        person = Person(i)
         if args.layers:
-            check_figure.describe(ready(person).figure)
+            check_figure.describe(ready(Person(i, cloth=False)).figure)
             continue
         for move in args.moves or moves_of(i):
+            person = person_for(i, move)
             r = check_clip(person, load(person, move), 1 if args.full else 3, args.pictures)
             good &= r['passed']
             print(f"{'ok  ' if r['passed'] else 'FAIL'} {i:02d} {person.key} {move}, {r['measured']} of {r['frames']} frames, {r['seconds']} s", flush=True)
-            for f in r['findings'][:args.most] + r['warnings']:
+            for f in r['findings'][:args.most]:
                 print('     ' + line(f))
+            for f in r['warnings'] if args.raw else ():
+                print(f"       {f.get('verdict', 'raw'):5s} " + line(f))
             if len(r['findings']) > args.most:
                 print(f"     and {len(r['findings']) - args.most} more")
             for n in r['notes']:

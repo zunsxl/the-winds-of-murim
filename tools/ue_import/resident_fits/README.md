@@ -44,3 +44,17 @@ Vertex colours were no place for the levels, because all four channels hold the 
 Layers that stand apart would throw shadows beside themselves: a patch in front of a coat that has stepped back, a sash on a skirt. So each entry also holds the gap to the deepest clothes within 15 cm, and where shadows are drawn a point goes back by its level and that gap. It cannot go along the light instead, because virtual shadow maps draw all lights in one pass and no vertex knows which one it is drawn for.
 
 After new levels run `python tools/dcc/resident_moves/under.py` and `python tools/dcc/resident_moves/steps.py`, both with the previewer's Python. The surfaces need no rebuild, because the length of a step and the sizes of the tables are in the texture. `steps.py verify` reads all 72 saved meshes back from Unreal and looks every drawn point up. `things_proof.py depth` measures in Unreal that every pixel goes as far as it should. A changed mesh fails `test_steps.py`.
+
+## Cloth joints
+
+Whoever has a design in `Staging/Characters/Residents/Cloth` gets more joints below the waist ([CLOTH.md](../../dcc/resident_moves/CLOTH.md)). Each hangs on a delivered joint and takes over a share of what that one carried. **At rest every point is where it was delivered, in every pose**, so the delivered `Idle` and `Walk`, the rules and the tables above stay as they are. Only the other moves have tracks for these joints.
+
+The delivered FBX files stay untouched. [cloth_rig.py](../../dcc/resident_moves/cloth_rig.py) copies them to `Saved/ResidentMoves/rigged` byte for byte, except for the new joints and the weights of the points that the design names, and `import_residents.py` takes those copies. It replaces the mesh and its skeleton only. Clips, instances and things of the same folder stay. These people have up to eight joints a point and keep the weights in 16 bits: with the usual 8 a skirt was up to 3.4 mm off.
+
+After a new design and newly solved clips, one command makes the files, imports meshes and clips, reads both back, bends the meshes in Unreal and beside it, and compares pictures of stance and Walk with the delivered ones:
+
+```
+python -B tools/dcc/resident_moves/cloth_build.py
+```
+
+The pictures to compare with come from the bodies as delivered: `things_proof.py shoot delivered --states stance stance2 walk0 walk1 walk2 walk3`, run on a checkout from before the cloth joints.

@@ -89,6 +89,28 @@ def ranks(figure):
     return out
 
 
+def piece_ranks(person):
+    """{part: rank of each of its pieces}. What hangs on the belt is outermost, and a trim goes with the garment that lies nearest."""
+    rows = [w.rsplit(':', 1) for w in re.split(r'(?<=\d) (?=\D)', ORDER[person.i])]
+    out = {}
+    for name, q in person.parts.items():
+        rank = np.full(len(q.pieces), np.nan if name == 'Garments' else 0.)
+        for k, piece in enumerate(q.pieces if name == 'Garments' else ()):
+            for words, r in [(LEG, rows[-1][1]), (SHIN, float(rows[-1][1]) - .8)] + rows[:-1]:
+                if re.search(words, piece, re.I):
+                    rank[k] = float(r)
+                    break
+        lost = np.flatnonzero(~np.isfinite(rank))
+        if len(lost):
+            known = np.isfinite(rank)[q.piece]
+            tree = cKDTree(q.v[known])
+            for k in lost:
+                mine = q.v[q.piece == k]
+                rank[k] = np.median(rank[q.piece[known]][tree.query(mine)[1]]) if len(mine) else 0.
+        out[name] = rank
+    return out
+
+
 def levels(figure):
     x, tri = figure.at_stance, figure.tri
     layer = ranks(figure)

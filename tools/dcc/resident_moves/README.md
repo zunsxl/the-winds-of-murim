@@ -123,7 +123,8 @@ python -B tools/dcc/resident_moves/steps.py                              # textu
 ```powershell
 $v = "Saved/ResidentMoves/venv/Scripts/python.exe"          # NumPy, SciPy, Pillow and moderngl
 & $v -B tools/dcc/resident_moves/strip.py --ids 5 --moves Sit Eat        # pictures in Saved/ResidentMoves/look
-& $v -B tools/dcc/resident_moves/clips.py --ids 5                        # the clip files
+& $v -B tools/dcc/resident_moves/clips.py --ids 5                        # the bodies
+& $v -B tools/dcc/resident_moves/cloth_solve.py --ids 5                  # the cloth, see CLOTH.md. Writes the clip files
 & $v -B tools/dcc/resident_moves/check.py --ids 5                        # sliding, clipping, joints
 ```
 

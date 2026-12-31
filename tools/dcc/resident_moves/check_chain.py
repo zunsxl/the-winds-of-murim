@@ -33,7 +33,7 @@ def apart(person, a, c):
 
 
 def one(i):
-    person = Person(i)
+    person = Person(i, cloth=False)
     told = json.loads((OUT / f'{i:02d}/moves.json').read_text(encoding='utf8'))
     stance, clips = person.rig.world().copy(), {}
 
