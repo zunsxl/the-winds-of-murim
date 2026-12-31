@@ -280,8 +280,16 @@ bool FMurimResidentOddDoorTest::RunTest(const FString&)
 		Door->InitializeFromSpec(Spec);
 		return Door;
 	};
-	AMurimDoorActor* Door = Hang(0.0);
+	// Alone on the floor with a door 10 m to the side. No other leaf stops the step to it.
 	AMurimDoorActor* Other = Hang(1000.0);
+	Game.Take(Game.Stage.Cast->FindResident(15));
+	TestEqual(TEXT("T-ENG-86 no hand reaches 10 m to the side"), Bodies.UseDoor(Game.Person, Other), 0.0);
+	TestTrue(TEXT("T-ENG-86 takes a bundle"), Bodies.PickUp(Game.Person) && Game.Until(EMove::PickUp));
+	TestEqual(TEXT("T-ENG-86 nor with a bundle"), Bodies.UseDoor(Game.Person, Other), 0.0);
+	AMurimDoorActor* Door = Hang(0.0);
+	TestTrue(TEXT("T-ENG-86 one straight ahead is opened with it"), Bodies.UseDoor(Game.Person, Door) > 0.0);
+	Bodies.CancelReach(Game.Person);
+	Game.Run(1.0);
 	Game.Take(Game.Stage.Cast->FindResident(15));
 	TestTrue(TEXT("T-ENG-86 goes to pull"),
 	         Door->OpensTowards(Game.Stage.Middle) && Bodies.UseDoor(Game.Person, Door) > 0.0);
@@ -310,6 +318,12 @@ bool FMurimResidentOddDoorTest::RunTest(const FString&)
 	TestTrue(TEXT("T-ENG-86 and no step into it"),
 	         Game.Person->GetAnim()->GetSway().IsNearlyZero(0.01) && Game.Person->GetMoves().GetMove() == EMove::Idle);
 	Crate->Destroy();
+	// Too thin and too near the leaf to stop a body, but the palm would go through it.
+	AActor* Board = Game.Stage.Put(Game.Stage.Middle + FVector(86.0, 0.0, 80.0), FVector(4.0, 100.0, 160.0));
+	Game.Take(Game.Person);
+	TestEqual(TEXT("T-ENG-86 no hand through a board before the leaf"), Bodies.UseDoor(Game.Person, Door), 0.0);
+	Board->Destroy();
+	TestTrue(TEXT("T-ENG-86 without it there is one"), Bodies.UseDoor(Game.Person, Door) > 0.0);
 
 	// A long frame of somebody in view. The hand is not there yet, whatever the clock says.
 	Game.Take(Game.Person);
@@ -357,10 +371,46 @@ bool FMurimResidentOddDoorTest::RunTest(const FString&)
 	}
 	AddExpectedMessage(TEXT("goes without these moves"), ELogVerbosity::Warning,
 	                   EAutomationExpectedErrorFlags::Contains, 0);
+	AddExpectedMessage(TEXT("has no mesh for"), ELogVerbosity::Warning, EAutomationExpectedErrorFlags::Contains, 0);
 	Poor->LearnMoves(Lacking);
 	TestFalse(TEXT("T-ENG-86 picks nothing up that is not there"), Bodies.PickUp(Poor));
 	Game.Run(1.0);
 	TestTrue(TEXT("T-ENG-86 and stands"), Poor->GetMoves().GetMove() == EMove::Idle);
+
+	// The same, but it only comes to light on the seat. They cannot eat then, and that is all.
+	Game.Take(Poor);
+	Lacking = Whole;
+	for (FMurimResidentClipSpec& Clip : Lacking.Clips)
+	{
+		for (EMurimResidentThing& Thing : Clip.Carry)
+		{
+			Thing = Thing == EMurimResidentThing::Bowl ? EMurimResidentThing::Load : Thing;
+		}
+	}
+	Poor->LearnMoves(Lacking);
+	TestTrue(TEXT("T-ENG-86 sits down with everything still unread"), Poor->Do(EMove::Sit) && Game.Until(EMove::Sit));
+	TestFalse(TEXT("T-ENG-86 no meal without a bowl"), Poor->Do(EMove::Eat));
+	Game.Run(1.0);
+	TestTrue(TEXT("T-ENG-86 and keeps the seat"), Poor->GetMoves().GetPosture() == EMurimResidentPosture::Seated &&
+	                                                  Poor->GetMoves().GetMove() == EMove::Sit &&
+	                                                  !Poor->CanDo(EMove::Eat));
+	const int32 Serial = Poor->GetMoves().GetSerial();
+	const FVector Seat = Poor->GetActorLocation();
+	TestFalse(TEXT("T-ENG-86 asked once more"), Poor->Do(EMove::Eat));
+	Game.Run(0.5);
+	TestTrue(TEXT("T-ENG-86 a refusal leaves posture, clip and seat alone"),
+	         Poor->GetMoves().GetSerial() == Serial && Poor->GetActorLocation().Equals(Seat, 0.01) &&
+	             Poor->GetAnim()->GetMove() == Poor->GetMoves().GetClip());
+	TestTrue(TEXT("T-ENG-86 and can leave it"), Poor->Do(EMove::Idle) && Game.Until(EMove::Idle) &&
+	                                                Poor->GetMoves().GetPosture() == EMurimResidentPosture::Standing);
+
+	// Whoever sits with a staff in the hand needs its mesh for that, whatever the others need for sitting.
+	Game.Take(Game.Stage.Cast->FindResident(15));
+	Game.Person->LearnMoves(FMurimResidentMoves(Game.Person->GetMoveFacts()));
+	TestTrue(TEXT("T-ENG-86 a staff is loaded for the seat"),
+	         !Game.Person->GetMoveFacts().Find(EMove::Sit) ||
+	             (Game.Person->Do(EMove::Sit) && Game.Person->GetThing(EMurimResidentThing::Right)));
+	Game.Take(Poor);
 	Poor->LearnMoves(Whole);
 	TestTrue(TEXT("T-ENG-86 with the bundle it goes"), Bodies.PickUp(Poor) && Game.Until(EMove::PickUp));
 	return !HasAnyErrors();

@@ -158,6 +158,25 @@ void FMurimResidentMoveModel::Configure(const FMurimResidentMoveLengths& InLengt
 	Reset();
 }
 
+void FMurimResidentMoveModel::Relearn(const FMurimResidentMoveLengths& InLengths)
+{
+	Lengths = InLengths;
+	for (const EMove Move : Queue)
+	{
+		if (Move != EMove::Idle && !Lengths.Has(Move))
+		{
+			Queue.Reset(); // They stay in the posture that they are in
+			break;
+		}
+	}
+}
+
+TArray<EMove> FMurimResidentMoveModel::WayTo(EMove Goal, EMurimResidentThings Things) const
+{
+	FWay Way;
+	return FindWay(Settled(Goal), Things, Way) ? TArray<EMove>(Way.Moves) : TArray<EMove>();
+}
+
 void FMurimResidentMoveModel::Reset()
 {
 	Queue.Reset();

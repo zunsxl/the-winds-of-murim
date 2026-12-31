@@ -33,29 +33,29 @@ static TArray<int32> KeysToKeep(const TArrayView<const FFrameNumber> Times, cons
 	double Most = TNumericLimits<double>::Max();
 	for (int32 Index = 1; Index < Values.Num(); ++Index)
 	{
-		const int32 From = Kept.Last();
-		double Span = Times[Index].Value - Times[From].Value;
-		if (Span <= 0.0)
+		if (Times[Index].Value <= Times[Index - 1].Value)
 		{
-			Kept.Add(Index); // Two keys at one time are a jump, and no line goes through it. Both stay
+			// Two keys at one time are a jump, and no line goes through it. Both stay, whatever lies before and after.
+			if (Kept.Last() != Index - 1)
+			{
+				Kept.Add(Index - 1);
+			}
+			Kept.Add(Index);
 			Least = -TNumericLimits<double>::Max();
 			Most = TNumericLimits<double>::Max();
 			continue;
 		}
+		const int32 From = Kept.Last();
+		double Span = Times[Index].Value - Times[From].Value;
 		double Slope = (static_cast<double>(Values[Index].Value) - Values[From].Value) / Span;
 		if (Index > From + 1 && (Slope < Least || Slope > Most))
 		{
 			// The line from the last kept key would miss one in between. The key before this one stays and starts the next line.
 			Kept.Add(Index - 1);
 			Span = Times[Index].Value - Times[Index - 1].Value;
+			Slope = (static_cast<double>(Values[Index].Value) - Values[Index - 1].Value) / Span;
 			Least = -TNumericLimits<double>::Max();
 			Most = TNumericLimits<double>::Max();
-			if (Span <= 0.0)
-			{
-				Kept.Add(Index);
-				continue;
-			}
-			Slope = (static_cast<double>(Values[Index].Value) - Values[Index - 1].Value) / Span;
 		}
 		Least = FMath::Max(Least, Slope - Tolerance / Span);
 		Most = FMath::Min(Most, Slope + Tolerance / Span);
@@ -118,7 +118,7 @@ static int32 FindMissed(const FThinned& Thinned)
 	const TArrayView<const FFrameNumber> Times = Thinned.Channel->GetTimes();
 	const TArrayView<const FMovieSceneFloatValue> Values = Thinned.Channel->GetValues();
 	int32 Missed = INDEX_NONE;
-	double Most = Thinned.Tolerance + UE_KINDA_SMALL_NUMBER * FMath::Max(1.0f, Thinned.Tolerance);
+	double Most = Thinned.Tolerance * 1.001; // Only for the rounding
 	for (int32 Place = 1; Place < Thinned.Kept.Num(); ++Place)
 	{
 		const int32 From = Thinned.Kept[Place - 1];

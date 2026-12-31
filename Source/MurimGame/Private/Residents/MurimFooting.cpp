@@ -259,6 +259,12 @@ bool FMurimFooting::Clear(const FVector& From, const FVector& To) const
 	                                 Shape, Query, Response);
 }
 
+bool FMurimFooting::HandClear(const FVector& From, const FVector& To, double HalfCm) const
+{
+	return !World.SweepTestByChannel(From, To, FQuat::Identity, ECC_Pawn,
+	                                 FCollisionShape::MakeSphere(static_cast<float>(HalfCm)), Query, Response);
+}
+
 AMurimDoorActor* FMurimFooting::OpenLeafInWay(const FVector& From, const FVector& To, double& Distance) const
 {
 	FHitResult Hit;

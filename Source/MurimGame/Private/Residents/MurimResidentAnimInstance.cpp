@@ -199,7 +199,8 @@ double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLef
 	// The mesh faces +Y. A body turned to one side brings the other shoulder ahead.
 	const FVector Shoulder = FRotator(0.0, TurnDeg, 0.0).RotateVector(FVector(Joints[0].Y, -Joints[0].X, 0.0));
 	const double Aside = Shoulder.Y - WristCm.Y;
-	return Shoulder.X + FMath::Sqrt(FMath::Max(0.0, Arm * Arm - Down * Down - Aside * Aside));
+	const double Left = Arm * Arm - Down * Down - Aside * Aside;
+	return Left > 0.0 ? Shoulder.X + FMath::Sqrt(Left) : OutOfReachCm;
 }
 
 double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) const
@@ -213,13 +214,18 @@ double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) co
 	return Far.Rotation().Yaw;
 }
 
+void UMurimResidentAnimInstance::ForgetClip(EMurimResidentMove Move)
+{
+	Player->ForgetClip(Move);
+}
+
 void UMurimResidentAnimInstance::ForgetClips()
 {
 	for (int32 Index = 0; Index < static_cast<int32>(EMurimResidentMove::Count); ++Index)
 	{
 		if (const EMurimResidentMove Move = static_cast<EMurimResidentMove>(Index); !IsDelivered(Move))
 		{
-			Player->ForgetClip(Move);
+			ForgetClip(Move);
 		}
 	}
 }

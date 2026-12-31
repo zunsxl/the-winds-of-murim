@@ -87,6 +87,7 @@ public:
 	/** The hand that UseDoor sent has not arrived. The leaf stays shut. After MostLateSec it is tried once more. */
 	bool IsHandShort(const AMurimResidentActor& Person) const;
 	static constexpr double MostLateSec = 1.0;
+	static constexpr double MostLeanCm = 17.0; // Beyond the step, for what the drawn arm still lacks
 	/**
 	 * Somebody with the bundle in both arms turns one side to the leaf, holds on with the other arm and reaches past
 	 * the bundle. How far the body is turned to its right, 0 with free hands.
@@ -141,6 +142,7 @@ private:
 		double ReachSec = 0.0;
 		double HandUpCm = 105.0;
 		double LeanCm = 0.0;
+		double RoomCm = 0.0; // For that lean
 		bool bLeftHand = false;
 		bool bShort = false;
 		bool bPulls = false;
@@ -166,11 +168,14 @@ private:
 	bool SettleAt(AMurimResidentActor& Person, const FSettle& Settle);
 	/** How far the body can go that way over clear floor, and where that is. */
 	static double RoomTowards(const AMurimResidentActor& Person, const FVector& Way, double Cm, FVector& OutFeet);
-	/** Cuts the step to a leaf to the room there is. False when that is shorter by more than ShortCm. */
+	/**
+	 * Cuts the step to a leaf to the room there is, and measures the room to lean on from there. False when more than
+	 * ShortCm of the step is missing, more than a lean makes up for, or something is between the hand and the leaf.
+	 */
+	static bool FitStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& Ahead,
+	                    double ShortCm, MurimResidentErrands::FHandPlan& Plan);
 	static bool PlanStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& ThroughCm,
 	                     MurimResidentErrands::FHandPlan& Plan);
-	static bool FitStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, double ShortCm,
-	                    FVector& StepCm);
 	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);
 	void StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const;
 	/** Straight to load and tools that stand further off than a hand reaches. */

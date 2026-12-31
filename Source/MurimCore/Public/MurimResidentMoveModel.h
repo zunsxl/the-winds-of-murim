@@ -40,6 +40,12 @@ class MURIMCORE_API FMurimResidentMoveModel
 {
 public:
 	void Configure(const FMurimResidentMoveLengths& InLengths);
+	/** Some clips are gone. Whoever sits, lies or is in a move goes on from there. */
+	void Relearn(const FMurimResidentMoveLengths& InLengths);
+	/** Everything that would be played from here to the goal, or nothing when it cannot be done. */
+	TArray<EMurimResidentMove> WayTo(EMurimResidentMove Goal, EMurimResidentThings Things) const;
+	/** The clip for the same move with free hands. */
+	static EMurimResidentMove Bare(EMurimResidentMove Move);
 	void Reset();
 
 	/**
@@ -134,7 +140,6 @@ private:
 		bool Has(EMurimResidentMove Goal) const;
 	};
 
-	static EMurimResidentMove Bare(EMurimResidentMove Move);
 	double LengthOf(EMurimResidentMove Move) const;
 	bool NeedsThingsOff(EMurimResidentMove Move) const
 	{

@@ -25,7 +25,6 @@ constexpr double MostReachCm = 74.0; // Further from the shoulder the palm lets 
 constexpr double LetGoTurned = 0.55;
 constexpr double AlmostStraight = 0.97;
 constexpr double WristBelowCm = 6.0;
-constexpr double MostLeanCm = 17.0;
 constexpr double FollowCm = 3.0;   // A leaf that is pushed goes that far in its first frames, and the arm goes along
 constexpr double HeadGapCm = 13.0; // From the middle of the head to the palm on the leaf
 constexpr double TouchCm = 1.0;
@@ -241,7 +240,8 @@ void UMurimResidentMoveSubsystem::LeanIn(const AMurimResidentActor& Person, FErr
 		// It may touch the leaf but not go into it.
 		Gap = Person.GetMoves().HoldsBundle() ? FMath::Min(Gap, HeadGapCm + ((Palm - Corner - Coming) | Ahead)) : Gap;
 	}
-	const double More = FMath::Min(FMath::Clamp(Lacks, 0.0, MostLeanCm - Errand.LeanCm), Gap - HeadGapCm);
+	const double More =
+	    FMath::Min(FMath::Clamp(Lacks, 0.0, FMath::Max(0.0, Errand.RoomCm - Errand.LeanCm)), Gap - HeadGapCm);
 	if (FMath::Abs(More) > 0.1)
 	{
 		Errand.LeanCm += More;

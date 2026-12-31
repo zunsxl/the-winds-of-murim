@@ -209,7 +209,12 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 		TestEqual(Who + TEXT(" the surfaces draw the body without them"),
 		          Slot(*Person, MurimResidentMaterial::AsideSlot), float(Id));
 		TArray<FVector> Places;
-		for (const EMurimResidentThing Thing : Person->GetMoveFacts().Find(EMove::TakeOff)->Carry)
+		const FMurimResidentClipSpec* Clip = Person->GetMoveFacts().Find(EMove::TakeOff);
+		if (!TestNotNull(Who + TEXT(" still knows how after the first look at the things"), Clip))
+		{
+			continue;
+		}
+		for (const EMurimResidentThing Thing : Clip->Carry)
 		{
 			TestTrue(Who + TEXT(" everything the clip sets down has a mesh"),
 			         Thing == EMurimResidentThing::None || Person->GetThing(Thing));
@@ -222,9 +227,12 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 				const FBox Box = BoxOf(*Piece);
 				const double Low = Box.Min.Z - Person->GetActorLocation().Z;
 				const double Off = FVector::Dist2D(Box.GetCenter(), Person->GetActorLocation());
+				// The lantern of 14 stands on its base, and its stiff tassel goes on into the ground.
+				constexpr double TasselCm = 11.0;
+				const double Lowest = Id == 14 && Thing == EMurimResidentThing::Left ? -TasselCm : 0.0;
 				TestTrue(FString::Printf(TEXT("%s: %s stands in sight, %.1f cm over the ground and %.0f cm away"), *Who,
 				                         MurimResidentMoves::NameOf(Thing), Low, Off),
-				         Piece->IsVisible() && Low < 3.0 && Low > -3.0 && Off < 150.0);
+				         Piece->IsVisible() && FMath::Abs(Low - Lowest) < 3.0 && Off < 150.0);
 				Places.Add(Piece->GetComponentLocation());
 			}
 		}

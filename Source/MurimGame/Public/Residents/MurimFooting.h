@@ -28,6 +28,8 @@ struct MURIMGAME_API FMurimFooting
 	bool SoleMeets(const FVector& At, double UpCm, double DownCm, double& FloorCm) const;
 	/** Check the full body between two supported positions, including moving obstacles. */
 	bool Clear(const FVector& From, const FVector& To) const;
+	/** Nothing is in the way of a hand, or of something else that small. */
+	bool HandClear(const FVector& From, const FVector& To, double HalfCm) const;
 	/** The first solid obstruction along an approach, if it is an open leaf. */
 	AMurimDoorActor* OpenLeafInWay(const FVector& From, const FVector& To, double& Distance) const;
 	/** Sample at equal distances, independent of frame time. A failed run leaves no partial walk. */

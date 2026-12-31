@@ -34,8 +34,10 @@ public:
 	/**
 	 * How far ahead of the body that wrist can come, from where the clip has the shoulder. Wrist says how far to the
 	 * right and how high it has to be, and comes back higher for somebody whose arm does not go down that far. TurnDeg
-	 * is how far the body is turned from that way ahead, to its right.
+	 * is how far the body is turned from that way ahead, to its right. OutOfReachCm when the wrist is too far to the
+	 * side or below for this arm, however near the body comes.
 	 */
+	static constexpr double OutOfReachCm = -1.0e6;
 	double GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01, FVector& WristCm,
 	                  double TurnDeg = 0.0) const;
 	/** Time passes for the rules. Whether anybody has made a pose for it shows in IsPosed. */
@@ -52,6 +54,7 @@ public:
 	double GetPointingYawDeg(EMurimResidentMove Move) const;
 	/** Back to the delivered stance and walk. */
 	void ForgetClips();
+	void ForgetClip(EMurimResidentMove Move);
 	/** 0 when the person has no such clip. */
 	double GetLengthSec(EMurimResidentMove Move) const;
 	double GetWalkCycleCm() const

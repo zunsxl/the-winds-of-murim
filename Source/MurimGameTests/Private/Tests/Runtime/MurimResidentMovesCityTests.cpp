@@ -124,10 +124,13 @@ bool FMurimResidentStairsTest::RunTest(const FString&)
 
 namespace MurimResidentFeet
 {
-/** How deep the outline of a flat, standing sole is in what is drawn, at the back edge, the ball and beside both. */
+/**
+ * How deep the outline of a flat, standing sole is in what is drawn, at the back edge, the ball and beside both. Below
+ * 0 without one. FFeetWatch holds the drawn shoes to the same prints.
+ */
 double SunkCm(const AMurimResidentActor& Person, const FMurimResidentRig& Rig, FVector& OutAt)
 {
-	double Most = 0.0;
+	double Most = -1.0;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimResidentFootPose& Foot = Person.GetAnim()->GetPlayer().GetSteps().GetFoot(Side);
@@ -135,6 +138,7 @@ double SunkCm(const AMurimResidentActor& Person, const FMurimResidentRig& Rig, F
 		{
 			continue;
 		}
+		Most = FMath::Max(Most, 0.0);
 		const FMurimResidentShoe& Shoe = Rig.GetShoe(Side);
 		const FVector Ahead = FRotator(0.0, Foot.Print.YawDeg + Shoe.AheadDeg, 0.0).Vector();
 		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
@@ -191,11 +195,15 @@ bool FMurimResidentStonesTest::RunTest(const FString&)
 			         Feet.City.Travel->WalkToPlace(&Person, TEXT("D4-02_Training")));
 			double Most = 0.0;
 			FVector At = FVector::ZeroVector;
-			for (int32 Frame = 0; Frame < 600; ++Frame)
+			int32 Judged = 0; // Frames of the walk itself with a sole that stands flat
+			const FVector Start = Person.GetActorLocation();
+			for (int32 Frame = 0; Frame < 750; ++Frame)
 			{
 				Feet.Frame(Watch, 1.0 / 30.0);
 				FVector Here = FVector::ZeroVector;
-				if (const double Cm = SunkCm(Person, Watch.Rig, Here); Cm > Most)
+				const double Cm = SunkCm(Person, Watch.Rig, Here);
+				Judged += Cm >= 0.0 && Person.GetAnim()->GetMove() == Gait ? 1 : 0;
+				if (Cm > Most)
 				{
 					Most = Cm;
 					At = Here;
@@ -208,6 +216,10 @@ bool FMurimResidentStonesTest::RunTest(const FString&)
 			                         Most, *At.ToString(), bFelt, Felt),
 			         Most < 0.5);
 			Watch.Check(*this, What, 11.0);
+			const double Way = FVector::Dist2D(Person.GetActorLocation(), Start);
+			TestTrue(FString::Printf(TEXT("%s: %d goes %.0f cm in that gait, %d steps, judged in %d frames"), *What, Id,
+			                         Way, Watch.Plants, Judged),
+			         Way > 600.0 && Watch.Plants >= 12 && Judged >= 100);
 			Worst = FMath::Max(Worst, Most);
 			Feet.City.Travel->Stop(&Person);
 		}

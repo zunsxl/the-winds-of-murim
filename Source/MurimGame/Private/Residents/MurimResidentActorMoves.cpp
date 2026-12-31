@@ -1,3 +1,4 @@
+#include "Algo/AnyOf.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -54,67 +55,85 @@ FTransform BindOf(const USkeletalMesh& Mesh, FName Joint)
 	}
 	return Out;
 }
-
-/** Something may be taken up or set down on the way to it. */
-bool MayNeedThings(EMurimResidentMove Move)
-{
-	switch (Move)
-	{
-	case EMurimResidentMove::Loaded:
-	case EMurimResidentMove::Eat:
-	case EMurimResidentMove::LieDown:
-	case EMurimResidentMove::Sleep:
-	case EMurimResidentMove::PickUp:
-	case EMurimResidentMove::PutDown:
-	case EMurimResidentMove::Sweep:
-	case EMurimResidentMove::TakeOff:
-	case EMurimResidentMove::PutOn:
-		return true;
-	default:
-		return false;
-	}
-}
 } // namespace MurimResidentActorMoves
 
-/** A first look at the start, without loading anything. PrepareThings does that before the first use. */
-bool AMurimResidentActor::HasThingsFor(const FMurimResidentClipSpec& Clip) const
+/** Something is taken up, set down or held on the way to this move, as far as this person's own clips go. */
+bool AMurimResidentActor::CarriesOnTheWayTo(EMurimResidentMove Move, bool bLeaveThings) const
 {
-	for (const EMurimResidentThing Thing : Clip.Carry)
+	const auto Carries = [this](EMurimResidentMove Step)
 	{
-		const FString Path = FMurimResidentMoveData::ThingPath(Resident.Id, Thing);
-		if (Thing != EMurimResidentThing::None &&
-		    !FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))
-		{
-			return false;
-		}
-	}
-	return true;
+		const FMurimResidentClipSpec* Clip = Facts.Find(Step);
+		return Clip &&
+		       Algo::AnyOf(Clip->Carry, [](EMurimResidentThing Thing) { return Thing != EMurimResidentThing::None; });
+	};
+	return Algo::AnyOf(Moves.WayTo(Move, WhatOfThings(Move, bLeaveThings)), [&Carries](EMurimResidentMove Step)
+	                   { return Carries(Step) || Carries(FMurimResidentMoveModel::Bare(Step)); });
 }
 
-/** Nobody picks up, puts down or eats with something that cannot be loaded. Such moves are gone from then on. */
+/**
+ * Loads what this person ever holds, once. Nobody picks up, puts down or eats with something that cannot be loaded, and
+ * such moves are gone from then on. The way out of a seat, a bed or a load stays, or they would be caught in it.
+ */
 void AMurimResidentActor::PrepareThings()
 {
-	if (bThingsReady)
+	UMurimResidentAnimInstance* Anim = GetAnim();
+	if (bThingsReady || !Anim)
 	{
 		return;
 	}
 	bThingsReady = true;
-	FMurimResidentMoves Kept = Facts;
-	const int32 Lost = Kept.Clips.RemoveAll(
-	    [this](const FMurimResidentClipSpec& Clip)
-	    {
-		    bool bLacks = false;
-		    for (const EMurimResidentThing Thing : Clip.Carry)
-		    {
-			    bLacks |= Thing != EMurimResidentThing::None && !FetchThing(Thing);
-		    }
-		    return bLacks;
-	    });
-	if (Lost > 0)
+	const bool bFree = Moves.CanLeave() && !Moves.HasThingsOff() && !Moves.HoldsBundle();
+	TArray<FString> Missing;
+	for (int32 Index = Facts.Clips.Num() - 1; Index >= 0; --Index)
 	{
-		LearnMoves(Kept);
-		bThingsReady = true;
+		const FMurimResidentClipSpec& Clip = Facts.Clips[Index];
+		bool bLacks = false;
+		for (const EMurimResidentThing Thing : Clip.Carry)
+		{
+			bLacks |= Thing != EMurimResidentThing::None && !FetchThing(Thing);
+		}
+		const bool bWayOut = Clip.Move == EMurimResidentMove::StandUp || Clip.Move == EMurimResidentMove::GetUp ||
+		                     Clip.Move == EMurimResidentMove::PutOn || Clip.Move == EMurimResidentMove::PutDown;
+		if (bLacks && (bFree || !bWayOut))
+		{
+			Missing.Add(MurimResidentMoves::NameOf(Clip.Move));
+			Anim->ForgetClip(Clip.Move);
+			Facts.Clips.RemoveAt(Index);
+		}
 	}
+	if (!Missing.IsEmpty())
+	{
+		WarnOfMissing(Missing);
+		Moves.Relearn(ReadLengths());
+	}
+}
+
+void AMurimResidentActor::WarnOfMissing(const TArray<FString>& Missing) const
+{
+	UE_LOG(LogMurimGame, Warning, TEXT("%s goes without these moves: %s"), *FMurimResidentsConfig::NameOf(Resident.Id),
+	       *FString::Join(Missing, TEXT(", ")));
+}
+
+FMurimResidentMoveLengths AMurimResidentActor::ReadLengths() const
+{
+	const UMurimResidentAnimInstance* Anim = GetAnim();
+	FMurimResidentMoveLengths Lengths;
+	for (int32 Index = 0; Anim && Index < static_cast<int32>(EMurimResidentMove::Count); ++Index)
+	{
+		const EMurimResidentMove Move = static_cast<EMurimResidentMove>(Index);
+		Lengths.Sec[Index] = Anim->GetLengthSec(Move);
+		const FMurimResidentClipSpec* Clip = Facts.Find(Move);
+		Lengths.bAside[Index] = Clip && Clip->bAside;
+		if (Clip && Move == EMurimResidentMove::Loaded)
+		{
+			for (const EMurimResidentThing Thing : Clip->Carry)
+			{
+				Lengths.bLoadedNeedsBundle |= Thing == EMurimResidentThing::Bundle;
+			}
+		}
+	}
+	Lengths.bDoze = Facts.bDoze;
+	return Lengths;
 }
 
 void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
@@ -134,7 +153,7 @@ void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 	{
 		const FMurimResidentClipSpec& Clip = Facts.Clips[Index];
 		const FString Path = FMurimResidentMoveData::ClipPath(Resident.Id, Clip.Move);
-		if (!HasThingsFor(Clip) || !Anim->AddClip(Clip, MurimResidentActorMoves::LoadIfThere<UAnimSequence>(Path)))
+		if (!Anim->AddClip(Clip, MurimResidentActorMoves::LoadIfThere<UAnimSequence>(Path)))
 		{
 			Missing.Add(MurimResidentMoves::NameOf(Clip.Move));
 			Facts.Clips.RemoveAt(Index);
@@ -146,31 +165,14 @@ void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 	}
 	if (!Missing.IsEmpty())
 	{
-		UE_LOG(LogMurimGame, Warning, TEXT("%s goes without these moves: %s"),
-		       *FMurimResidentsConfig::NameOf(Resident.Id), *FString::Join(Missing, TEXT(", ")));
+		WarnOfMissing(Missing);
 	}
 	if (!Stale.IsEmpty())
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("%s has clips of another length than ResidentMoves.json says: %s"),
 		       *FMurimResidentsConfig::NameOf(Resident.Id), *FString::Join(Stale, TEXT(", ")));
 	}
-	FMurimResidentMoveLengths Lengths;
-	for (int32 Index = 0; Index < static_cast<int32>(EMurimResidentMove::Count); ++Index)
-	{
-		const EMurimResidentMove Move = static_cast<EMurimResidentMove>(Index);
-		Lengths.Sec[Index] = Anim->GetLengthSec(Move);
-		const FMurimResidentClipSpec* Clip = Facts.Find(Move);
-		Lengths.bAside[Index] = Clip && Clip->bAside;
-		if (Clip && Move == EMurimResidentMove::Loaded)
-		{
-			for (const EMurimResidentThing Thing : Clip->Carry)
-			{
-				Lengths.bLoadedNeedsBundle |= Thing == EMurimResidentThing::Bundle;
-			}
-		}
-	}
-	Lengths.bDoze = Facts.bDoze;
-	Moves.Configure(Lengths);
+	Moves.Configure(ReadLengths());
 	PlayedSerial = Moves.GetSerial();
 	ShowThings(nullptr);
 }
@@ -214,7 +216,7 @@ void AMurimResidentActor::SyncMove()
 
 bool AMurimResidentActor::Do(EMurimResidentMove Move, bool bLeaveThings)
 {
-	if (MurimResidentActorMoves::MayNeedThings(Move))
+	if (!bThingsReady && CarriesOnTheWayTo(Move, bLeaveThings))
 	{
 		PrepareThings();
 	}

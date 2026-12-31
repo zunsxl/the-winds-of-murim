@@ -53,9 +53,13 @@ bool FMurimResidentGaitsTest::RunTest(const FString&)
 				TestEqual(
 				    FString::Printf(TEXT("T-ENG-78 %d walks in the gait that was asked for"), Person->GetResident().Id),
 				    FString(MurimResidentMoves::NameOf(Played)), FString(MurimResidentMoves::NameOf(Gait)));
+				const FMurimResidentClipSpec* Clip = Person->GetMoveFacts().Find(Gait);
+				if (Gait == EMurimResidentMove::Loaded && !TestNotNull(TEXT("T-ENG-78 facts of the loaded walk"), Clip))
+				{
+					continue;
+				}
 				TestEqual(TEXT("T-ENG-78 the bundle is in the arms of those who carry it"),
-				          Person->GetMoves().HoldsBundle(),
-				          Gait == EMurimResidentMove::Loaded && Person->GetMoveFacts().Find(Gait)->bAside);
+				          Person->GetMoves().HoldsBundle(), Gait == EMurimResidentMove::Loaded && Clip->bAside);
 				const TArray<float>& Slots = Person->GetMesh()->GetCustomPrimitiveData().Data;
 				TestEqual(TEXT("T-ENG-78 only the delivered walk is drawn as it was delivered"),
 				          Slots.IsValidIndex(MurimResidentMaterial::SlimSlot) ? Slots[MurimResidentMaterial::SlimSlot]
