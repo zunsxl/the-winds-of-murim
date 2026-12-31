@@ -28,6 +28,28 @@ def Work(b, S):
     return Clip('Work', 156, k.pose, loop=True)
 
 
+TASSEL = .106                                                             # metres that it hangs below the base of the lantern
+
+
+def TakeOff(b, S):
+    """The lantern is set on its base. The tassel is stiff and goes into the ground, or the lantern would stand on it."""
+    clip = m.TakeOff(b, S)
+    pose, things, down = clip.pose, clip.things, .46
+
+    def lower(t):
+        out, sunk = pose(t), TASSEL * ease((t - .30) / (down - .02 - .30))
+        rows = [(1., out.hands['l'])] if isinstance(out.hands['l'], Reach) else out.hands['l']
+        out.hands['l'] = [(k, r if r.fixed is None else replace(r, fixed=(*r.fixed[:11], r.fixed[11] - sunk, *r.fixed[12:]))) for k, r in rows]
+        return out
+
+    def stands(b, t):
+        out = things(b, t)
+        if t >= down and 'ik_hand_l' in out:
+            out['ik_hand_l'] = m.raised(out['ik_hand_l'], -TASSEL)
+        return out
+    return replace(clip, pose=lower, things=stands)
+
+
 def _hung(name, down=0.):
     """The lantern hangs plumb. down(t): metres that the arm comes down from eye level."""
     def make(b, S):

@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach
+from cast.p01 import aside, detour
 from keys import Clip, Track
 
 HAFT = replace(m.ON_KNEE, at=(0., .13, .18), grip='own')            # the fist lies on the thigh and the haft across both
@@ -44,6 +45,12 @@ def stout(by, *names):
 
 Eat, Sweep, Loaded, PickUp = stout(.10, 'Eat', 'Sweep', 'Loaded', 'PickUp')
 SitDown, StandUp = over_lap('SitDown'), over_lap('StandUp')
+
+
+def TakeOff(b, S):
+    """The left hand keeps clear of the chest and sets the tool roll down by its strap."""
+    c = detour(b, m.TakeOff(b, S), l=[(.05, .12, .16, .225, (.04, .10, 0.)), (.21, .285, .34, .49, (.15, -.04, -.02))])
+    return aside(c, 'ik_hand_gun', (.06, .08, .10), .20, .255, .265, .31)
 
 
 def Work(b, S):

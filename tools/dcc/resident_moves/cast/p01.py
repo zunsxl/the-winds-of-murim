@@ -38,6 +38,18 @@ def detour(b, clip, **ways):
     return replace(clip, pose=pose)
 
 
+def aside(clip, joint, by, begin, there, leave, end):
+    """What rides on a joint swings out by (left, ahead, up) metres on its way."""
+    inner = clip.things
+
+    def things(b, t):
+        out = inner(b, t)
+        out[joint] = out[joint].copy()
+        out[joint][:3, 3] += ease((t - begin) / (there - begin)) * (1. - ease((t - leave) / (end - leave))) * np.array((by[0], -by[1], by[2]))
+        return out
+    return replace(clip, things=things)
+
+
 def tails(clip, share, knot='aux_rust_knot_1', turns=(38., 14.)):
     """The sash tails hang from the knot by joints of their own: lift them onto the lap. share(t): 0 standing, 1 seated."""
     def after(b, t):
@@ -60,14 +72,7 @@ LieDown, GetUp = seated('LieDown', UP), seated('GetUp', DOWN)          # flat ag
 def TakeOff(b, S):
     """The left arm goes round in front of the crate and then takes it by the rope. The crate swings a hand's breadth clear of his back."""
     c = detour(b, m.TakeOff(b, S), l=[(.275, .40, .475, .60, (.05, .20, .05)), (.45, .575, .70, .95, (.08, -.02, -.05))])
-    shared = c.things
-
-    def things(b, t):
-        out = shared(b, t)
-        out['ik_hand_gun'] = out['ik_hand_gun'].copy()
-        out['ik_hand_gun'][:3, 3] += ease((t - .33) / .08) * (1. - ease((t - .43) / .12)) * np.array((.04, .08, 0.))
-        return out
-    return replace(c, things=things)
+    return aside(c, 'ik_hand_gun', (.04, -.08, 0.), .33, .41, .43, .55)
 
 
 def Work(b, S):

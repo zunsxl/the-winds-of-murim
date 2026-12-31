@@ -34,8 +34,9 @@ STEP = 1.1              # share of a push that is taken in one round
 FALL = .012             # metres a round that cloth sinks on somebody who lies: what stood off the legs comes down on them
 QUICK = .02             # metres that a push may move a cell in one round
 WAIST, HEM, DEEP = .025, .11, .38                     # and in all: where the cloth is held, where it hangs, and down onto the legs of somebody who lies
-LEG = .16               # metres. How thick a leg is: cloth that far below its upper side has slipped past it
-SLIPPED = .06            # share of a panel's front
+LEG = .30               # metres over a point where the upper side of a leg is looked for
+SPAN, SAG = .09, .03    # metres. The front of a skirt spans from leg to leg and beyond them, and hangs through that far
+SLIPPED = .25           # share of a panel's front that has to lie too low before it comes up
 SPREAD, KEEP = .5, .93  # how much of a shift goes over to the cloth round it in one round, and what is left of it
 BLUR = .13              # metres over which a push spreads along the cloth
 RAMP = 7                # frames from the stance into the solution and back
@@ -135,9 +136,16 @@ def slipped(mesh: wp.array(dtype=wp.uint64), fall: wp.array(dtype=wp.float32), f
     if alive[i] == 0 or fall[c] <= 0. or front[i] <= 0.:
         return
     wp.atomic_add(every, c, cell[i, 0], front[i])
-    q = wp.mesh_query_ray(mesh[c], x[c, i] + wp.vec3f(0., 0., LEG), wp.vec3f(0., 0., -1.), LEG + .004)
-    if q.result and q.sign > 0. and q.t < LEG + .004:
-        up[c, i] = wp.min(LEG + .004 - q.t, QUICK) * front[i] * wp.min(1., fall[c] / FALL)
+    top = -1.                                               # metres that the highest leg nearby stands over this point
+    for k in range(5):
+        away = wp.vec3f(0., 0., LEG)
+        if k > 0:
+            away = wp.vec3f(wp.where(k < 3, 1., 0.), wp.where(k < 3, 0., 1.), 0.) * wp.where(k % 2 == 1, SPAN, -SPAN) + away
+        q = wp.mesh_query_ray(mesh[c], x[c, i] + away, wp.vec3f(0., 0., -1.), LEG + .004)
+        if q.result and q.sign > 0.:
+            top = wp.max(top, LEG + .004 - q.t - wp.where(k > 0, SAG, 0.))
+    if top > 0.:
+        up[c, i] = wp.min(top, QUICK) * front[i] * wp.min(1., fall[c] / FALL)
         wp.atomic_add(part, c, cell[i, 0], front[i])
 
 

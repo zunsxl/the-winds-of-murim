@@ -5,7 +5,7 @@ import numpy as np
 
 import moves as m
 from body import HOLD, Reach
-from cast.p01 import DOWN, UP, seated
+from cast.p01 import DOWN, UP, aside, seated
 from keys import Clip, Track, ease
 
 KNEE = {t: replace(m.ON_KNEE, at=(.01, .155, .24)) for t in 'lr'}
@@ -34,6 +34,11 @@ SitDown, SitDownBare, LieDown = over(DOWN, 'SitDown', 'SitDownBare', 'LieDown')
 StandUp, StandUpBare, GetUp = over(UP, 'StandUp', 'StandUpBare', 'GetUp')
 Sit, SitBare, Eat, Sleep = over(lambda t: 1., 'Sit', 'SitBare', 'Eat', 'Sleep')
 LieDown, GetUp = nodding(LieDown), nodding(GetUp, True)
+
+
+def PickUp(b, S):
+    """The bundle swings a little ahead while the forearms come round behind it."""
+    return aside(m.PickUp(b, S), 'ik_hand_gun', (0., .04, 0.), .66, .76, .84, .97)
 
 
 def Work(b, S):

@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach, X, turn
-from cast.p01 import detour
+from cast.p01 import aside, detour
 from cast.p03 import stout
 from keys import Clip, Track, ease
 
@@ -36,13 +36,14 @@ def backwards(name):
 
 def TakeOff(b, S):
     """Down and up again the hands pass beside the wide skirt and not through it."""
-    up = .48, .54, .62, .92, (.14, .02, -.05)
-    c = detour(b, m.TakeOff(b, S), l=[(.02, .18, .27, .42, (.18, .04, .04)), up], r=[(.02, .18, .27, .42, (.12, .08, .04)), up])
+    c = detour(b, m.TakeOff(b, S), l=[(.02, .18, .27, .42, (.18, .04, .04)), (.48, .54, .62, .92, (.14, .02, -.05))],
+               r=[(.02, .18, .27, .42, (.12, .08, .04)), (.48, .54, .62, .92, (.14, .02, -.12))])
     return hollow(c, [(.08, .20, .26, .38, 18.), (.50, .62, .76, .96, 18.)])
 
 
 def PickUp(b, S):
-    return hollow(lifted(b, S), [(.05, .18, .24, .36, 12.), (.44, .58, .74, .96, 12.)])
+    """The bundle swings a little ahead while the forearms come round behind it."""
+    return hollow(aside(lifted(b, S), 'ik_hand_gun', (0., .04, 0.), .66, .76, .84, .97), [(.05, .18, .24, .36, 12.), (.44, .58, .74, .96, 12.)])
 
 
 PutOn, PutDown = backwards('PutOn'), backwards('PutDown')
