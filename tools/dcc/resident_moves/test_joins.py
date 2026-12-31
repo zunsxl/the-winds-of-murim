@@ -65,6 +65,17 @@ class Cloth(unittest.TestCase):
         self.assertLess(off.max(), cloth_join.SWAY + 1e-9)
         np.testing.assert_allclose(moves[3, 1], (0., .035, 0.))                            # what was near enough stays
 
+    def test_leading_the_ends_of_a_meal_does_not_push_the_frames_beside_them_away(self):
+        frames = 90
+        world = np.tile(np.eye(4), (frames, 4, 1, 1))
+        parents, cell, want = np.array([0, 1]), np.array([0, 1]), np.zeros((2, 3))
+        moves = np.zeros((frames, 2, 3))
+        moves[0, 0], moves[1:, 0] = (.06, 0., 0.), (-.009, 0., 0.)                         # the first frame lies elsewhere than its neighbours
+        cloth_join.seated(world, moves, parents, cell, want)
+        off = np.array([np.linalg.norm(cloth_join.shifts(w, m, parents) - want, axis=1) for w, m in zip(world, moves)])
+        self.assertLess(off.max(), cloth_join.SWAY + 1e-9)
+        self.assertLess(max(off[0].max(), off[-1].max()), 1e-9)
+
     def test_both_ends_take_the_wanted_shift_and_the_middle_keeps_its_own(self):
         frames = 90
         world = np.tile(np.eye(4), (frames, 4, 1, 1))
