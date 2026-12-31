@@ -4,9 +4,9 @@
 
 ## Decision
 
-**Visual acceptance is open.** The catalogue has 310 distinct entries on the existing 24 models. Its [fifth comparison](fifth/README.md) still found 42 pairs that were difficult to tell apart in at least one setting. The last full [Designer and Art Reviewer pass](fourth/README.md#review-of-the-archived-figures) also found problems with colour, eyebrows and cloth edges. AC-022 needs both independent readings for each kind of change on the combined build. No earlier approval transfers.
+**Self-review for draft PR #131.** The owner chose an implementer self-review for this push. The [matched comparisons](self-check/README.md) led to a final adjustment on courier 65. See the [integrated result](self-check/integrated/README.md) and [all 310 looks](self-check/cast/README.md). This records no new Designer or Art Reviewer verdict and promotes no baseline.
 
-The [contact sheets](fifth/cast/README.md) show the last complete capture of all 310 looks at `32e0793b7`. The [pair readings](fifth/pair-readings.md#pair-decisions) include all 93 earlier pair rejections. They cleared 88. That study predates the movement integration. The cast, cameras, world lighting and mesh cuts stay fixed across the dye revisions.
+The [seventh](seventh/README.md) and [eighth](eighth/README.md) studies both cleared the [21 original objections](sixth/pairs.tsv), including 2/231 and 213/219. The eighth study cleared all 43 later objections from the seventh and raised 37 further pairs. The next revision changed at least one garment in each of those 37 pairs. It also revised the constable’s quilted coat, wear, hair and brows. The results below apply to their recorded builds.
 
 | Captured version | Full role decisions passed | Pair comparisons passed |
 |---|---:|---:|
@@ -15,6 +15,9 @@ The [contact sheets](fifth/cast/README.md) show the last complete capture of all
 | [Third · `bf901aa02`](third/README.md) | 23 of 48 | 110 of 144 |
 | [Fourth · `ea2a849e5`](fourth/README.md) | 12 of 48 | 119 of 144 |
 | [Fifth · `32e0793b7`](fifth/README.md) | Full roles not repeated | 198 of 240 |
+| [Sixth · `e3a9269da`](sixth/README.md) | 0 of 18 sample decisions | 63 of 84 |
+| [Seventh · `691add990`](seventh/README.md) | 15 of 48 | 304 of 347 |
+| [Eighth · `c136feef3`](eighth/README.md) | 19 of 48 | 507 of 544 |
 
 Each study challenged the nearest pairs and the preceding failures. The samples differ. Their pass fractions cannot be compared as estimates for all 47,895 pairs.
 
@@ -24,7 +27,7 @@ The look work began from `441bf5aa6`. Commit `7a2e4c8b9` incorporates movement f
 
 The pilot, shrine attendant and headland watchman appear four times each including their originals. Of 286 alternate looks, 80 omit a complete optional item. The other 206 retain their loads. Hair counts are 115 black, 91 chestnut and 80 greying. Stature ranges from 97% to 103%. The [authoring guide](../../../tools/shuangjin/population/README.md) covers the population assignment, separation checks and palette.
 
-The next pass changed cloth dyes on 36 looks. Each of the 42 failed pairs includes at least one of those changes. The last column below identifies the differences from the contact sheets. The combined study below rechecks every changed recipe.
+The sixth study changed cloth dyes on 36 looks. Each of the 42 failed pairs includes at least one of those changes. The last column below identifies the differences from the contact sheets. The combined study below rechecks every changed recipe.
 
 ### Combined build at `e3a9269da`
 
@@ -32,7 +35,7 @@ Browse [all 310 looks at noon and night](sixth/epic/cast/README.md) on Epic. The
 
 The [sixth study](sixth/README.md) compares 84 pairs across all 24 models. It covers [110 looks](sixth/cast/README.md) including all 36 changes, with 440 dry player views and 52 additional detail views. Both readers distinguished 63 of 84 pairs, including 36 of the 42 previous objections and 16 of 18 rare model comparisons. The [individual decisions](sixth/pairs.tsv) record disagreements as well as agreements. Only 0 of 18 overall sample decisions passed. Neither a pair score nor an earlier appearance signs off a kind of change.
 
-On the combined movement and wardrobe code at `7a2e4c8b9`, 261 Unreal tests passed across Residents, Hero, Camera and Hook. After the last dye changes, all three focused Unreal tests for T-ENG-87 and T-ENG-88 passed again, along with the population and resident Python suites. These checks establish behaviour and catalogue constraints. Visual acceptance remains open.
+On the combined movement and wardrobe code at `7a2e4c8b9`, 261 Unreal tests passed across Residents, Hero, Camera and Hook. After the last dye changes, all three focused Unreal tests for T-ENG-87 and T-ENG-88 passed again, along with the population and resident Python suites. These checks establish behaviour and catalogue constraints. That sample left visual acceptance open.
 
 ## What changes
 
@@ -42,9 +45,9 @@ The rule for [ordinary residents and visitors](../../decisions.md#character-dire
 
 The shipwright keeps the stained hide apron, the pilot the reed backing, the attendant the gilt crown and the watchman the rows of scales. Cloth can change colour and show wear beneath the equipment. A tea host can carry a cleared tray. The grower keeps the fruit, the florist keeps the peonies and the fish stay in the creel. Emptying the baskets would expose a flat surface or a missing lining. The [13 optional loads](loads.md) leave hand poses, hats and anything needed to support a grip in place.
 
-The constable's six long panels take the second dye where they join the padded jacket under the belt. The collar and linen stay in their original colours. The instructor's four lower panels meet the jacket behind the sash. The pale end of the left sleeve takes the jacket dye while the wrist wraps stay separate. The inspector's facing follows the robe and the sash keeps its original oxblood beside the leather. On the older shipwright, lantern maker and mender, some of the original grey stays in both dark hair tones.
+The constable’s six long panels match the padded jacket at the belt and ease into the hem dye below. The collar and linen stay in their original colours. The instructor's four lower panels meet the jacket behind the sash. The pale end of the left sleeve takes the jacket dye while the wrist wraps stay separate. The inspector's facing follows the robe, the long linen panels take the second dye and the sash keeps its original oxblood beside the leather. On the older shipwright, lantern maker and mender, some of the original grey stays in both dark hair tones.
 
-## Results by model
+## Historical results by model
 
 Each name links to its fifth-build sheet. The two role columns refer to the fourth build. The letters link to the first impressions and the decisions link to the comparisons. The pair column reports the fifth study.
 
@@ -77,14 +80,15 @@ Each name links to its fifth-build sheet. The two role columns refer to the four
 
 ## Reproduction
 
-Use the project's Windows editor build and the staged LFS files. The [source records](../../../Staging/Characters/Residents/game.json) distinguish delivered files from the new masks and charts. For the checked-in assets, skip the import command. Rebuild surfaces only after a change to the shader, masks, panel chart or item cuts.
+Use the project’s Windows editor build and the staged LFS files. If rebuilding the materials, first refresh the joint data with `python -B tools/shuangjin/common/dcc.py blender tools/dcc/resident_moves/dump.py`. The [source records](../../../Staging/Characters/Residents/game.json) distinguish delivered files from the new masks and charts. For the checked-in assets, skip the import command. Rebuild surfaces only after a change to the shader, masks, panel chart or item cuts.
 
 ```powershell
 python -B -m tools.shuangjin.population.looks --check --coverage
+python -B -m tools.shuangjin.population.looks --night-review
 python -B -m tools.shuangjin.residents.garment_masks --check
 python -B tools/shuangjin/common/dcc.py blender tools/shuangjin/residents/garment_charts.py --check
 python -B tools/shuangjin/engine/build_cpp.py
-python -B tools/ue_import/import_residents.py prepare wardrobe verify --masters Body Tile Lock Strand Card Eye Wet Mouth
+python -B tools/ue_import/import_residents.py prepare wardrobe verify
 python -B tools/shuangjin/engine/tests.py Residents+Hero+Camera+Hook
 python -B -m tools.shuangjin.residents.capture_looks
 python -B -m tools.shuangjin.residents.capture_looks --details
@@ -94,13 +98,15 @@ python -B -m tools.shuangjin.residents.look_audit --preset epic --condition noon
 python -B -m tools.shuangjin.residents.look_audit --matrix
 ```
 
-Use `--write` on the first three commands to regenerate the derived files. The mask check reconstructs the painter's labels and checks exclusions on the delivered mesh. The chart check reads the named garment pieces from all 24 pinned Blender scenes. Fresh editor sessions inspect actual saved graph connections, material values and map stamps.
+Use `--write` in place of `--check` on the catalogue, mask and chart commands to regenerate those files. The mask check reconstructs the painter's labels and checks exclusions on the delivered mesh. The chart check reads the named garment pieces from all 24 pinned Blender scenes. Fresh editor sessions inspect actual saved graph connections, material values and map stamps.
 
-The audit lists the closest pair on each model in one setting. The last command measures all 1,985 pairs on the same model across all four settings and writes `Saved/Residents/wardrobe/pairs.tsv`. Use small scores to select pairs for side-by-side inspection.
+The audit lists the closest pair on each model in one setting. The last command measures all 1,985 pairs on the same model across all four settings and writes `Saved/Residents/wardrobe/pairs.tsv`. Review the closest neighbours and every earlier dispute regardless of its score. The packet key retains both IDs even where more than two comparisons share one look.
 
 ## How to read the evidence
 
-The first four full reviews used the art from `441bf5aa6` with the capture harness in development. The candidate and the controls have different module hashes. They use the same models and camera poses. The original materials were still in place for all 216 comparison frames. Each control sheet uses seven of those frames, 168 in all.
+The first four full reviews used the art from `441bf5aa6` with the capture harness in development. In those four studies the candidate and the controls have different module hashes. They use the same models and camera poses. The original materials were still in place for all 216 comparison frames. Each control sheet uses seven of those frames, 168 in all.
+
+The seventh and eighth comparisons used original controls from `684373f6e`. For the first self-review, we captured 216 originals at `fb812bdd3` and compared them with `c8510c54f`. In each of those three comparisons the game module hashes match within the pair. The [integration check](self-check/integrated/README.md) uses a new build after another movement update and the final change to 65.
 
 For a new comparison, follow [look_packets.py](../../../tools/shuangjin/residents/look_packets.py) on the build being protected **before** updating the surfaces. After capturing the candidate, run `python -B -m tools.shuangjin.residents.look_packets --round new-candidate`. Output stays under `Saved/Residents/wardrobe`. A new reading gets a new name.
 
@@ -109,13 +115,17 @@ For a new comparison, follow [look_packets.py](../../../tools/shuangjin/resident
 | Numbered sheets | One look per row. Epic noon and night, then Low noon and night. Player lens at 75° from 4.5 m, facing the actor or taking the nearest clear angle |
 | a | Three 24° diagnostic portraits at 2 m. The same three at the shoulder lens below |
 | b | Two rear views, then all three detail levels from one fixed camera. Where a piece can come off, compare the fully loaded and lighter versions |
-| c | A portrait and shoulder view at night, then a rain check at noon on Epic and Low |
+| c | Portrait and shoulder views at night. From the eighth study, the lower row pairs the original and variant in rain on Epic, then on Low |
 | d or second row of 08 | For models with removable items, a closer angle on the load, first full and then light |
+| d, additional views | From the eighth study, close views of wear on 148, 66, 114, 222, 132 and 296. The self-review adds the hips on 45, 231, 77, 261 and 213, and the hem on 95 |
+| 08, second row on 01 and 16 | The self-review adds night portraits of 1 and 44 for comparison with 173, and a view of wear on 297 |
 | Control | The original figure on both presets in both lights. Below, the original rear and both portraits on Epic |
 
-All review panels use native pixels. Portraits on the new sheets include the top of the frame for tall hats. The other crops are centred. Epic is 2560 × 1440, Low 1920 × 1080, both at 100% resolution. The hero, map, lamps and weather settings stay as in the standing study. Check Low for completeness. Use the 75° views to decide player visibility and the narrower lens and forced levels to diagnose. The actor, mesh parameters, scale, camera, time, weather, detail level and PNG bytes are checked for every requested look.
+The independent reviewers received crops at native resolution. The self-review records the source rectangles and reductions with its evidence. Portraits on a and c include the top of the frame for tall hats. The extra shoulder crops on d include the bottom edge for wear at the hips. Other crops are centred. Epic is 2560 × 1440, Low 1920 × 1080, both at 100% resolution. The hero, map, lamps and weather settings stay as in the standing study. Check Low for completeness. Use the 75° views to decide player visibility and the narrower lens and forced levels to diagnose. The actor, mesh parameters, scale, camera, time, weather, detail level and PNG bytes are checked for every requested look.
 
 ## Independent readings
+
+These steps describe the archived independent readings. The owner chose a self-review for the latest draft.
 
 1. Give the Designer and the independent Art Reviewer separate aliases. Start a fresh read-only session for each role and model. Supply only the paths of the anonymous images. Keep the identity, brief, controls, guides, key and other readings out. Have each reader record specific observations, any apparent repeats, uncertainty, missing evidence and a provisional decision.
 2. Freeze both records before revealing the IDs or controls for that model. Give each reader the same comparisons in their own session. These are the original sheet, the [approved lineup](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/references/characters/shuangjin-dark.png), the [field](../../references/visual-fidelity/field.webp) and the [street](../../references/visual-fidelity/street.webp). This keeps each reading to at most 11 anonymous sheets and four comparisons.
