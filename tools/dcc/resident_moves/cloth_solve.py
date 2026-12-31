@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree
 import warp as wp
 
 import cloth_design
+import cloth_join
 import under
 from clips import OUT as BODIES
 from person import IDS, ROOT, Person
@@ -533,6 +534,7 @@ def main():
     a = ap.parse_args()
     for i in a.ids:
         run(i, a.moves, a.watch)
+        cloth_join.run(i)
 
 
 if __name__ == '__main__':

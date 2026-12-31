@@ -1,0 +1,83 @@
+"""Lead the cloth of each clip into the pose with which the next one begins.
+
+    python -B tools/dcc/resident_moves/cloth_join.py [--ids 5]      changes clips in place, and cloth_solve.py runs it at its end
+
+The solver looks at one clip after the other, so a robe that has come to rest in `Sleep` still lay higher at the end of `LieDown`. The
+loops stay as they are. What leads into them or out of them takes over their cloth, over the last or first second.
+In the stance all cloth rests.
+"""
+import argparse
+
+import numpy as np
+
+import check
+from check_chain import BACK, STANCE, pairs
+from person import IDS, Person
+
+LOOPS = ('Sit', 'SitBare', 'Sleep', 'Rest')
+FRAMES = 30
+
+
+def shifts(world, moves, parents):
+    """The shift of every cloth joint in the world, in one frame."""
+    return np.einsum('jab,jb->ja', world[parents, :3, :3], moves)
+
+
+def lead(world, moves, parents, cell, want, at_end):
+    """Change moves (frames, cloth joints, 3) so that the first or last frame has the shifts `want` of the cells."""
+    n = min(FRAMES, len(moves) // 2)
+    order = range(len(moves) - 1, len(moves) - 1 - n, -1) if at_end else range(n)
+    first = np.unique(cell, return_index=True)[1]                       # all joints of a cell shift alike, so one of them can speak for it
+    edge = order[0]
+    lacks = want - shifts(world[edge], moves[edge], parents)[first]
+    turned = np.einsum('jba,jb->ja', world[edge][parents[first], :3, :3], lacks)
+    for k, f in enumerate(order):
+        share = 1. - k / n
+        now = np.einsum('jab,jb->ja', world[f][parents[first], :3, :3], turned) * share * share * (3. - 2. * share)
+        moves[f] += np.einsum('jba,jb->ja', world[f][parents, :3, :3], now[cell])
+    return 1000. * np.linalg.norm(lacks, axis=1).max()
+
+
+def run(i):
+    person = Person(i)
+    bare, parents, cell = person.bones, np.array(person.rig.parent[person.bones:]), person.cell
+    first, clips, most = np.unique(cell, return_index=True)[1], {}, (0., '')
+
+    def clip(name):
+        if name not in clips:
+            file = check.CLIPS / f'{i:02d}/{name}.npz'
+            with np.load(file) as data:
+                rows = {k: data[k] for k in data.files}
+            clips[name] = dict(file=file, rows=rows, world=check.worlds_from(person, file), moves=rows['moves'][:, bare:].astype('d'))
+        return clips[name]
+    for a, c in pairs(i):
+        if (a in LOOPS) == (c in LOOPS):
+            continue
+        loop, other, at_end = (clip(c), clip(a), True) if c in LOOPS else (clip(a), clip(c), False)
+        k = 0 if at_end else -1
+        want = shifts(loop['world'][k], loop['moves'][k], parents)[first]
+        mm = lead(other['world'], other['moves'], parents, cell, want, at_end)
+        other['changed'] = True
+        most = max(most, (mm, f'{a} > {c}'))
+    rest = np.zeros((len(first), 3))
+    for name, at_end in [(n, False) for n in STANCE] + [(n, True) for n in (*BACK, 'Work')]:                # `Work` goes round
+        other = clip(name)
+        mm = lead(other['world'], other['moves'], parents, cell, rest, at_end)
+        other['changed'] = True
+        most = max(most, (mm, f'{name} > stance' if at_end else f'stance > {name}'))
+    for row in clips.values():
+        if row.get('changed'):
+            row['rows']['moves'][:, bare:] = row['moves']
+            np.savez_compressed(row['file'], **row['rows'])
+    print(f'{i:02d} {person.key}: cloth joined, {most[0]:.0f} mm at most in {most[1]}', flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--ids', type=int, nargs='+', default=list(IDS))
+    for i in ap.parse_args().ids:
+        run(i)
+
+
+if __name__ == '__main__':
+    main()
