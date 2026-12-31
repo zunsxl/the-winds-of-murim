@@ -3,6 +3,7 @@
   python -B tools/ue_import/import_residents.py                       everything, four people per Unreal session
   python -B tools/ue_import/import_residents.py prepare --ids 24 10   chosen steps and people. Steps: prepare, import, verify, eyes
   python -B tools/ue_import/import_residents.py surfaces --masters Wet        rebuild selected surfaces, all without a name
+  python -B tools/ue_import/import_residents.py wardrobe verify              renew the looks on the existing meshes
 
 prepare  measures each person's skin, draws the stand-in maps and lets Blender write down where the joints are
 import   runs the lab's own recipe (tools/dcc/shuangjin_r2/engine) inside the game project. What did not change is kept.
@@ -242,7 +243,7 @@ def expected_maps(materials, slot, person):
     names = {p: f'T_SJ2Lab_{materials.FLAT[p.rsplit("_", 1)[-1]]}' for p in SHOWN[family]}
     if family == 'Body':
         names.update({f'{w}_{tag}': f'T_SJ2_{w}_{tag}' for w in materials.WEAVES for tag in ('D', 'N', 'ORM')},
-                     Pore_N='T_SJ2Lab_Pore_N', Pore_ORM='T_SJ2Lab_Pore_ORM')
+                     Pore_N='T_SJ2Lab_Pore_N', Pore_ORM='T_SJ2Lab_Pore_ORM', Garment='T_SJ2Lab_None_MSK')
     return f'M_SJ2_{family}', {**names, **{p: f.stem for p, f in maps.items()}}
 
 
@@ -253,8 +254,10 @@ def slot_faults(shown, wanted, theirs):
     faults += [f'shows {maps.get(p)} as {p} instead of {right.get(p)}' for p in sorted({*maps, *right}) if maps.get(p) != right.get(p)]
     if parent == 'M_SJ2_Body':
         theirs = [QUILT.get(t, t) for t in theirs]
-    if sorted(maps.values()) != sorted(theirs):
-        faults.append(f'shows {sorted(maps.values())}, in the lab {sorted(theirs)}')
+    # The city adds one mask. Its binding is checked above against the person's own recipe.
+    common = sorted(t for p, t in maps.items() if p != 'Garment')
+    if common != sorted(theirs):
+        faults.append(f'shows {common}, in the lab {sorted(theirs)}')
     return faults
 
 
@@ -316,7 +319,7 @@ def lab_module(name):
 
 
 def launch(step, ids, masters=()):
-    if step in ('surfaces', 'import') and ('Tile' in masters or not (CONTENT / 'Surfaces/M_SJ2_Tile.uasset').is_file()):
+    if step in ('surfaces', 'import', 'wardrobe') and ('Tile' in masters or not (CONTENT / 'Surfaces/M_SJ2_Tile.uasset').is_file()):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         write(SCRATCH / 'stitches.json', stitch_rows())
     logs = SCRATCH / 'logs'
@@ -670,14 +673,17 @@ def ready(people):
 def options(arguments):
     """The command line, checked."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('steps', nargs='*', help=', '.join(STEPS))
+    choices = (*STEPS, 'surfaces', 'wardrobe')
+    ap.add_argument('steps', nargs='*', help=', '.join(choices))
     ap.add_argument('--ids', type=int, nargs='+', default=list(IDS))
     ap.add_argument('--batch', type=int, default=BATCH, help='people per Unreal session of an import')
     ap.add_argument('--masters', nargs='*', choices=SURFACES, help='build these surfaces again, or all')
     ap.add_argument('--reach', type=int, help=argparse.SUPPRESS)               # Unreal asks for this during an import
     args = ap.parse_args(arguments)
-    if unknown := [s for s in args.steps if s not in (*STEPS, 'surfaces')]:
-        ap.error(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
+    if unknown := [s for s in args.steps if s not in choices]:
+        ap.error(f'Unknown step {unknown}. Choose from {", ".join(choices)}')
+    if 'wardrobe' in args.steps and (set(args.ids) != set(IDS) or 'import' in args.steps):
+        ap.error('wardrobe refreshes the shared materials of the entire existing cast')
     if unknown := [i for i in args.ids if i not in IDS]:
         ap.error(f'{unknown} are not among the 24 residents')
     args.masters = () if args.masters is None else args.masters or SURFACES
@@ -713,6 +719,8 @@ def main(arguments=None):
     if {'import', 'verify'} & set(steps):
         dress(people)
     if 'surfaces' in steps and not launch('surfaces', [], args.masters):
+        return 1
+    if 'wardrobe' in steps and not launch('wardrobe', list(people), args.masters or wardrobe().PARENTS):
         return 1
     if 'import' in steps:
         if trial:
@@ -808,6 +816,13 @@ def clear(who):
             raise RuntimeError(f'Cannot clear {path}')
 
 
+def wardrobe():
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from tools.ue_import import resident_wardrobe
+    return resident_wardrobe
+
+
 def lab(trial=None):
     """The lab's own modules, set to the game's folders, maps, weather and committed values. Only an import may bring a trial."""
     people = lab_module('people')
@@ -828,6 +843,7 @@ def lab(trial=None):
     materials.POOL, materials.WET, materials.EXPOSED = POOL, WET, EXPOSED
     materials.PEAK, materials.ROOFED, materials.SKY_SOFT, materials.OVERHEAD = PEAK, ROOFED, SKY_SOFT, OVERHEAD
     materials.SHUT, materials.GARMENT_LOD = SHUT, GARMENT_LOD
+    materials.WARDROBE = wardrobe()
     materials.PLAIN_SHADOW, materials.TUNE = True, TUNE
     materials.EYE_SCATTERS = False
     materials.FITS = read_fits()[0]
@@ -857,6 +873,8 @@ def surfaces(materials, again):
                 materials.MEND_ROWS = json.loads((SCRATCH / 'stitches.json').read_text(encoding='utf8'))
             made = build()
             ue.EditorAssetLibrary.set_metadata_tag(made, 'SJ2Fits', materials.fit_stamp(family))
+            if family in materials.WARDROBE.PARENTS:
+                ue.EditorAssetLibrary.set_metadata_tag(made, 'SJ2Wardrobe', materials.WARDROBE.stamp(family))
             materials.save(made)
         stats = ue.MaterialEditingLibrary.get_statistics(materials.master(family))
         say(f'parent {family}: {stats.num_pixel_shader_instructions} instructions, {stats.num_samplers} samplers')
@@ -942,6 +960,36 @@ def set_levels(mesh, switch=SWITCH):
 
 def step_surfaces(job):
     surfaces(lab()[1], job['masters'])
+
+
+def step_wardrobe(job):
+    """Update only the new bindings. Never re-save a mesh, clip, or the delivered maps."""
+    people, materials = lab()[:2]
+    surfaces(materials, job['masters'])
+    edit, seen = ue.MaterialEditingLibrary, set()
+    for i in job['ids']:
+        who = people.Person(i, 'r2')
+        for slot in who.mesh().materials:
+            mi = slot.material_interface
+            family, maps, values, _ = materials.tuned(str(slot.material_slot_name), who.p)
+            if mi.get_path_name() in seen:
+                continue
+            if 'Garment' in maps:
+                name, value = 'Garment', materials.ingest(maps['Garment'])
+                read, write_param = edit.get_material_instance_texture_parameter_value, edit.set_material_instance_texture_parameter_value
+            elif family == 'Tile':
+                name, value = 'ClothSlot', float(values['ClothSlot'])
+                read, write_param = edit.get_material_instance_scalar_parameter_value, edit.set_material_instance_scalar_parameter_value
+            else:
+                continue
+            seen.add(mi.get_path_name())
+            if read(mi, name) != value:
+                write_param(mi, name, value)
+                edit.update_material_instance(mi)
+                materials.save(mi)
+            if read(mi, name) != value:
+                raise RuntimeError(f'{mi.get_name()} lost {name}')
+        say(f'{who.stem}: checked {len(seen)} material bindings so far')
 
 
 def step_import(job):
@@ -1187,10 +1235,10 @@ def check_person(i, modules, lab_rows, need):
     return pictures
 
 
-def surface_inputs(master):
+def surface_inputs(master, wardrobe_slots=None, output='MP_FRONT_MATERIAL'):
     """Follow the wires back from the saved surface. Unreal can retain disconnected expressions after a rebuild."""
     edit, rain, slots, levels, shut, seen, gated = ue.MaterialEditingLibrary, set(), set(), [], [], set(), True
-    queue = [edit.get_material_property_input_node(master, ue.MaterialProperty.MP_FRONT_MATERIAL)]
+    queue = [edit.get_material_property_input_node(master, getattr(ue.MaterialProperty, output))]
     is_rain = lambda n: isinstance(n, ue.MaterialExpressionCollectionParameter)
     is_open = lambda n: isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Exposed'
     while queue:
@@ -1208,6 +1256,8 @@ def surface_inputs(master):
                 shut.append(at)
             elif str(node.get_editor_property('parameter_name')) == 'GarmentLod':
                 levels.append(at)
+            elif wardrobe_slots is not None and at is not None:
+                wardrobe_slots.add((at, str(node.get_editor_property('parameter_name'))))
         feeds = list(edit.get_inputs_for_material_expression(master, node))
         gated &= not any(map(is_rain, feeds)) or any(map(is_open, feeds))
         queue += feeds
@@ -1240,6 +1290,28 @@ def check_weather(materials, need):
     return dict(collection=pool, scalar=scalar, exposedSlot=min(slots - {None}, default=None)), film
 
 
+def check_wardrobe(materials, need):
+    """Only count inputs that can reach the saved surface or the cut in the optional load."""
+    clothing = materials.WARDROBE
+    dyes = [*range(12, 21), 23, 25]
+    expected = dict(Body=[*dyes, 21, 22], Tile=dyes, Lock=[21, 25], Card=dyes)
+    stamps = {}
+    for family, indices in expected.items():
+        master = materials.master(family)
+        slots = set()
+        surface_inputs(master, slots)
+        need(slots == {(i, clothing.CHANNELS[i]) for i in indices}, f'{family} wardrobe inputs {slots}')
+        if family == 'Tile':
+            slots.clear()
+            surface_inputs(master, slots, 'MP_OPACITY_MASK')
+            need(slots == {(i, clothing.CHANNELS[i]) for i in (24, 25)}, f'optional load inputs {slots}')
+            need(master.get_editor_property('blend_mode') == ue.BlendMode.BLEND_MASKED, 'Tile does not clip loads')
+        stamps[family] = ue.EditorAssetLibrary.get_metadata_tag(master, 'SJ2Wardrobe')
+        need(stamps[family] == clothing.stamp(family), f'stale wardrobe on {family}. Rebuild with wardrobe verify')
+    return dict(slots=clothing.CHANNELS, parents=stamps, charts=digest(clothing.CHARTS),
+                masks={key: digest(clothing.mask(key)) for key in roster().values()})
+
+
 def check_parents(materials, need):
     """The eight parents compile, and those that get wet know how open the sky is."""
     edit, parents = ue.MaterialEditingLibrary, {}
@@ -1259,7 +1331,8 @@ def check_parents(materials, need):
 def check_pictures(materials, pictures, need):
     """Every texture was made from its file, has its size, is read as the right kind of map and streams."""
     sizes = {n: read_texture(t) for n, t in sorted(pictures.items())}
-    drawn = {f.stem: f for f in (*(STAGE / 'Textures').rglob('*.png'), *materials.LAB_MAPS.glob('*.png'))}
+    drawn = {f.stem: f for f in (*(STAGE / 'Textures').rglob('*.png'), *materials.LAB_MAPS.glob('*.png'),
+                                  *(RECORDS / 'Masks').glob('*.png'))}
     for name, got in sizes.items():
         need(got['size'] == picture_size(drawn[name]), f'{name} measures {got["size"]}, its file {picture_size(drawn[name])}')
         stamp = ue.EditorAssetLibrary.get_metadata_tag(pictures[name], 'SJ2Stamp')
@@ -1283,6 +1356,7 @@ def step_verify(job):
     for i in job['ids']:
         pictures.update(check_person(i, modules, lab_rows, need))
     parents, (weather, film) = check_parents(materials, need), check_weather(materials, need)
+    clothing = check_wardrobe(materials, need)
     check_cut(materials, need)
     check_vertices(materials, need)
     contact = contact_material().verify(need)
@@ -1292,7 +1366,8 @@ def step_verify(job):
     known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
     sizes = check_pictures(materials, pictures, need)
     old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=weather,
-                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD, asideSlot=ASIDE, seatSlot=SEAT, slimSlot=SLIM,
+                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD,
+                                   asideSlot=ASIDE, seatSlot=SEAT, slimSlot=SLIM, wardrobe=clothing,
                                    textures={**known, **sizes})), encoding='utf8')
     if faults:
         raise RuntimeError('Verification failed: ' + '; '.join(faults[:20]))

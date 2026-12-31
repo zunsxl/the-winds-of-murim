@@ -13,6 +13,7 @@
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
@@ -34,6 +35,7 @@
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentData.h"
 #include "Residents/MurimResidentDev.h"
+#include "Residents/MurimResidentLook.h"
 #include "Residents/MurimResidentSubsystem.h"
 #include "Tests/Runtime/MurimResidentTestCity.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
@@ -1388,6 +1390,67 @@ bool FMurimResidentLateTest::RunTest(const FString&)
 }
 
 // --- Switches ------------------------------------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLookCaptureTest, "MurimGame.Runtime.Residents.T_ENG_62_LookCapture",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentLookCaptureTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	FMurimScopedSettingsAndCvarGuard Guard;
+	const FStreet Street;
+	auto* Hooks = Street.IsReady() ? Street.Scope.GameInstance->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	FMurimResidentLooks Looks;
+	if (!TestNotNull(TEXT("T-ENG-62 hooks"), Hooks) || !TestTrue(TEXT("Catalogue"), Looks.Load()))
+	{
+		return false;
+	}
+	Street.Cast->SummonCast();
+	Street.Cast->FinishCast();
+	const auto Run = [&](const FString& Field)
+	{
+		const FTempData Script(FString::Printf(TEXT("{\"schemaVersion\":1,\"kind\":\"Assert\",\"steps\":["
+		                                           "{\"op\":\"resident_look\"%s}]}"), *Field));
+		if (!TestTrue(TEXT("Typed look script loads"), Hooks->LoadPlaytestScriptFromFile(Script.Path)))
+		{
+			return false;
+		}
+		for (int32 Frame = 0; Frame < 30 && Hooks->IsScriptRunning(); ++Frame)
+		{
+			Hooks->Tick(static_cast<float>(Dt));
+			++GFrameCounter;
+		}
+		return TestFalse(TEXT("Look step completed"), Hooks->IsScriptRunning()) && Hooks->DidScriptPass();
+	};
+	const int32 Model = Looks.Find(310)->Model;
+	AMurimResidentActor* Person = Street.Cast->FindResident(Model);
+	if (!TestNotNull(TEXT("Standing model"), Person) || !TestTrue(TEXT("Last look"), Run(TEXT(",\"lookId\":310"))))
+	{
+		return false;
+	}
+	for (const TCHAR* Field : {TEXT(""), TEXT(",\"lookId\":true"), TEXT(",\"lookId\":\"1\""), TEXT(",\"lookId\":1.5"),
+	                           TEXT(",\"lookId\":0"), TEXT(",\"lookId\":311")})
+	{
+		TestFalse(TEXT("Invalid look fails the script"), Run(Field));
+		TestEqual(TEXT("Previous look remains"), Person->GetLookId(), 310);
+	}
+	Pose(*Person, Dt);
+	const auto State = MurimResidentDev::CaptureState(Street.World, Model);
+	TestTrue(TEXT("Read back the actor, scale and model slot"),
+	         State && State->GetIntegerField(TEXT("lookId")) == 310 &&
+	             State->GetNumberField(TEXT("heightScale")) == Person->GetMesh()->GetRelativeScale3D().Z &&
+	             State->GetArrayField(TEXT("lookSlots")).Num() == 14 &&
+	             State->GetArrayField(TEXT("lookSlots")).Last()->AsNumber() == Model);
+	// Another change after the hook step must be visible when the frame arrives.
+	Street.Cast->ApplyLook(Model);
+	Person->GetMesh()->SetCustomPrimitiveDataFloat(12, 0.25f);
+	const auto Changed = MurimResidentDev::CaptureState(Street.World, Model);
+	TestTrue(TEXT("Current mesh takes precedence over the request"),
+	         Changed && Changed->GetIntegerField(TEXT("lookId")) == Model &&
+	             Changed->GetArrayField(TEXT("lookSlots")).Num() == 14 &&
+	             Changed->GetArrayField(TEXT("lookSlots"))[0]->AsNumber() == 0.25);
+	TestTrue(TEXT("First original"), Run(TEXT(",\"lookId\":1")));
+	return !HasAnyErrors();
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentSwitchTest, "MurimGame.Runtime.Residents.T_ENG_62_Switches",
                                  MurimResidentRuntime::Flags)

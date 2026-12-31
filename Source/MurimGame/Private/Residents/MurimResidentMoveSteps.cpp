@@ -370,7 +370,8 @@ void UMurimResidentMoveSubsystem::StepSeat(AMurimResidentActor& Person, FErrand&
 	}
 	if (bOn)
 	{
-		const double Lift = Errand.Seat->TopCm - (IsInBed(Move) ? BedTopCm : SeatTopCm);
+		const double ClipTopCm = (IsInBed(Move) ? BedTopCm : SeatTopCm) * Person.GetMesh()->GetRelativeScale3D().Z;
+		const double Lift = Errand.Seat->TopCm - ClipTopCm;
 		Errand.SeatLiftCm =
 		    Errand.bOnSeat ? FMath::FInterpConstantTo(Errand.SeatLiftCm, Lift, DeltaSeconds, 5.0) : Lift;
 		const bool bShows = Posture != EMurimResidentPosture::Standing || Move == EMurimResidentMove::SitDown ||

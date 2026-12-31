@@ -116,15 +116,15 @@ class Vertices(unittest.TestCase):
     def test_the_slots_are_free_and_the_lab_has_none(self):
         materials, _ = lab_recipe()
         slots = [res.EXPOSED, res.SHUT, res.GARMENT_LOD, res.ASIDE, *(res.SEAT + k for k in range(len(materials.SEAT_PARTS))), res.SLIM, res.SLIM + 1]
-        self.assertEqual(slots, list(range(12)))
+        self.assertEqual([*slots, *res.wardrobe().CHANNELS], list(range(26)))
         self.assertEqual((materials.ASIDE, materials.SEAT, materials.SLIM, materials.STEPS), (None, None, None, None))
 
     def test_the_game_writes_the_same_slots(self):
         header = (ROOT / "Source/MurimGame/Internal/Residents/MurimResidentMaterial.h").read_text(encoding="utf8")
         found = {name: int(at) for name, at in re.findall(r"int32 (\w+)Slot = (\d+);", header)}
-        want = dict(Exposure=res.EXPOSED, Shut=res.SHUT, Garment=res.GARMENT_LOD, Aside=res.ASIDE, Seat=res.SEAT)
+        want = dict(Exposure=res.EXPOSED, Shut=res.SHUT, Garment=res.GARMENT_LOD, Aside=res.ASIDE, Seat=res.SEAT,
+                    Slim=res.SLIM, Person=res.SLIM + 1)
         self.assertEqual({k: v for k, v in found.items() if k in want}, want)
-        self.assertEqual(found.get("Slim", res.SLIM), res.SLIM)             # the game may not write it yet, but never elsewhere
 
     @unittest.skipUnless(check_fits.compiler(), "dxc.exe is not here")
     def test_they_compile(self):
@@ -258,6 +258,7 @@ def lab_recipe():
         core = sys.modules["core"]
         core.MAPS = res.STAGE / "Textures"
         plain, materials.TUNE = core.settings, res.TUNE  # the game's values, as lab() lays them over the recipe
+        materials.WARDROBE = res.wardrobe()
         values = res.person_values()
         core.settings = lambda i, domain, default=None: \
             res.with_own(plain(i, domain, default), values.get(i, {})) if domain == "engine" else plain(i, domain, default)
@@ -287,6 +288,28 @@ class Slots(unittest.TestCase):
         for i, row in self.rows.items():
             for slot in row["materials"]:
                 self.assertEqual(self.faults(i, slot), [], (i, slot))
+
+    def test_each_body_has_its_mask_and_the_face_keeps_an_empty_one(self):
+        wardrobe = res.wardrobe()
+        for i, row in self.rows.items():
+            key, slots = row["key"], row["materials"]
+            body = f"M_SJ2_{key}"
+            self.assertEqual(slots[body]["textures"]["Garment"], wardrobe.mask(key).stem)
+            self.assertEqual(slots[body + "_Face"]["textures"]["Garment"], "T_SJ2Lab_None_MSK")
+            self.assertTrue(self.faults(i, body, {"Garment": "T_SJ2Lab_None_MSK"}))
+            self.assertTrue(self.faults(i, body + "_Face", {"Garment": wardrobe.mask(key).stem}))
+            for name, slot in slots.items():
+                if slot["parent"] == "M_SJ2_Tile":
+                    self.assertEqual(slot["values"]["ClothSlot"], wardrobe.SLOTS.index(name.removeprefix("M_SJ2_")))
+
+    def test_reopened_wardrobe_matches_source_inputs(self):
+        record = json.loads(res.GAME.read_text(encoding="utf8"))["wardrobe"]
+        wardrobe = res.wardrobe()
+        self.assertEqual(record["slots"], {str(k): v for k, v in wardrobe.CHANNELS.items()})
+        self.assertEqual(record["charts"], res.digest(wardrobe.CHARTS))
+        self.assertEqual(record["parents"], {p: wardrobe.stamp(p) for p in wardrobe.PARENTS})
+        if all(fetched(wardrobe.mask(k)) for k in res.roster().values()):
+            self.assertEqual(record["masks"], {k: res.digest(wardrobe.mask(k)) for k in res.roster().values()})
 
     def test_every_recorded_value_is_the_one_of_today(self):
         for i, row in self.rows.items():

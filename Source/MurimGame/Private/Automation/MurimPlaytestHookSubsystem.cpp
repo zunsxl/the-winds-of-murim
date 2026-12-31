@@ -52,6 +52,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Misc/SecureHash.h"
 #include "NiagaraComponent.h"
 #include "NiagaraParameterStore.h"
 #include "NiagaraTypes.h"
@@ -61,6 +62,7 @@
 #include "RenderTimer.h"
 #include "Rendering/NaniteStreamingManager.h"
 #include "Residents/MurimResidentDev.h"
+#include "Residents/MurimResidentLook.h"
 #include "RenderingThread.h"
 #include "Scalability.h"
 #include "Serialization/JsonSerializer.h"
@@ -1326,6 +1328,15 @@ void ParseResidentFaceFields(const FJsonObject& Obj, FMurimPlaytestStep& OutStep
 	OutStep.PitchDeg = Obj.HasField(TEXT("pitch")) ? OutStep.PitchDeg : 0.0;
 }
 
+// Keep an invalid step in the script so it fails an assertion instead of silently taking the previous picture.
+int32 ReadResidentStepId(const FJsonObject& Obj, const TCHAR* Field, int32 Maximum)
+{
+	double Id = 0.0;
+	const bool bValid = Obj.HasTypedField<EJson::Number>(Field) && Obj.TryGetNumberField(Field, Id) && Id > 0 &&
+	                    Id <= Maximum && Id == FMath::TruncToDouble(Id);
+	return bValid ? static_cast<int32>(Id) : INDEX_NONE;
+}
+
 bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 {
 	if (!Obj.TryGetStringField(TEXT("op"), OutStep.Op) || OutStep.Op.IsEmpty())
@@ -1349,13 +1360,13 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	ParseV014StepFields(Obj, OutStep);
 	ParseHardeningStepFields(Obj, OutStep);
 	ParseResidentFaceFields(Obj, OutStep);
+	if (OutStep.Op == TEXT("resident_look"))
+	{
+		OutStep.LookId = ReadResidentStepId(Obj, TEXT("lookId"), FMurimResidentLooks::Count);
+	}
 	if (OutStep.Op == TEXT("capture_screenshot") && Obj.HasField(TEXT("residentId")))
 	{
-		double Id = 0.0;
-		const bool bValid = Obj.HasTypedField<EJson::Number>(TEXT("residentId")) &&
-		                    Obj.TryGetNumberField(TEXT("residentId"), Id) && Id > 0 && Id <= MAX_int32 &&
-		                    Id == FMath::TruncToDouble(Id);
-		OutStep.ResidentId = bValid ? static_cast<int32>(Id) : INDEX_NONE;
+		OutStep.ResidentId = ReadResidentStepId(Obj, TEXT("residentId"), MAX_int32);
 	}
 	return true;
 }
@@ -5586,6 +5597,12 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 				return false;
 			}
 			Root->SetObjectField(TEXT("resident"), State);
+			// Bind the sidecar to the exact viewport bytes before the next look can be applied.
+			if (!bSceneCapture && PngPath == PendingScreenshotPath && !WorkingPngBytes.IsEmpty())
+			{
+				const FSHAHash Hash = FSHA1::HashBuffer(WorkingPngBytes.GetData(), WorkingPngBytes.Num());
+				Root->SetStringField(TEXT("pngSha1"), Hash.ToString().ToLower());
+			}
 		}
 	}
 	AppendCaptureDimensions(*Root, ExpectedW, ExpectedH, bOffscreenUiOnly || bSceneCapture);
@@ -5801,10 +5818,15 @@ bool UMurimPlaytestHookSubsystem::HandleMeasureAirStep(const FMurimPlaytestStep&
 	return true;
 }
 
-/** Holds every resident's face, or their detail level, for a picture. The numbers are brought into range there. */
+/** Hold the cast's faces or detail levels, or change the look of a single standing actor. */
 bool UMurimPlaytestHookSubsystem::HandleResidentStep(const FMurimPlaytestStep& Step)
 {
 	FramesSinceVisualOverride = 0;
+	if (Step.Op == TEXT("resident_look") && Step.LookId == INDEX_NONE)
+	{
+		RecordAssertionResult(Step.Op, false, TEXT("lookId must be an integer from 1 to 310"));
+		return true;
+	}
 	if (Step.Op == TEXT("resident_lod") && !Step.bHasSpeed)
 	{
 		RecordAssertionResult(Step.Op, false, TEXT("speed is missing, -1 to 2"));
@@ -5814,6 +5836,13 @@ bool UMurimPlaytestHookSubsystem::HandleResidentStep(const FMurimPlaytestStep& S
 	if (!MurimResidentDev::HasWholeCast(GetWorld(), Absent))
 	{
 		RecordAssertionResult(Step.Op, false, TEXT("not everybody stands: ") + Absent);
+		return true;
+	}
+	if (Step.Op == TEXT("resident_look"))
+	{
+		const int32 Model = MurimResidentDev::SetLook(GetWorld(), Step.LookId);
+		RecordAssertionResult(Step.Op, Model != INDEX_NONE,
+		                      FString::Printf(TEXT("look %d on resident %d"), Step.LookId, Model));
 		return true;
 	}
 	// The level of the frame before, so that a run can be checked against the distance it was taken from
@@ -5856,7 +5885,7 @@ bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestSte
 		RecordAssertionResult(Step.Op, bPlaced, bPlaced ? TEXT("ok") : TEXT("figure could not be placed"));
 		return bPlaced;
 	}
-	if (Step.Op == TEXT("resident_face") || Step.Op == TEXT("resident_lod"))
+	if (Step.Op == TEXT("resident_face") || Step.Op == TEXT("resident_lod") || Step.Op == TEXT("resident_look"))
 	{
 		return HandleResidentStep(Step);
 	}

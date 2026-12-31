@@ -134,6 +134,7 @@ void FMurimResidentPlayer::Configure(const FMurimResidentRig& InRig, const UAnim
 {
 	Rig = InRig;
 	Clips.Reset();
+	HeightScale = 1.0;
 	Steps.Configure(Rig.GetShoe(0), Rig.GetShoe(1));
 	FMurimResidentClipSpec Idle;
 	Idle.bLoop = true;
@@ -275,7 +276,7 @@ void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
 {
 	if (const FMurimResidentClip* Top = Clips.Find(GetMove()); Top && Top->Spec.CycleCm > 0.0)
 	{
-		Phase01 = FMath::Fmod(Phase01 + DeltaSec * SpeedCm / Top->Spec.CycleCm, 1.0);
+		Phase01 = FMath::Fmod(Phase01 + DeltaSec * SpeedCm / (Top->Spec.CycleCm * HeightScale), 1.0);
 	}
 	for (int32 Index = 0; Index < Layers.Num(); ++Index)
 	{
@@ -376,6 +377,13 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 		FMurimResidentFootAsk& Ask = Out.Feet[Side];
 		Top->Ask(Side, Share, Ask);
 		Ask.Rest = Idle->At(Side, 0.0).Sole.Print;
+		// Clip distances are at the original height. The route, sway and ground are already in world centimetres.
+		Ask.Now.PlaceCm *= HeightScale;
+		Ask.Rest.PlaceCm *= HeightScale;
+		Ask.Landing.PlaceCm *= HeightScale;
+		Ask.LiftCm *= HeightScale;
+		Ask.LeftCm *= HeightScale;
+		Ask.StrideCm *= HeightScale;
 		if (Top->Spec.CycleCm > 0.0 && !Ask.bPlanted)
 		{
 			Ask.LeftSec = Ask.LeftCm / FMath::Max(20.0, SpeedCm);
@@ -390,7 +398,8 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 				Ask.HipCm = FMath::Lerp(Ask.HipCm, Hip, Weight);
 			}
 		}
-		Height += 0.5 * Ask.HipCm.Z;
+		Height += 0.5 * Ask.HipCm.Z; // SeatShare compares heights in the original clips
+		Ask.HipCm *= HeightScale;
 	}
 	SeatLiftNow = Place.SeatLiftCm == 0.0 ? 0.0 : Place.SeatLiftCm * SeatShare(Height);
 	Out.Feet[0].HipCm.Z += SeatLiftNow;
@@ -399,6 +408,24 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 
 void FMurimResidentPlayer::Update(double DeltaSec, const FMurimResidentPlace& Place, const IMurimResidentGround& Ground)
 {
+	if (HeightScale != Place.HeightScale)
+	{
+		HeightScale = Place.HeightScale;
+		const auto ScaledShoe = [this](int32 Side)
+		{
+			FMurimResidentShoe Shoe = Rig.GetShoe(Side);
+			Shoe.HeelBackCm *= HeightScale;
+			Shoe.BallAheadCm *= HeightScale;
+			Shoe.ToeAheadCm *= HeightScale;
+			Shoe.AnkleUpCm *= HeightScale;
+			Shoe.BallUpCm *= HeightScale;
+			Shoe.RadiusCm *= HeightScale;
+			Shoe.LegCm *= HeightScale;
+			return Shoe;
+		};
+		Steps.Configure(ScaledShoe(0), ScaledShoe(1));
+		bSeat = true; // Replant under the resized stance without restarting any clip
+	}
 	bSeat |= WasMoved(DeltaSec, Place);
 	AdvanceLayers(DeltaSec);
 	AdvanceSway(DeltaSec);

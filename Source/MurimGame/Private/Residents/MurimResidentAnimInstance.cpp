@@ -393,6 +393,7 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		const bool bStood = IsStanding();
 		FMurimResidentPlace Place;
 		Place.FeetCm = Owner->GetActorLocation();
+		Place.HeightScale = Component->GetRelativeScale3D().Z;
 		Place.YawDeg = Component->GetComponentRotation().Yaw + 90.0; // The mesh faces +Y
 		Place.StopInCm = StopInCm;
 		Place.YawLeftDeg = YawLeftDeg;

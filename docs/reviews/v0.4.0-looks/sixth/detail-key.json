@@ -1,0 +1,1206 @@
+{
+ "groups": [
+  [
+   3,
+   [
+    257,
+    165,
+    246
+   ],
+   257,
+   165
+  ],
+  [
+   9,
+   [
+    100,
+    71,
+    129
+   ],
+   71,
+   100
+  ],
+  [
+   13,
+   [
+    29,
+    41,
+    136
+   ],
+   29,
+   41
+  ],
+  [
+   18,
+   [
+    201,
+    197,
+    160
+   ],
+   197,
+   160
+  ]
+ ],
+ "build": {
+  "commit": "e3a9269da7ce22cf0b588a1f4b9fb9c41eaed961",
+  "gameModuleSha256": "c0c315244bf178c4225380787e881af13b6b01c307399b3670dda0183ee80135",
+  "citySha256": "4f6385fa28fb3ba241eca0485f81f99f2002937f98109ed5545d083f00c28a58",
+  "sharedSha256": "937f7e8ad422bdd5d75c663342ee20355b1898e552c31479fb5e4dcc297ce05c",
+  "catalogueSha256": "0581857e54d7108d4671f82b14742f4ccdd6c62a6c9de8c4724ba0d8607557d2",
+  "residentAssetsSha256": "289d70bc21f9d373fdf7c48d8578a15dc72f1482bc42a4134578decd3ffd28be",
+  "sourceSha256": "745f1471fc91c27454d1322a2e596db3ca91ca2988664ed01b356761d968adc7",
+  "captureSha256": "51fafb937ee00fec2357ce0c783e0ea998ab425a83c402c1953e71017e431f35"
+ },
+ "sheets": {
+  "01": {
+   "sha256": "ee34c699fbdebf468c0a2f1063eb2ec36be354809f7cefee53476b5807527bbe",
+   "panels": [
+    {
+     "file": "looks/epic/257/portrait__noon.png",
+     "sha256": "746409bdd3d6cf5fb0d93b8656a0974a90cd87bf02545de7126ecc3100c42258",
+     "frameSeal": "19291b93fd431a3b86596744c7d4f7dcda0730bfbebe85ee31ca9c65057f6942",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      0,
+      0,
+      660,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/165/portrait__noon.png",
+     "sha256": "5512e03c526f214af161b99b67f7beb1eb8f3f01e1546fcc4a4b1e0b3a1a5b1e",
+     "frameSeal": "3feb6d11dd6c03b85364eee95e68a0953df85f9707c64834ba0e729dbe5d5fce",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      660,
+      0,
+      1320,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/246/portrait__noon.png",
+     "sha256": "fb47c3418b27fba0df1cdc4f58fa24b0e2acf547d90f35e838e9d798f49a7fde",
+     "frameSeal": "0d326a918753239cfd86c7b1cfbb519e96d70e91f47016b73fd432085b2f04e3",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      1320,
+      0,
+      1980,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/257/shoulder__noon.png",
+     "sha256": "1ec8cbc59a58c34890dda3bce72a0728662a55390c82952bef8919ceb4ea94fb",
+     "frameSeal": "d5290ab41154c658f860c9c43b3d109bf58624a5593d1ad8fb54d2e2f7d54a28",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      0,
+      1200,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/165/shoulder__noon.png",
+     "sha256": "65c69f2329f099f1bbd7d5396acc00fcbcd1667b184904b3bd7a0204a3e8b01c",
+     "frameSeal": "96ad27941cbb66039014f39e0145df3407623a66c92d79cd4cbf35d0b3fd6ed3",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      660,
+      1200,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/246/shoulder__noon.png",
+     "sha256": "0a30bcd3e3a977ecda74e37d43e9c333901cc6daa8376c5f661bc7d943e1822e",
+     "frameSeal": "ab51331f078779cafb2ce8a1ca8e9ddeb0db5c03046a55d267063d4508d72691",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      1320,
+      1200,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "02": {
+   "sha256": "82747ce233970566706dce7f56583196b5e2af3b90208f2717a7367ace4c0291",
+   "panels": [
+    {
+     "file": "looks/epic/165/back__noon.png",
+     "sha256": "f5181ea9003f0ddf64ea69d476908c933448e2d11cd4120fc8ae069eda8aaf35",
+     "frameSeal": "b1e331404e1508bf4204328754f9183312910435a34161b5bb68b78aabd74dcb",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      0,
+      0,
+      980,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/257/back__noon.png",
+     "sha256": "4fdeb41be067abb8be6dbc4ebe87c99a89c9a362c44065adf2545f98041b61c5",
+     "frameSeal": "8c610703deb6de7a62d50fc8eb499569961655367ab9ec8620ca12719feb7507",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      980,
+      0,
+      1960,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/257/level0__noon.png",
+     "sha256": "8d9cc0cf41dd10b2b06eecae8c94a20ff5f995b4a519958288ff23decea1c287",
+     "frameSeal": "1b30249ac6773eee54a928f823970768c7516e4dfdf6cf92a78489800d072c02",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      0,
+      1440,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/257/level1__noon.png",
+     "sha256": "7417db90e55f502e38d6c7974a215a3b2767cad8e5a98258ffdc5a6b0a50ad46",
+     "frameSeal": "33210a72db91e571df6c1720a0eba11b8059721927522248ba4afc5eeb09cb13",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      660,
+      1440,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/257/level2__noon.png",
+     "sha256": "f3c091cdc2111d2c9dc54ca89b85a1d733840b5ea7f43e8c7a031ca9efa3a21c",
+     "frameSeal": "ad14cfbfd9575fb623e85affc74e8e452ca2bdcfdd44d2ff1acfaa1dfc7061a6",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      1320,
+      1440,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "03": {
+   "sha256": "b2d02c8235f88bdf060678acbf6f493e45b3a990ea53d778c0d0bad916de6a61",
+   "panels": [
+    {
+     "file": "looks/epic/100/portrait__noon.png",
+     "sha256": "cd18e3345ab02715ff9043feeee5bc87d7ce9527f5e9c5e4d4a4515fca755cad",
+     "frameSeal": "3e2eb651b16f111a729df147b436426e51428aaf3f50b2997fbd2143457da7e3",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      0,
+      0,
+      660,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/071/portrait__noon.png",
+     "sha256": "d74a2b0ac4c609294d86815b619dccbcd26b3986944348dc4ac5b0fc0ef021c5",
+     "frameSeal": "56d88fcbb19c1f629f357f69999a7be118bad8448dc6528f85202552a7f7a963",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      660,
+      0,
+      1320,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/129/portrait__noon.png",
+     "sha256": "5be5184212a238ba809d57d873f76a08b5a2320c55ffa4ea993498b22974b6e0",
+     "frameSeal": "52a4b87215364994d36b12f607f86b8cd2a8801f615b93c5f90955a83587bf1a",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      1320,
+      0,
+      1980,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/100/shoulder__noon.png",
+     "sha256": "67d4c029d274a01ce0f32533fb762d0eb93fdb60ded05ebe6145cf356272853b",
+     "frameSeal": "4b467f01891257f6959fe44442623a08e921e6afaa5f9479404acb3595ebc67c",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      0,
+      1200,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/071/shoulder__noon.png",
+     "sha256": "304d67dcad47476f6d5293190099f7f98dca43118adb4425f281bb23c601a69b",
+     "frameSeal": "0af2455a319961a6b7296ef1c2785ce44ad17e7bcfc62483fd8f17e9e31d22f0",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      660,
+      1200,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/129/shoulder__noon.png",
+     "sha256": "5c30cd7ec1d8e83f3532a38c052cf4bee20b2a37d7272264897695764354ff1a",
+     "frameSeal": "386ab86a3511b2c10c659e8a1c4b2f4e43891f172df5bd1b0263c4cd66974d69",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      1320,
+      1200,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "04": {
+   "sha256": "90b26f56ce6dafb05a809ccefd66fca8196f6418f9f7306a06e085af6feb58fc",
+   "panels": [
+    {
+     "file": "looks/epic/100/back__noon.png",
+     "sha256": "3cfe3a928e42ad5772c621f65d5fb21b4d8ae93f4dc7d0ef7c1f75de330ed436",
+     "frameSeal": "4abc849276aa45c395d99afd19a1e8816352bb3e65684121fa9a74465e2c9021",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      0,
+      0,
+      980,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/071/back__noon.png",
+     "sha256": "b103a97a52b9a8efaf4bb0b115f961217c3262bab31651ea457708bbad5c1ae1",
+     "frameSeal": "41e50efc953234c232d5bb1bf6f8612ed112c48e693a176a42f5a6e6116fafb7",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      980,
+      0,
+      1960,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/071/level0__noon.png",
+     "sha256": "1543474cc38b55824c6ed51afca3b96ba35610619bfcd780dd88ac830bacbb40",
+     "frameSeal": "cf4d0b895da7a2400e055e43802d8c526d2ed7f48309bf6084d3448535f8cadc",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      0,
+      1440,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/071/level1__noon.png",
+     "sha256": "a37d0badf2aafcb4944187f4ba8ac810c1be4e848c0183c9a19cc339bf980802",
+     "frameSeal": "53840e0bbafce5270df8fb88cc52d1103fefe515642fef6fe43193defe708c04",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      660,
+      1440,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/071/level2__noon.png",
+     "sha256": "3f99ec5d0253e2b7333de0bb796997090fb4a657c15284d0d81f5d7d11c6e898",
+     "frameSeal": "1cf09cde23224c17c93608f9902e9694f522a1c2294e5d61a2108b199c694915",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      1320,
+      1440,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "05": {
+   "sha256": "40e1202f7693ea95b3d1fd9ffafc5011dfe98359bf218d386e5ad7c039656852",
+   "panels": [
+    {
+     "file": "looks/epic/029/portrait__noon.png",
+     "sha256": "0a0bb3b7a1e5b2ea048f960b2021ae9d5092847441f3ca97d5687f98b571c2f7",
+     "frameSeal": "cc75415fd3d6fe8298a38f249332c383b48dfe03209b83d12e71c8ebe1d44aae",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      0,
+      0,
+      660,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/041/portrait__noon.png",
+     "sha256": "685308f9551164de3e79121bd3db7cc4d8f943d1c8916e02fab9679ef82c3b4e",
+     "frameSeal": "2578917743d06e79323fb80aab2149811f10d66a787200fbede4f3d5c8d8ce0e",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      660,
+      0,
+      1320,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/136/portrait__noon.png",
+     "sha256": "695e51675bb248365bed2570d40572fb8d2dd54373425447fa890de16c1d76fe",
+     "frameSeal": "9a705e086c92adbc038ed2a173928a5dded64d0460c9acd14a8f5d8cefd86a12",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      1320,
+      0,
+      1980,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/029/shoulder__noon.png",
+     "sha256": "4c3cb78ffa2db495b1af36d8a86bd30382a6dfdedbda49d33a6635fbfd96dcf4",
+     "frameSeal": "0a63d7334eda01440960eaccecbacd5405da3258d8f9ed49f5ff3071235c9094",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      0,
+      1200,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/041/shoulder__noon.png",
+     "sha256": "3862223d9315edb04ff090b6cfe9bbe608e963dbdddff0e4e53c9f44b8863af8",
+     "frameSeal": "0ffb20395f9fb7d3aa7d49d3c5ece829424eb40d87c2871234ca83f04be4721f",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      660,
+      1200,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/136/shoulder__noon.png",
+     "sha256": "da64a6f633342b7d7a5d91704bc502e463dd47790205ceadb9fb771d82a03ea1",
+     "frameSeal": "a269d4798b1497a7ef9e698201e56535f5fe7ef54b6e7557ccd7a9be8d0f5e1c",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      1320,
+      1200,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "06": {
+   "sha256": "a1f7b4923c49a2a6bfc4e3c40713a321c9c99a48571b6ab1c4f50512ba326bbc",
+   "panels": [
+    {
+     "file": "looks/epic/041/back__noon.png",
+     "sha256": "5281e1ebee6e11099abe8b8ab687bcc5468fd4e694c79befba8ecf92dd7ed2b8",
+     "frameSeal": "68c9ce92f972a719e8ece6b704f930cf123d24cc530891fc47ee9c987c879fa4",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      0,
+      0,
+      980,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/029/back__noon.png",
+     "sha256": "caf6f3c4b1ac4708e167410b60b5f3c79a751de2442e092d7d9095de89613f19",
+     "frameSeal": "0e9945940ac79ede4b3611f5d990023ee616b51457c3f9ddbb1958826115b8e1",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      980,
+      0,
+      1960,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/029/level0__noon.png",
+     "sha256": "0b392ff41bdba7509073c13f75b53f9b2d8c33c071a5e473692740a44164cfe6",
+     "frameSeal": "79cb7ba3900963551c46d171707526d5f170a56ccf257061ae6daa733e6e8329",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      0,
+      1440,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/029/level1__noon.png",
+     "sha256": "7d07eae55de54461e4f82350a21f2402b0c99e84c0c99d27ee3ef853f289af53",
+     "frameSeal": "5198faee443a53df33fb56b1cc839f675554d1bee0453b51563ce2bd924f359c",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      660,
+      1440,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/029/level2__noon.png",
+     "sha256": "9fe596db324db6b7a8cd0840385893b8a6409853cc3e4992d3bdc9ec9eceaa46",
+     "frameSeal": "c70c6e665dfcb56f5ebaf62756c43e3ca8055720dde88a4df2c85ff76e96c395",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      1320,
+      1440,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "07": {
+   "sha256": "202115abf318dbc077c24804b8615cc4b910bf9394c15997f6233bfb5fd43870",
+   "panels": [
+    {
+     "file": "looks/epic/201/portrait__noon.png",
+     "sha256": "9c1d29f8d451e02d56dfd0c7fcad0429b701355af0b0b127b10c4dd382646f0b",
+     "frameSeal": "f9e830dcebc1c17f9dd89ae169371369f1ccc095e5e859bea8c005dfcc087b0f",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      0,
+      0,
+      660,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/197/portrait__noon.png",
+     "sha256": "3d81e0454dd89d6bc2eff930ad3e72d9fefd2fc1a5e1f66473254da6eb76873e",
+     "frameSeal": "59836c3c87fd49c77b6a7516ca12ca8bd5df7b18dedddca9105ef700e0768809",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      660,
+      0,
+      1320,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/160/portrait__noon.png",
+     "sha256": "3786d4fa31ef789900dfafd9c379a04e8e3ef94df8bd964c4bb083ae70a5d95b",
+     "frameSeal": "eab51ee2da0ca1bf38197aa08f327ef00e5ca4df74043d5e35e6a820fe21e217",
+     "box": [
+      950,
+      0,
+      1610,
+      1200
+     ],
+     "at": [
+      1320,
+      0,
+      1980,
+      1200
+     ]
+    },
+    {
+     "file": "looks/epic/201/shoulder__noon.png",
+     "sha256": "1362f1d27f1e924db08673be0012e01186e91a1b7416c21c3eee409ec7a9de5b",
+     "frameSeal": "ea415267fb8b5a25201a4c277402caf17fde04c9df55839d0e32a515e7bef660",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      0,
+      1200,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/197/shoulder__noon.png",
+     "sha256": "1e93e0a1efbd97b8493177c086d647b99c5ae02761a3f26bb3a67875e2ac5f59",
+     "frameSeal": "1634c6d9cf36cfa0a5590d1c1f799ae8f2621b3b788e548a6fcbb27d45ed212c",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      660,
+      1200,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/160/shoulder__noon.png",
+     "sha256": "481a6f8159c3a0c853a939c3e9dc4720e2c8fd987bfc1ab1e296456a801ec461",
+     "frameSeal": "a030daa204b4bf0b5eb6de53a829832e176da755f015878daeeab6cd1ba16d49",
+     "box": [
+      950,
+      320,
+      1610,
+      1120
+     ],
+     "at": [
+      1320,
+      1200,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "08": {
+   "sha256": "355d6487027eb470d98184d216e7004ace67e33c553d6c2f6a1ca173ba78a084",
+   "panels": [
+    {
+     "file": "looks/epic/160/back__noon.png",
+     "sha256": "1a564142841c707c1ba88b3b00a820fba34c479d873b0de05f750bb88cffb521",
+     "frameSeal": "ab32ee02e811a53dd2faf384c5cdd69d9c981c30a9c60707ad6da2c35af8925c",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      0,
+      0,
+      980,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/197/back__noon.png",
+     "sha256": "b14c3c34948becbd8e8e6780b216a9aeccb3cf3e18f75a06f47932b753156051",
+     "frameSeal": "2e164e06dec08f1ae03e6c9a710e09afd31cb53c359251067cac404931197340",
+     "box": [
+      790,
+      0,
+      1770,
+      1440
+     ],
+     "at": [
+      980,
+      0,
+      1960,
+      1440
+     ]
+    },
+    {
+     "file": "looks/epic/197/level0__noon.png",
+     "sha256": "4899c791c59586b6525c2d9760f251433b5661f27aa5f8c0429383898dddfa8b",
+     "frameSeal": "131b36e33f6c275f5dbf7f0c43c4ed764ab8fed681462d03712fe44e0449f373",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      0,
+      1440,
+      660,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/197/level1__noon.png",
+     "sha256": "039d80adab29b98d53fec05a2689ed71a88bcaed4654876f51aee5e335df8c5f",
+     "frameSeal": "c0f67235907bd05a8de5ca1ef8548e1cd8586b86ad87adad4fdd1f202976080e",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      660,
+      1440,
+      1320,
+      2000
+     ]
+    },
+    {
+     "file": "looks/epic/197/level2__noon.png",
+     "sha256": "a8424c80ae10e149b8c3529620679d43067756c28178cc73b1abe27e212e73b7",
+     "frameSeal": "34f002ef7b32eec9405fc4bce088f2613beab6106b1ec8878da401c034f46f47",
+     "box": [
+      950,
+      440,
+      1610,
+      1000
+     ],
+     "at": [
+      1320,
+      1440,
+      1980,
+      2000
+     ]
+    }
+   ]
+  },
+  "09": {
+   "sha256": "54d056e52f094d4c7a996d2b1bcca2a1c3d9710715e5d806bbe68ccc795bd151",
+   "panels": [
+    {
+     "file": "looks/epic/165/load__noon.png",
+     "sha256": "770c12499213a81e1e4e8c47612dbd1aa5b1fd58828a6c8286854cb782ec9b6c",
+     "frameSeal": "fd30253b8f75aaae1d56c4476382fd24d9acd1a314316ef565d1f60fd4a5dc36",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      0,
+      0,
+      970,
+      990
+     ]
+    },
+    {
+     "file": "looks/epic/257/load__noon.png",
+     "sha256": "36bf33d82c50f7affd711a9e63087fc1b936069f9e442901d64e5b35c9190b50",
+     "frameSeal": "e1dc8add67fcc225561974034406d0a7b2d912ed4244b7713021ec568f8e7345",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      970,
+      0,
+      1940,
+      990
+     ]
+    },
+    {
+     "file": "looks/epic/100/load__noon.png",
+     "sha256": "7fe9c6416744cf2445402bfe9ca7f9e3d007bcd21e93462171f04ebd6c46c35a",
+     "frameSeal": "e37a67e9f193253dfb9b482ee3dde839f16209f2dd9bc8d0099a6a5452c212a4",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      0,
+      990,
+      970,
+      1980
+     ]
+    },
+    {
+     "file": "looks/epic/071/load__noon.png",
+     "sha256": "d19fd9eecbeb0bb90fa33c257cda9f9b4c846091b611379260cb365292c6e968",
+     "frameSeal": "ae19b70cc09c9ba3584788e61c2c35e4725e2f9bc2f8e820161534005b938552",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      970,
+      990,
+      1940,
+      1980
+     ]
+    }
+   ]
+  },
+  "10": {
+   "sha256": "7391c6622e118c4163243711223bd874d31270d158a98c437d47253bb53d52d2",
+   "panels": [
+    {
+     "file": "looks/epic/041/load__noon.png",
+     "sha256": "944c608bb8270d0f9621344995cf95b6e26f7be2eb6556658c5bf4c136e14193",
+     "frameSeal": "7fb298d6d7873faaa86fc5202c9fdd356ce343f859a5f8d837541454dba6fb47",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      0,
+      0,
+      970,
+      990
+     ]
+    },
+    {
+     "file": "looks/epic/029/load__noon.png",
+     "sha256": "c2770992367e15222cd86efa112882feee061ec9ff468f2efd7f6a5469b3c6a3",
+     "frameSeal": "fd332a82174dcad1cc77ff0be5a4c741f7d717d33d0e9f6e7bab25a84eb66be6",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      970,
+      0,
+      1940,
+      990
+     ]
+    },
+    {
+     "file": "looks/epic/160/load__noon.png",
+     "sha256": "acd530e6d300b1fceb8df7bbb45e7cc9b803e21b34abf12c39e0f43967162e90",
+     "frameSeal": "05150b6d27ed9e80bf119eaffb86679fc9987f299e545144623da2c2ac220a82",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      0,
+      990,
+      970,
+      1980
+     ]
+    },
+    {
+     "file": "looks/epic/197/load__noon.png",
+     "sha256": "207a73984201ee1a66e19797182b6c88bca2caa087af5ffe67d60521af70ba6d",
+     "frameSeal": "fe4c40d9e0f8ee07b3701e4e932ef1175181b7691de7a2d6a8472163b1e919b8",
+     "box": [
+      795,
+      225,
+      1765,
+      1215
+     ],
+     "at": [
+      970,
+      990,
+      1940,
+      1980
+     ]
+    }
+   ]
+  }
+ },
+ "controls": {
+  "a": {
+   "sha256": "ab260f23caaa24290f22fb0c49826a68db79f014b376612b92281c3939b69598",
+   "panels": [
+    {
+     "file": "captures/epic/03_Shipwright/figure__noon.png",
+     "sha256": "2658b5e1f1987ad6f05beb5338d7128ef63877558e5c88948330ded52c56ac22",
+     "frameSeal": "bb9d7782fa668159e4a17da1def387f1271d04f770533368f9e90a3d3f656028",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      29,
+      560,
+      941
+     ]
+    },
+    {
+     "file": "captures/epic/03_Shipwright/back__noon.png",
+     "sha256": "64525040e687cedb5d3b93aef02949950cca3bd8bd8f3dffcf6e490af02b7e56",
+     "frameSeal": "0ade5e47303cfe4df0bc7b90f962758aca8b6156161c4edbedf1408a39a6dd94",
+     "box": [
+      940,
+      235,
+      1620,
+      1205
+     ],
+     "at": [
+      560,
+      0,
+      1240,
+      970
+     ]
+    },
+    {
+     "file": "captures/epic/03_Shipwright/portrait__noon.png",
+     "sha256": "f8abce4c1fd0ec30a1581407b752f4ef4b03007ab18ca2e28b55bad93288f808",
+     "frameSeal": "a9fd145cfdf0717a61fc2c8c0484bd30834fb9e65d328fcb4c202d1bebc7f99b",
+     "box": [
+      950,
+      235,
+      1610,
+      1205
+     ],
+     "at": [
+      1240,
+      0,
+      1900,
+      970
+     ]
+    },
+    {
+     "file": "captures/epic/09_Inspector/figure__noon.png",
+     "sha256": "41da026fc6cbc7184a62c9323df7281fd3093eba50d67347886dad0abfaacbe3",
+     "frameSeal": "9e38303fbebee1dc7b6a8b6af73338d6c21bdc8052dd26320713ff924d1ff382",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      999,
+      560,
+      1911
+     ]
+    },
+    {
+     "file": "captures/epic/09_Inspector/back__noon.png",
+     "sha256": "dc5c7126856fcc498ca13f032a472ebbb4fb4fb7e7fc92c3bc09f801489f1de0",
+     "frameSeal": "6ec9f80e3b45e62f3ee736a4e2e09e989039193f2286910eb388f52349f6138b",
+     "box": [
+      940,
+      235,
+      1620,
+      1205
+     ],
+     "at": [
+      560,
+      970,
+      1240,
+      1940
+     ]
+    },
+    {
+     "file": "captures/epic/09_Inspector/portrait__noon.png",
+     "sha256": "6cf5c4bd79f19d6bf36ec9a6478810242e9699274faa3343d5177872ddb2278c",
+     "frameSeal": "5fda9617d7135a927e9b8b34cf3d37a84c0f8190a07e833643ebc0156b7b2937",
+     "box": [
+      950,
+      235,
+      1610,
+      1205
+     ],
+     "at": [
+      1240,
+      970,
+      1900,
+      1940
+     ]
+    }
+   ]
+  },
+  "b": {
+   "sha256": "5ac2e6ee784fabc9b779ee1428a6f23c28c5dcd89e8a76019145ae5c936817c6",
+   "panels": [
+    {
+     "file": "captures/epic/13_TeaHost/figure__noon.png",
+     "sha256": "fb79b1e97d6fb08312f7de909729072d15bfafbe7a0d7f90a9c13b9f178ec057",
+     "frameSeal": "f42d16234c500c9a1b52752d670bacd12b95ccff6772aa360628b7fc86cb71a2",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      29,
+      560,
+      941
+     ]
+    },
+    {
+     "file": "captures/epic/13_TeaHost/back__noon.png",
+     "sha256": "4f7bfeb836183590aa7f4a943914387d764ccec2aa8b4aa85757a0e454dd1de4",
+     "frameSeal": "818f7aa95070d07071ecb331a14201d502dda554f8a74da01427986f9e8c643d",
+     "box": [
+      940,
+      235,
+      1620,
+      1205
+     ],
+     "at": [
+      560,
+      0,
+      1240,
+      970
+     ]
+    },
+    {
+     "file": "captures/epic/13_TeaHost/portrait__noon.png",
+     "sha256": "7ae2a2edd1b6d49eaccf5112b544b278b4348d81e50c0f78c61c686bd78456c3",
+     "frameSeal": "036e6ee9c39fbc5d57c02c75accfb596ce7b89e8a3618842eafd2830843986d6",
+     "box": [
+      950,
+      235,
+      1610,
+      1205
+     ],
+     "at": [
+      1240,
+      0,
+      1900,
+      970
+     ]
+    },
+    {
+     "file": "captures/epic/18_Weaver/figure__noon.png",
+     "sha256": "dab101863e186133c65f05a9fa6b4f5e960ca7ced6684eae1be44a0b22e254f1",
+     "frameSeal": "c0730b3f36ef3fe051a5a9cbc5ed520a40a23860dd50f0ba7908e64996b26b78",
+     "box": [
+      1000,
+      264,
+      1560,
+      1176
+     ],
+     "at": [
+      0,
+      999,
+      560,
+      1911
+     ]
+    },
+    {
+     "file": "captures/epic/18_Weaver/back__noon.png",
+     "sha256": "444ed2e688a222a05f6ca646e751a305a5d2ce2a496ba1824fad4e71b3027c9c",
+     "frameSeal": "78541ffd6e7c65341d1e22d1d1ac4e7227d33a13e0793081625eb2305e69b1c8",
+     "box": [
+      940,
+      235,
+      1620,
+      1205
+     ],
+     "at": [
+      560,
+      970,
+      1240,
+      1940
+     ]
+    },
+    {
+     "file": "captures/epic/18_Weaver/portrait__noon.png",
+     "sha256": "1af01a587614bdb1720355783de939a64354fb90b45d2f42a120ffce0a808367",
+     "frameSeal": "13ba97124c95e020dd29e39bb7d074c76dee407f2a71e826feadd8ad99dd42d1",
+     "box": [
+      950,
+      235,
+      1610,
+      1205
+     ],
+     "at": [
+      1240,
+      970,
+      1900,
+      1940
+     ]
+    }
+   ]
+  }
+ }
+}

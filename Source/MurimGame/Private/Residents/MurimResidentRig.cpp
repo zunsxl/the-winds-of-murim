@@ -184,7 +184,7 @@ void FMurimResidentRig::Place(int32 Side, const FMurimResidentFootPose& Pose, co
 	const FQuat Tilt = Lean(Pose.PitchDeg);
 	const FQuat Slope = Lean(-Pose.SlopeDeg);
 	const FVector Ankle = Pivot + Tilt.RotateVector(Ground + Up * Shoe.AnkleUpCm - Pivot);
-	Foot.SetLocation(Ground + Slope.RotateVector(Ankle - Ground) + Up * Pose.LiftCm);
+	Foot.SetLocation(Ground + Slope.RotateVector(Ankle - Ground) + Component.InverseTransformVector(Up * Pose.LiftCm));
 	Foot.SetRotation((Slope * Tilt * Turn * Leg.Foot.GetRotation()).GetNormalized());
 	// Flat toes stay on the ground below a raised heel.
 	const FQuat Toes = bOnBall ? Lean(Pose.PitchDeg * Pose.ToesFree01) : Tilt;

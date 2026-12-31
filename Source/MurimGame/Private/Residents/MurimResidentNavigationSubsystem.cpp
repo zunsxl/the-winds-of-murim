@@ -10,6 +10,7 @@
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentMoveSubsystem.h"
 #include "Residents/MurimResidentPlayer.h"
+#include "Residents/MurimResidentSubsystem.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
@@ -390,6 +391,10 @@ void UMurimResidentNavigationSubsystem::ResetWalks()
 	if (auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>())
 	{
 		Bodies->ForgetAll();
+	}
+	if (UMurimResidentSubsystem* People = GetWorld()->GetSubsystem<UMurimResidentSubsystem>())
+	{
+		People->ResetLooks();
 	}
 }
 

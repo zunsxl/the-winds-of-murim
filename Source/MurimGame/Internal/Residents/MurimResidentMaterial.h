@@ -14,4 +14,8 @@ inline constexpr int32 SeatSlot = 4;  // Six: top height, middle x and y, half s
 // sight. 0 in the delivered stance and walk, 1 in every other move. The things in the hands take the same share.
 inline constexpr int32 SlimSlot = 10;
 inline constexpr int32 PersonSlot = 11; // The person's number, set once. A thing has none and steps with the hands
+// Permanent look: three linear RGB dyes, hair, weather, wear, load and model (0 restores the original).
+inline constexpr int32 LookSlot = PersonSlot + 1;
+inline constexpr int32 LookCount = 14;
+static_assert(LookSlot == 12 && LookSlot + LookCount == 26);
 } // namespace MurimResidentMaterial

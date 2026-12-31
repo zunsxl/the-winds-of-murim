@@ -33,6 +33,7 @@ struct MURIMGAME_API FMurimResidentPlace
 	double YawDeg = 0.0;
 	double YawLeftDeg = 0.0; // Of a turn whose end is known, otherwise 0
 	double StopInCm = -1.0;
+	double HeightScale = 1.0; // The look scales the mesh uniformly about the soles
 	double StepSec = 0.30;
 	double SeatLiftCm = 0.0; // Of the real seat over the one in the clips
 };
@@ -172,6 +173,7 @@ private:
 	double WasYawDeg = 0.0;
 	double YawRate = 0.0;
 	double SwaySec = 0.2;
+	double HeightScale = 1.0;
 	double SpeedCm = 0.0;
 	double Phase01 = 0.0;
 	double SeatLiftNow = 0.0;

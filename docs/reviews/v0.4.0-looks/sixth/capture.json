@@ -1,0 +1,287 @@
+{
+ "schemaVersion": 1,
+ "scope": "Targeted combined build check of all fifth-catalogue pair objections, the rare models and additional comparisons. Dry full figures only.",
+ "build": {
+  "candidate": {
+   "commit": "e3a9269da7ce22cf0b588a1f4b9fb9c41eaed961",
+   "gameModuleSha256": "c0c315244bf178c4225380787e881af13b6b01c307399b3670dda0183ee80135",
+   "citySha256": "4f6385fa28fb3ba241eca0485f81f99f2002937f98109ed5545d083f00c28a58",
+   "sharedSha256": "937f7e8ad422bdd5d75c663342ee20355b1898e552c31479fb5e4dcc297ce05c",
+   "catalogueSha256": "0581857e54d7108d4671f82b14742f4ccdd6c62a6c9de8c4724ba0d8607557d2",
+   "residentAssetsSha256": "289d70bc21f9d373fdf7c48d8578a15dc72f1482bc42a4134578decd3ffd28be",
+   "sourceSha256": "745f1471fc91c27454d1322a2e596db3ca91ca2988664ed01b356761d968adc7",
+   "captureSha256": "51fafb937ee00fec2357ce0c783e0ea998ab425a83c402c1953e71017e431f35"
+  }
+ },
+ "cast": {
+  "candidate": {
+   "1": "ed9d510dab3cea7984594861fa493d36629c541a671915cf9b2c97c757c83513",
+   "2": "900beab2d100dfd3349a8e9ec1022638dccc3edfde10e6150d28993781870230",
+   "3": "e0a170438f48794af8e7b2e8d5d4f82645604cb712a2e460fc8ce90062375470",
+   "4": "2aae66018cc73a6a7672feef211d16c9e0d8a58cf1c456ba56d5b0eb6bf9d82b",
+   "5": "e3e9b44960aebdcd97832a0488b6a7437ce8e13888559a604208598b0a54507f",
+   "6": "a08d39dd85e0e7fa529e92290e0f1d7758ed577dbf63f4d2011245fd0cb7f28c",
+   "7": "6892c525c8c1750cadf72a526e610dcc3f5b9ff954eb3e4ec45f6e38244fad5a",
+   "8": "4c74087e1dc1782cc7c9c469313f8ab04b0536850f5866fc0104b5c9fa38c23d",
+   "9": "f3a02141555929e6726df1f5f8cb1828e9190eaefff7ed1e2988d9822ffef0ca",
+   "10": "de31b33d8bbc6d6df4b5ee847a77da7292528e038d47c233a74a4b3e36b540e5",
+   "11": "2abd5ae65a690a10f95316d35bf8bc7f560b5b53b438d8fb236a89cc401c9108",
+   "12": "2b30b32d86449ee78df9c7b40815998978ac8eca208cb0a6fcaf3b5316ddce8f",
+   "13": "2dac3845a099f01114dd5329fa821d1a436e8a0acaf3fadf4f1435691cd6b58b",
+   "14": "59a5d41ffb56051c9b6803d5038076e6fa7e4b47ce67832c66277aefeba9a095",
+   "15": "28a3680d39731fc9c5ac365da3d0a1763832031730e4c4ff4725721b1f177946",
+   "16": "2aee6e5f9f52d95e903510d6ceb7390ad87a8c854bee6ed1629473b179ab43ee",
+   "17": "5a52238603348636f9a7ebd11b3500301ebecaeff9fd234b5babe2beb7c2fbd7",
+   "18": "cd7534b7cb2cc56ecf8996c3ea931b22b679ae0eefda7d7531b875e2c282a472",
+   "19": "1c8b03b91c7c40428c228ccd27c3b36eb66d4b7ae7031b37f781911026f1ec39",
+   "20": "093914fc083f71165cf3801e3fa1d0b2eb6fddd1ddcaba8c140824f096e741f9",
+   "21": "68441a0e950361cc71507c939b2844aaea7154b126a54b8a7985bcae46352849",
+   "22": "245a648c56522576ed5563af2624a9d8d0d062a87f8ae1634fd8ba7af85dbed4",
+   "23": "c3b2d25c6cc62162a6b04f0e5bbf461207e412fa6e95521db301dd06b5155d0c",
+   "24": "acd7707f29bf8e90f37b2ec7445646c9e0b7e7268c26db9e65172fe9ff6d0506"
+  }
+ },
+ "catalogue": "0581857e54d7108d4671f82b14742f4ccdd6c62a6c9de8c4724ba0d8607557d2",
+ "frames": "dbbe0b02d1d5d4eedc7836b33fc1f812ffe54081ba13e5e33c642cec00e5971d",
+ "counts": {
+  "looks": 440
+ },
+ "runs": {
+  "ead16e2c03ea4f049f6531b2c7ae8153": 110,
+  "bd991dcddc97413b84f41380d3cae4c0": 110,
+  "a273bc9fa15b4d459d88ef645be4fc09": 110,
+  "974ac7a343c74786a9afde424b443c89": 110
+ },
+ "packets": [
+  {
+   "model": 1,
+   "ids": [
+    1,
+    44,
+    59,
+    88
+   ]
+  },
+  {
+   "model": 2,
+   "ids": [
+    2,
+    45,
+    87,
+    231
+   ]
+  },
+  {
+   "model": 3,
+   "ids": [
+    3,
+    126,
+    137,
+    165,
+    246,
+    253,
+    256,
+    257
+   ]
+  },
+  {
+   "model": 4,
+   "ids": [
+    33,
+    34,
+    65,
+    224,
+    259,
+    262
+   ]
+  },
+  {
+   "model": 5,
+   "ids": [
+    5,
+    25,
+    62,
+    244
+   ]
+  },
+  {
+   "model": 6,
+   "ids": [
+    172,
+    269
+   ]
+  },
+  {
+   "model": 7,
+   "ids": [
+    227,
+    273
+   ]
+  },
+  {
+   "model": 8,
+   "ids": [
+    99,
+    211
+   ]
+  },
+  {
+   "model": 9,
+   "ids": [
+    9,
+    48,
+    71,
+    100,
+    129,
+    148,
+    167,
+    275,
+    277,
+    279
+   ]
+  },
+  {
+   "model": 10,
+   "ids": [
+    66,
+    75,
+    79,
+    115,
+    281,
+    282
+   ]
+  },
+  {
+   "model": 11,
+   "ids": [
+    76,
+    143,
+    156,
+    216,
+    234,
+    241
+   ]
+  },
+  {
+   "model": 12,
+   "ids": [
+    12,
+    46,
+    56,
+    58,
+    60,
+    124,
+    287,
+    289
+   ]
+  },
+  {
+   "model": 13,
+   "ids": [
+    13,
+    29,
+    36,
+    41,
+    136,
+    222
+   ]
+  },
+  {
+   "model": 14,
+   "ids": [
+    85,
+    93
+   ]
+  },
+  {
+   "model": 15,
+   "ids": [
+    70,
+    97,
+    122,
+    204,
+    293
+   ]
+  },
+  {
+   "model": 16,
+   "ids": [
+    90,
+    188,
+    228,
+    298
+   ]
+  },
+  {
+   "model": 17,
+   "ids": [
+    145,
+    182
+   ]
+  },
+  {
+   "model": 18,
+   "ids": [
+    160,
+    197
+   ]
+  },
+  {
+   "model": 19,
+   "ids": [
+    19,
+    54,
+    109,
+    118,
+    177,
+    196,
+    220
+   ]
+  },
+  {
+   "model": 20,
+   "ids": [
+    20,
+    146,
+    195,
+    249
+   ]
+  },
+  {
+   "model": 21,
+   "ids": [
+    21,
+    28,
+    127,
+    178,
+    238
+   ]
+  },
+  {
+   "model": 22,
+   "ids": [
+    22,
+    242,
+    243,
+    248
+   ]
+  },
+  {
+   "model": 23,
+   "ids": [
+    23,
+    233,
+    309
+   ]
+  },
+  {
+   "model": 24,
+   "ids": [
+    24,
+    213,
+    219,
+    239
+   ]
+  }
+ ]
+}

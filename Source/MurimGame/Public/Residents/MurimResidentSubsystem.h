@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "MurimResidentAttentionModel.h"
 #include "MurimResidentMoveTypes.h"
+#include "Residents/MurimResidentLook.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MurimResidentSubsystem.generated.h"
 
@@ -31,7 +32,7 @@ public:
 	}
 
 	/** Reads the data and asks for the models without waiting. Only the first call counts. */
-	void SummonCast(const FString& OverrideDataPath = FString());
+	void SummonCast(const FString& OverrideDataPath = FString(), const FString& OverrideLooksPath = FString());
 	/** Waits for whatever SummonCast still has under way. For captures and tests, which cannot use half a cast. */
 	void FinishCast();
 #if !UE_BUILD_SHIPPING
@@ -51,6 +52,10 @@ public:
 	/** Everybody of the 24 who does not stand, by name. Empty when the cast is whole. */
 	FString DescribeAbsent() const;
 	AMurimResidentActor* FindResident(int32 Id) const;
+	/** Applies the named look to the standing actor for its model. Does not spawn or move anybody. */
+	bool ApplyLook(int32 LookId);
+	/** Restore all standing models at a session boundary, including those that never walked. */
+	void ResetLooks();
 	const TArray<TObjectPtr<AMurimResidentActor>>& GetResidents() const
 	{
 		return Residents;
@@ -98,6 +103,7 @@ private:
 	TArray<TObjectPtr<AMurimResidentActor>> NotYetSolid;
 
 	TArray<FMurimResidentSpec> Expected; // Not yet standing
+	FMurimResidentLooks LookCatalogue;
 	FMurimResidentMovesConfig Moves;
 	TArray<FString> Missing;
 	TSharedPtr<FStreamableHandle> Loading;

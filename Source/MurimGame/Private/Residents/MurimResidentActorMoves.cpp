@@ -325,7 +325,7 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 	using namespace MurimResidentActorMoves;
 	const UMurimResidentAnimInstance* Anim = GetAnim();
 	const EMurimResidentMove Wanted = GetGait();
-	const double Stride = Anim ? Anim->GetCycleCm(Moves.ClipFor(Wanted)) : 0.0;
+	const double Stride = Anim ? Anim->GetCycleCm(Moves.ClipFor(Wanted)) * Mesh->GetRelativeScale3D().Z : 0.0;
 	// Without load and tools another clip plays, but the frail stay slow and snow stays deep.
 	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Wanted, HasOwnLoad()), Stride * MostCyclesPerSec);
 	if (bSnow && Wanted != EMurimResidentMove::Snow)
@@ -452,6 +452,17 @@ UStaticMeshComponent* AMurimResidentActor::FetchThing(EMurimResidentThing Thing)
 	Piece->SetAffectDynamicIndirectLighting(false);
 	Piece->SetStaticMesh(Shape);
 	Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure < 0.0f ? 1.0f : Exposure);
+	if (Thing >= EMurimResidentThing::Left)
+	{
+		// A piece may first appear long after ApplyLook. Shared props have no resident-specific cuts.
+		const TArray<float>& Slots = Mesh->GetCustomPrimitiveData().Data;
+		constexpr int32 First = MurimResidentMaterial::LookSlot;
+		constexpr int32 Count = MurimResidentMaterial::LookCount;
+		if (Slots.Num() >= First + Count)
+		{
+			Piece->SetCustomPrimitiveDataFloatArray(First, TConstArrayView<float>(Slots.GetData() + First, Count));
+		}
+	}
 	Piece->SetupAttachment(Mesh);
 	Piece->RegisterComponent();
 	Things.SetNum(static_cast<int32>(EMurimResidentThing::Count));

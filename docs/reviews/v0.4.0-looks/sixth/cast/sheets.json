@@ -1,0 +1,360 @@
+{
+ "schemaVersion": 1,
+ "catalogue": "0581857e54d7108d4671f82b14742f4ccdd6c62a6c9de8c4724ba0d8607557d2",
+ "frames": "dbbe0b02d1d5d4eedc7836b33fc1f812ffe54081ba13e5e33c642cec00e5971d",
+ "source": "Epic native figure crops in frames.tsv, 560 by 912. Noon above night, in ID order.",
+ "preview": "Half size, Lanczos, WebP quality 88",
+ "encoder": "1.6.0",
+ "sheets": [
+  {
+   "model": 1,
+   "title": "Freight porter",
+   "looks": [
+    1,
+    44,
+    59,
+    88
+   ],
+   "columns": 4,
+   "file": "01.webp",
+   "sha256": "c5708ac6870dddab390f17f17de545788776199a360baf548fb7154dc0033343",
+   "bytes": 130618
+  },
+  {
+   "model": 2,
+   "title": "Lighter pilot",
+   "looks": [
+    2,
+    45,
+    87,
+    231
+   ],
+   "columns": 4,
+   "file": "02.webp",
+   "sha256": "1da00ffbe65475b1a6338eb590e72503062e64e500a105ed71dd56c4c7682b70",
+   "bytes": 167836
+  },
+  {
+   "model": 3,
+   "title": "Shipwright",
+   "looks": [
+    3,
+    126,
+    137,
+    165,
+    246,
+    253,
+    256,
+    257
+   ],
+   "columns": 7,
+   "file": "03.webp",
+   "sha256": "9d6121aa87488d58925928d7182e838d0cf5147117edd3da0ce02219dfb0c660",
+   "bytes": 242194
+  },
+  {
+   "model": 4,
+   "title": "Den runner",
+   "looks": [
+    33,
+    34,
+    65,
+    224,
+    259,
+    262
+   ],
+   "columns": 6,
+   "file": "04.webp",
+   "sha256": "62e47ab1b81958483d5a4ae575b1c0e35e584d1b22bc44d64b5b72a1898129cf",
+   "bytes": 208428
+  },
+  {
+   "model": 5,
+   "title": "Tea factor",
+   "looks": [
+    5,
+    25,
+    62,
+    244
+   ],
+   "columns": 4,
+   "file": "05.webp",
+   "sha256": "ec0b9607b278d23a1f60e540ac65c6a481ee921b1b41c773724ebebe10ec8b66",
+   "bytes": 94172
+  },
+  {
+   "model": 6,
+   "title": "Fish seller",
+   "looks": [
+    172,
+    269
+   ],
+   "columns": 2,
+   "file": "06.webp",
+   "sha256": "b842533e0e7e3def2fe9d5f3f8c1c9df7f021b06f6d2fa8e2b52dbd1583eb119",
+   "bytes": 99956
+  },
+  {
+   "model": 7,
+   "title": "Skein dyer",
+   "looks": [
+    227,
+    273
+   ],
+   "columns": 2,
+   "file": "07.webp",
+   "sha256": "ef2cf181c789e64390d5461c68c826c510c86f588f4456382fc3d57c5a9ff9fa",
+   "bytes": 57512
+  },
+  {
+   "model": 8,
+   "title": "Dumpling cook",
+   "looks": [
+    99,
+    211
+   ],
+   "columns": 2,
+   "file": "08.webp",
+   "sha256": "bcd360c2e75ce8b5d3be4e197d9d141bae21b6a513c9363c4f72e6eac1bb4503",
+   "bytes": 76210
+  },
+  {
+   "model": 9,
+   "title": "Scales inspector",
+   "looks": [
+    9,
+    48,
+    71,
+    100,
+    129,
+    148,
+    167,
+    275,
+    277,
+    279
+   ],
+   "columns": 7,
+   "file": "09.webp",
+   "sha256": "7713be956178fd3ce00ad2ece42f70161cec557fbe39e55d7b21a9765ce3902c",
+   "bytes": 323442
+  },
+  {
+   "model": 10,
+   "title": "Scribe",
+   "looks": [
+    66,
+    75,
+    79,
+    115,
+    281,
+    282
+   ],
+   "columns": 6,
+   "file": "10.webp",
+   "sha256": "c14e6165fce9f0253b8e2174f29e78c1bdfb5bafef9193a992e1cd140fe0f417",
+   "bytes": 193490
+  },
+  {
+   "model": 11,
+   "title": "Constable",
+   "looks": [
+    76,
+    143,
+    156,
+    216,
+    234,
+    241
+   ],
+   "columns": 6,
+   "file": "11.webp",
+   "sha256": "6cb325776e3805fe8b79e03f32e3def29ff70f708c913a57191b123aba25bb37",
+   "bytes": 238204
+  },
+  {
+   "model": 12,
+   "title": "Broker",
+   "looks": [
+    12,
+    46,
+    56,
+    58,
+    60,
+    124,
+    287,
+    289
+   ],
+   "columns": 7,
+   "file": "12.webp",
+   "sha256": "dcc2f5f648bbe047510d79f6a5664d6bca9137c67655922031e1b6043aaf1998",
+   "bytes": 245124
+  },
+  {
+   "model": 13,
+   "title": "Tea host",
+   "looks": [
+    13,
+    29,
+    36,
+    41,
+    136,
+    222
+   ],
+   "columns": 6,
+   "file": "13.webp",
+   "sha256": "4390d2a239fbae45f5e818618f88945460f83b62378fc176b949fd69263ca7fc",
+   "bytes": 152302
+  },
+  {
+   "model": 14,
+   "title": "Lantern maker",
+   "looks": [
+    85,
+    93
+   ],
+   "columns": 2,
+   "file": "14.webp",
+   "sha256": "598fa1bb36c9359e9aaf48576b30b831755774ba9c35e71733ebbdb2264d45f6",
+   "bytes": 72950
+  },
+  {
+   "model": 15,
+   "title": "Instructor",
+   "looks": [
+    70,
+    97,
+    122,
+    204,
+    293
+   ],
+   "columns": 5,
+   "file": "15.webp",
+   "sha256": "edee49818a6309595caae170fc29ed9c270f6358e2075f218bc057346d4ed822",
+   "bytes": 127086
+  },
+  {
+   "model": 16,
+   "title": "Escort",
+   "looks": [
+    90,
+    188,
+    228,
+    298
+   ],
+   "columns": 4,
+   "file": "16.webp",
+   "sha256": "aa196e26e8374b40716f8d30df3e09bdf40ca185b27139f3c4f41c2e4ff91d07",
+   "bytes": 132764
+  },
+  {
+   "model": 17,
+   "title": "Orchard grower",
+   "looks": [
+    145,
+    182
+   ],
+   "columns": 2,
+   "file": "17.webp",
+   "sha256": "b6b023e94a71454f9f3ef0c07614080bff10642638740b2d0a8c17fa39f35619",
+   "bytes": 104340
+  },
+  {
+   "model": 18,
+   "title": "Weaver",
+   "looks": [
+    160,
+    197
+   ],
+   "columns": 2,
+   "file": "18.webp",
+   "sha256": "0d98288da52583d48829996d1c4f7e691b50b4f88d3e0dafbe2ac4d8b4d63fed",
+   "bytes": 101176
+  },
+  {
+   "model": 19,
+   "title": "Pot mender",
+   "looks": [
+    19,
+    54,
+    109,
+    118,
+    177,
+    196,
+    220
+   ],
+   "columns": 7,
+   "file": "19.webp",
+   "sha256": "46c7965a93bc10c2422b1430a2fbb2f3ffeffd3c39d6567b37f6eec188832217",
+   "bytes": 283378
+  },
+  {
+   "model": 20,
+   "title": "Water carrier",
+   "looks": [
+    20,
+    146,
+    195,
+    249
+   ],
+   "columns": 4,
+   "file": "20.webp",
+   "sha256": "0d82dc4a642175d3eeb4ff93a8347749ac807b2d6fe1af5280dbe1c2e4bf585d",
+   "bytes": 221720
+  },
+  {
+   "model": 21,
+   "title": "Offering florist",
+   "looks": [
+    21,
+    28,
+    127,
+    178,
+    238
+   ],
+   "columns": 5,
+   "file": "21.webp",
+   "sha256": "9569bcc8489dfc2e109a0c4a0ed9e4605b7eab8cc90b6fd256ed73ef103d75d9",
+   "bytes": 291556
+  },
+  {
+   "model": 22,
+   "title": "Temple attendant",
+   "looks": [
+    22,
+    242,
+    243,
+    248
+   ],
+   "columns": 4,
+   "file": "22.webp",
+   "sha256": "bfd75f4b0c42e302be232f1ee0d88c7452a2932b90158e50fdd7087f687d89fa",
+   "bytes": 67104
+  },
+  {
+   "model": 23,
+   "title": "Signal keeper",
+   "looks": [
+    23,
+    233,
+    309
+   ],
+   "columns": 3,
+   "file": "23.webp",
+   "sha256": "83dc37debf4bb5752b46b8c51a3978ccf0a8058e9444cc69c1f98044bca51137",
+   "bytes": 145328
+  },
+  {
+   "model": 24,
+   "title": "Headland watchman",
+   "looks": [
+    24,
+    213,
+    219,
+    239
+   ],
+   "columns": 4,
+   "file": "24.webp",
+   "sha256": "39ecbe12a65196406e74f2ed5ee8e8fe6aeb95417795b7decec93a7aa464d8ee",
+   "bytes": 215940
+  }
+ ]
+}
