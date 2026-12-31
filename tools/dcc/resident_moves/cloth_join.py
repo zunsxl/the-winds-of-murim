@@ -49,6 +49,13 @@ def steady(world, moves, parents, cell, want):
         m += np.einsum('jba,jb->ja', w[parents, :3, :3], back[cell])
 
 
+def seated(world, moves, parents, cell, want):
+    """A loop that begins and ends with the shifts `want` and stays near them. In this order, for leading the ends moves the frames next to them."""
+    most = max((lead(world, moves, parents, cell, want, at_end), at_end) for at_end in (False, True))
+    steady(world, moves, parents, cell, want)
+    return most
+
+
 def run(i):
     person = Person(i)
     bare, parents, cell = person.bones, np.array(person.rig.parent[person.bones:]), person.cell
@@ -76,10 +83,8 @@ def run(i):
         most = max(most, (mm, f'{a} > {c}'))
     sat, meal = clip('SitBare'), clip('Eat')
     want = shifts(sat['world'][0], sat['moves'][0], parents)[first]
-    steady(meal['world'], meal['moves'], parents, cell, want)
-    for at_end in (False, True):
-        mm = lead(meal['world'], meal['moves'], parents, cell, want, at_end)
-        most = max(most, (mm, 'Eat > SitBare' if at_end else 'SitBare > Eat'))
+    mm, at_end = seated(meal['world'], meal['moves'], parents, cell, want)
+    most = max(most, (mm, 'Eat > SitBare' if at_end else 'SitBare > Eat'))
     meal['changed'] = True
     rest = np.zeros((len(first), 3))
     for name, at_end in [(n, False) for n in STANCE] + [(n, True) for n in (*BACK, 'Work')]:                # `Work` goes round
