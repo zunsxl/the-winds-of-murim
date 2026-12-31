@@ -146,18 +146,57 @@ def layout(frames, ids, heads, light, full):
         yield "d", [loads]
 
 
+def reading_order(members, repeats, rng):
+    """Keep disputed rows next to each other without labelling them or revealing their order.
+
+    A look can have two neighbours, e.g. 148 / 9 / 129 / 277. Keep those
+    runs together even across a page turn. Use unrelated single rows to
+    complete pages so a pair by itself fits on one sheet.
+    """
+    links = {i: set() for i in members}
+    for _, a, b in repeats:
+        if a in links:
+            links[a].add(b)
+            links[b].add(a)
+    if any(len(neighbours) > 2 for neighbours in links.values()):
+        raise ValueError("branching disputes need a separate comparison sheet")
+    singles = [i for i in members if not links[i]]
+    rng.shuffle(singles)
+    runs = []
+    for i in members:
+        if len(links[i]) != 1:
+            continue
+        run = [i]
+        while links[i]:
+            other = links[i].pop()
+            links[other].remove(i)
+            run.append(other)
+            i = other
+        if rng.choice((True, False)):
+            run.reverse()
+        if len(run) % 2 and singles:
+            run.append(singles.pop())
+        runs.append(run)
+    if any(links.values()):
+        raise ValueError("cyclic disputes need a separate comparison sheet")
+    runs.extend(singles[i:i + 2] for i in range(0, len(singles) - 1, 2))
+    rng.shuffle(runs)
+    return [i for run in runs for i in run] + (singles[-1:] if len(singles) % 2 else [])
+
+
 def packet(root, frames, rows, standing):
     """Randomise within each cut and give each role its own aliases and reading order."""
     root.mkdir(parents=True, exist_ok=False)
     rng = random.SystemRandom()
     groups = list(looks.samples(rows))
+    repeats = looks.outfits.disputed_pairs(looks.outfits.RECHECKS, rows)
     ids = [model for model, *_ in groups]
     orders = {role: rng.sample(ids, len(ids)) for role in ("D", "R")}
 
     def one(group):
         model, heads, light, full = group
         members = [r["id"] for r in rows if r["model"] == model]
-        rng.shuffle(members)
+        members = reading_order(members, repeats, rng)
         aliases = [f"{role}{order.index(model) + 1:02d}" for role, order in orders.items()]
         first, other = [root / alias for alias in aliases]
         first.mkdir()

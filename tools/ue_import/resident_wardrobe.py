@@ -28,6 +28,7 @@ def stamp(family):
         result.update(Path(resident_hair.__file__).read_bytes())
     if family == 'Tile':
         result.update(CHARTS.read_bytes())
+    if family in ('Body', 'Tile'):
         result.update(Path(__file__).with_name('resident_loads.py').read_bytes())
     return result.hexdigest()
 
@@ -61,24 +62,38 @@ DYE = '''
     thread = lerp(thread, dry.xxx, .115) * (gain / (1 + 2.8 * dry));
     float value = dot(Old, float3(.2126, .7152, .0722));
     float depth = sqrt(max(value, .00001) / Reference);
-    float contrast = clamp(depth, .09, 1.) + .10 * saturate(depth - 1.);
+    // Preserve the lighter face of an apron over a skirt cut from the same
+    // dye. Compress the highlights gradually, leaving reference depth alone.
+    float high = max(0., depth - 1.);
+    float contrast = clamp(depth, .09, 1.) + high / (1 + 2 * high);
     float3 dyed = lerp(Old, thread * contrast, .95);
-    // Dust at the hem. The sun strikes the shoulders. A sling or a belt
-    // rubs the sides, never a horizontal stripe across the back.
-    float ripple = sin(Rest.x * .47 + Rest.z * .35) * sin(Rest.z * .82 - Rest.y * .6);
-    float fade = 0;
-    if (Wear == 1)
-        fade = .25 * (1 - smoothstep(17, 62, Rest.z + 5 * ripple));
-    else if (Wear == 2)
-        fade = .26 * smoothstep(92, 150, Rest.z + 6 * ripple);
-    else if (Wear == 3) {
-        float side = smoothstep(7, 14, abs(Rest.x)) * (1 - smoothstep(18, 24, abs(Rest.x)));
-        float waist = side * (1 - smoothstep(1, 9, abs(Rest.z - 97 + 2 * ripple)));
-        float arm = smoothstep(107, 122, Rest.z) * (1 - smoothstep(3, 14, abs(abs(Rest.x) - 47 + ripple)));
-        fade = .32 * max(Model == 5 ? 0 : waist, arm);
+    // Break up contact edges in bind centimetres, so a patch follows the
+    // folds as the wearer moves. Keep the thread value under the dirt.
+    float ripple = sin(Rest.x * .37 + Rest.y * .21 + Rest.z * .14) * sin(Rest.z * .57 - Rest.y * .42);
+    float strength = .84 + .16 * ripple;
+    float x = abs(Rest.x), z = Rest.z + 6 * ripple;
+    float tone = dot(dyed, float3(.2126, .7152, .0722));
+    if (Wear == 1) {
+        // Many short jackets and split smocks end near the knee (60 cm).
+        float dust = 1 - smoothstep(40, 83, z - .35 * Rest.y);
+        dyed = lerp(dyed, float3(.120, .084, .049) * contrast, .57 * dust * strength);
+    } else if (Wear == 2) {
+        float sun = max(smoothstep(108, 144, z), smoothstep(22, 48, x) * smoothstep(98, 136, z));
+        // The pilot's reed cape shades the shoulders, leaving the lap exposed.
+        if (Model == 2)
+            sun = max(sun, .83 * smoothstep(45, 62, z) * (1 - smoothstep(69, 98, z)) * smoothstep(3, 13, Rest.y));
+        float3 faded = .60 * dyed + (.74 * tone + .016 * contrast) * float3(1.08, 1., .89);
+        dyed = lerp(dyed, faded, sun * strength);
+    } else if (Wear == 3) {
+        // Rub the hip below the belt and the outside of the elbow. Keep
+        // the tea factor's broad, unabraded obi and the centre back intact.
+        float side = smoothstep(4, 12, x) * (1 - smoothstep(18, 25, x));
+        float waist = side * (1 - smoothstep(3, 16, abs(Rest.z - 93 + 3 * ripple)));
+        float arm = smoothstep(101, 119, z) * (1 - smoothstep(4, 19, abs(x - 47 + 3 * ripple)));
+        float rub = max(Model == 5 ? 0 : waist, arm);
+        float3 fibres = .56 * dyed + (.89 * tone + .026 * contrast) * float3(1.12, 1., .83);
+        dyed = lerp(dyed, fibres, rub * strength);
     }
-    float3 pale = dot(dyed, float3(.3, .6, .1)) * float3(1.43, 1.34, 1.18);
-    dyed = lerp(dyed, Wear == 1 ? float3(.082, .059, .039) : pale, fade * (.87 + .13 * ripple));
     return lerp(Old, dyed, coverage);'''
 
 
@@ -110,7 +125,8 @@ def panel_code(charts):
     """
     lines = ['''
         const float3 keep = float3(0,0,0), coat = float3(1,0,0), layer = float3(0,1,0), trim = float3(0,0,1);
-        if (Model < .5 || Slot < .5 || Slot > 6.5) return keep;
+        // Rope carries a few sewn stitches. Only dye explicitly listed charts on that slot.
+        if (Model < .5 || Slot < .5 || (Slot > 6.5 && Slot != 8)) return keep;
         float2 uv = Main - float2(0,1), detailUV = Detail - float2(0,1);
         // The seven hemp cuff hems share the UV origin with gear. The porter's
         // reduced cuff also drifts by .0564 across a fold in the second unwrap.
@@ -137,7 +153,7 @@ def panel_code(charts):
             if model == '2' and slot == 'Hemp':
                 lines.append('            return keep;')  # backing to the reed cape
             lines.append('        }')
-        lines.append('        return coat;\n    }')
+        lines.append('        return Slot == 8 ? keep : coat;\n    }')
     return '\n'.join(lines) + '\n    return keep;'
 
 
@@ -180,7 +196,9 @@ FRAY = '''
     if (Model == 7 || Model == 14 || Model == 17) return z < 62 ? layer : trim;
     if (Model == 8) return z > 80 ? keep : (z < 49 ? layer : trim); // sling
     if (Model == 20) return .8 * Rest.x + Rest.y > 27.25 ? trim : coat;
-    if (Model == 24) return z < 80 ? coat : (Rest.y - Rest.x > 4.4 ? trim : layer);
+    // The watchman's lower threads belong to the undercoat. Only the two
+    // mantle knot tails above them take trim.
+    if (Model == 24) return z >= 80 && Rest.y - Rest.x > 4.4 ? trim : layer;
     return keep;'''
 
 

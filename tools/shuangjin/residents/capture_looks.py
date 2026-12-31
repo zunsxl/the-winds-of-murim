@@ -34,6 +34,17 @@ COUNT = outfits.TOTAL
 VIEWS = ("figure", "portrait", "back", "shoulder", "levels")
 CONDITIONS = ("noon", "night", "rainnoon")
 
+# Repeat the close comparisons on the same faces and loads as the sixth
+# study. Replace its second black-haired host with the greying host, 36.
+# The first three IDs are black, chestnut and greying. Last two are the
+# full and lighter loads used for the matched rear and side views.
+CLOSE_RECHECKS = {
+    3: ((257, 165, 246), 165, 257),
+    9: ((100, 71, 129), 100, 71),
+    13: ((29, 41, 36), 41, 29),
+    18: ((201, 197, 160), 160, 197),
+}
+
 # In the posed R2 mesh, in cm from the soles (forward, actor right, up). A positive
 # azimuth places the camera on the actor's right. Elevation looks down when positive.
 # Azimuth, elevation and distance are measured from the item, not the body axis.
@@ -107,13 +118,20 @@ def shot_list(cast, looks, presets, conditions, groups):
 
 
 def samples(looks):
-    """Every cut, all three hair tones and the widest span of skin and height available together.
+    """Every cut and hair tone, prioritising disputed details, then the span of skin and height.
 
     Use the same lighter load for the rear, weather and detail checks. Pair it
     with a fully loaded back. On models without removable gear use both heights.
     """
     for model in range(1, 25):
         variations = [r for r in looks[24:] if r["model"] == model]
+        if model in CLOSE_RECHECKS:
+            ids, full_id, light_id = CLOSE_RECHECKS[model]
+            by_id = {r["id"]: r for r in variations}
+            if any(i not in by_id or by_id[i]["hair"] != tone for tone, i in enumerate(ids, 1)):
+                raise ValueError(f"check the close hair comparisons on model {model}")
+            yield model, tuple(by_id[i] for i in ids), by_id[light_id], by_id[full_id]
+            continue
 
         def score(group):
             def span(field):
@@ -225,22 +243,7 @@ def verified(shots, cast):
 
 def recheck_looks(path, looks):
     """Repeat every open comparison and include neighbours on the same cut, regardless of colour rank."""
-    models = {r["id"]: r["model"] for r in looks}
-    affected = set()
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        records = csv.DictReader(stream, delimiter="\t")
-        required = {"model", "top", "bottom", "designer", "artReviewer"}
-        if not required.issubset(records.fieldnames or ()):
-            raise ValueError("expected a pair decision TSV with model, top, bottom, designer and artReviewer")
-        for record in records:
-            try:
-                model, top, bottom = (int(record[k]) for k in ("model", "top", "bottom"))
-            except (TypeError, ValueError) as error:
-                raise ValueError(f"invalid pair IDs at line {records.line_num}") from error
-            if top == bottom or models.get(top) != model or models.get(bottom) != model:
-                raise ValueError(f"pair at line {records.line_num} disagrees with the cast")
-            if record["designer"] != "PASS" or record["artReviewer"] != "PASS":
-                affected.add(model)
+    affected = {model for model, _, _ in outfits.disputed_pairs(path, looks)}
     if not affected:
         raise ValueError("no open comparisons to repeat")
     return [row for row in looks if row["model"] in affected]

@@ -1,6 +1,6 @@
 """Optional loads on the delivered Shuangjin R2 meshes. One permanent choice per look.
 
-resident_wardrobe.tile evaluates this on Tile vertices. All three corners of a
+resident_wardrobe.tile evaluates code() on Tile vertices. All three corners of a
 triangle must agree at every LOD. VertexInterpolator then passes that constant
 to the opacity mask (1 - Removed) in both the camera and shadow passes.
 The stock actor and unsupported models always keep the delivered equipment.
@@ -24,6 +24,34 @@ DESCRIPTIONS = {
     22: "Attendant without the incense case, sticks and tethered cap. Keep the bell and cord.",
 }
 MODELS = tuple(DESCRIPTIONS)
+
+
+# The two exposed surfaces use bind cm in the pixel shader. Neither changes the cut.
+TRAY = """
+    if (Model != 13 || Carry != 1 || Slot != 9) return Rough;
+    // The rubbed spots in Lacquer_ORM.g lose the doorway reflection and read as
+    // cup marks. Keep the brush waves but narrow the spread about the deck median.
+    // Inside the 12 cm flat, the top and underside are 4.4 mm apart at every LOD.
+    float3 p = Rest - float3(-76.472, -.864, 110.839);
+    float height = dot(p, float3(.1892, .5525, -.8117));
+    float deck = smoothstep(-.82, -.60, height) * (1 - smoothstep(10, 12, length(p)));
+    return lerp(Rough, .54, .87 * deck);
+"""
+
+
+CHEST = """
+    if (Model != 9 || Carry != 1 || Cloth.x < .5 || Rest.y <= 0) return N;
+    // Where the case strap crossed the coat, a narrow ridge runs up to the
+    // fastening. Ease the sculpt towards the surrounding chest before the weave.
+    float rise = smoothstep(146, 150, Rest.z);
+    float across = abs(Rest.x - lerp(-11.1, -10, rise));
+    float ridge = (1 - smoothstep(1.1, 2.3, across)) * smoothstep(141, 145, Rest.z)
+                * (1 - smoothstep(149.7, 151.1, Rest.z));
+    if (ridge <= 0) return N;
+    float3 coat = normalize(Ahead - .22 * Side + (.55 + .45 * rise) * Up);
+    // Let the original normal take over where a bend turns the panel away.
+    return normalize(lerp(N, coat, .72 * ridge * smoothstep(.1, .6, coat.z)));
+"""
 
 
 def code() -> str:

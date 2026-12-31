@@ -16,19 +16,19 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 9970,
+   "instructions": 10110,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 2804,
+   "instructions": 2853,
    "samplers": 3,
    "wet": true
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1503,
+   "instructions": 1533,
    "samplers": 3,
    "wet": true
   },
@@ -40,7 +40,7 @@
   },
   "Card": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Card",
-   "instructions": 1164,
+   "instructions": 1196,
    "samplers": 3,
    "wet": true
   },
@@ -105,12 +105,12 @@
    "25": "LookModel"
   },
   "parents": {
-   "Body": "6beacce842a2377fa464a56a616ba9387cf3a52e9b602017705dba5e49f1c040",
-   "Tile": "616c42ca974de2192ddabcc3d3406dff1aaed9d3ba8e193b4044a216674cadcd",
-   "Lock": "6beacce842a2377fa464a56a616ba9387cf3a52e9b602017705dba5e49f1c040",
-   "Card": "03c4b83b6e15054113ff5a05e860cb5582a463ab99461258a7cb744efab679a6"
+   "Body": "5ed199a34dd76a41ce722b64ff1e5333fb39e4f6e487bdbc1b5fbcf5e13815d0",
+   "Tile": "9e25adbcdeb4e7d5c9dc758af9d165ce152c5a8429c6caa35317dec07b7c3f50",
+   "Lock": "7ae59d05791da14901029974262397ade72fad3ab77a1a5ae7ec9f2c0ae2ce1a",
+   "Card": "f53dcc43e76d5a3e5d26628a84ea7e2c1582a2d8c7b6b7e355ea6037f0a8f954"
   },
-  "charts": "df295ca4e24681e0db017bf31255cda79caa84709597087b502a3ac8d07bb65b",
+  "charts": "9897dff96fb2ace722eb5a1ded2b13eb58ce0f6f778b2eb20fdcdf50cb04ecd6",
   "masks": {
    "Porter": "30ff3d90421be1d9ad109b3885ed081a13d21d716acb94414577b090b2500483",
    "Pilot": "e0c91736dcbf2514b7c063cb0b081eaabd962e29360b64cddfc9c63537bf2922",

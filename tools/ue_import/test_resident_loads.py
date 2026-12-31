@@ -1,4 +1,4 @@
-"""Check the Tile vertex selector without running Unreal or changing an asset."""
+"""Check the load cuts and exposed surfaces without running Unreal or changing an asset."""
 
 import re
 import subprocess
@@ -100,7 +100,45 @@ class ResidentLoads(unittest.TestCase):
         shader.append("export float probe_fish() {return mask(6,1,float3(-1.8692,-28.9775,135.2073),0,0,0,7);}")
         shader.append("export float probe_other_slot() {return mask(7,1,float3(1.92,-18.347,102.44),0,0,0,0);}")
         expected.update(probe_fish=0, probe_other_slot=0)
+        self.check_shader(shader, expected)
 
+    @unittest.skipUnless(check_fits.compiler(), "Windows SDK shader compiler unavailable")
+    def test_only_cleared_lacquer_and_exposed_coat_change(self):
+        shader = [
+            "float tray(float Model, float Carry, float Slot, float3 Rest, float Rough) {", loads.TRAY, "}",
+            "float3 coat(float Model, float Carry, float3 Rest, float Cloth, float3 Ahead) {",
+            "float3 Side=float3(1,0,0), Up=float3(0,1,0), N=float3(.8,0,.6);", loads.CHEST, "}",
+        ]
+        # Positions on two rubbed spots from the projected deck, then the central
+        # underside and lip from the full and reduced FBXs. Keep some variation.
+        shader.extend([
+            "static const float3 spot=float3(-75.6802,-6.2896,107.9437);",
+            "static const float3 ridge=float3(-11.0484,6.295,147.3263);",
+            "static const float3 front=float3(0,0,1), oldN=float3(.8,0,.6);",
+        ])
+        checks = {
+            "rub": ".54 < tray(13,1,9,spot,.736) && tray(13,1,9,spot,.736) < .58",
+            "rub2": "tray(13,1,9,float3(-81.8903,-2.2234,109.2637),.743) < .58",
+            "brush": ".46 < tray(13,1,9,spot,.46) && tray(13,1,9,spot,.46) < .54",
+            "underside": "tray(13,1,9,float3(-76.9566,-1.5547,111.4109),.73) == .73",
+            "underside_far": "tray(13,1,9,float3(-76.6581,-1.3545,111.6156),.73) == .73",
+            "lip": "tray(13,1,9,float3(-87.0477,-8.1053,101.9514),.73) == .73",
+            "brass": "tray(13,1,12,spot,.73) == .73",
+            "loaded": "tray(13,0,9,spot,.73) == .73",
+            "caddy": "tray(5,1,9,spot,.73) == .73",
+            "ridge": "abs(coat(9,1,ridge,1,front).x) < .3 && abs(length(coat(9,1,ridge,1,front))-1) < .001",
+            "ridge_far": "abs(coat(9,1,float3(-10.9974,6.4381,147.0776),1,front).x) < .3",
+            "strap": "all(coat(9,0,ridge,1,front) == oldN)",
+            "skin": "all(coat(9,1,ridge,0,front) == oldN)",
+            "back": "all(coat(9,1,float3(-11,-6,147),1,front) == oldN)",
+            "collar": "all(coat(9,1,float3(-5,4,149),1,front) == oldN)",
+            "neighbour": "all(coat(10,1,ridge,1,front) == oldN)",
+            "original": "all(coat(0,0,ridge,1,front) == oldN) && tray(0,0,9,spot,.73) == .73",
+        }
+        shader.extend(f"export float probe_{key}() {{ return {check}; }}" for key, check in checks.items())
+        self.check_shader(shader, {f"probe_{key}": 1 for key in checks})
+
+    def check_shader(self, shader, expected):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "loads.hlsl"
             path.write_text("\n".join(shader), encoding="utf8")

@@ -16,7 +16,9 @@ All in [`Content/Data/Population`](../../../Content/Data/Population). Edit the d
 
 For a change of dress, edit [look_outfits.py](look_outfits.py), then run `python -B -m tools.shuangjin.population.looks --write`. Keep the person's model and ID. The first 24 use the original maps. The remaining rows select three dry thread colours, hair, skin exposure, cloth wear, an optional lighter load and height. The colour check works before lighting and wear. It cannot replace the [city readings](../../../docs/reviews/v0.4.0-looks/README.md).
 
-The lamp check uses the dry dye transfer at reference depth on the original painted panels under a 2850 K light. Every pair on the same model has a minimum CIE76 of 2 on the main panel and 8 across main and layer together. These conservative limits protect the measured minimum against regressions. The trim cannot satisfy either limit. The additional check for long coats and aprons still applies. Always include the [failed comparisons](../../../docs/reviews/v0.4.0-looks/sixth/pairs.tsv) in a fresh reading regardless of rank. For example, the pilot's reed cape can cover two quite different cloth colours.
+The lamp check estimates the dry dye at reference depth under a 2850 K lamp. Same-model pairs need at least 5 CIE76 on the main panel and 12 across main and layer together. The 21 [sixth-study objections](../../../docs/reviews/v0.4.0-looks/sixth/pairs.tsv) keep wider margins of 11 and 22. Trim cannot satisfy either limit. Long coats and aprons still get an additional check.
+
+Run `python -B -m tools.shuangjin.population.looks --night-review` to see the disputed pairs first, then the rest by lamp distance. The blind sheets keep disputed rows adjacent, including split votes. Always inspect them alongside every neighbour on that model. The pilot's reed cape, for example, can hide two quite different dyes.
 
 | File | One row is |
 |---|---|

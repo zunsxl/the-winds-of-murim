@@ -26,6 +26,7 @@ FABRICS = ("Hemp", "Linen", "Quilt", "Silk", "Brocade", "Damask")
 RESERVED = {
     2: ("cuff hem",),
     4: ("under collar",),
+    6: ("oilcloth apron",),  # The visible apron is the Leather panel over the painted cloth.
     8: ("turned cuff",),
     9: ("cuff", "oxblood sash"),  # Match the original leather showing above the linen at the back.
     10: ("neckband", "cuff hem"),
@@ -47,6 +48,10 @@ def role(model, piece):
     name = piece.lower()
     if any(word in name for word in RESERVED.get(model, ())):
         return "keep"
+    if model == 9 and name in ("coat front", "coat back", "coat side left", "coat side right",
+                               "coat front pleat", "coat back pleat"):
+        # These linen skirts meet the painted coat beneath the oxblood sash.
+        return "layer"
     if model == 14 and name in ("trouser leg_l", "trouser leg_r"):
         # Keep the long apron distinct from the coat and both woven legs.
         return "main"
@@ -62,6 +67,10 @@ def role(model, piece):
             return "trim"
         if name.startswith(("coat front ", "coat back ", "coat side ")):
             return "layer"
+    if model == 24 and name.startswith(("under coat left ", "under coat right ", "under coat front fold")):
+        # The four torn panels and the fold behind their slit hang below the
+        # coat. "Under coat body" is the fitted shell in the outer blue cloth.
+        return "layer"
     if any(word in name for word in ("gold", "band line", "cape base", "tool ", "sling", "towel", "wrap top",
                                      "boot garter", "ankle wrap", "topknot", "patch", "darn", "mend")):
         return "keep"
@@ -94,16 +103,24 @@ def pieces(obj):
         where = group == piece
         index, = np.unique(slots[where])
         slot = materials[index]
-        if slot in FABRICS:
+        if slot in FABRICS or slot == "Rope":
             yield names[piece], slot, difference[where]
 
 
+def default_role(model, slot):
+    return "keep" if slot == "Rope" or (model == 2 and slot == "Hemp") else "main"
+
+
 def masks(model, panels):
-    """Only emit exceptions to the main cloth. The pilot's backing is the exception to this default."""
+    """Emit only exceptions to the material's usual treatment."""
     by_slot = {}
     for piece, slot, offsets in panels:
         colour = role(model, piece)
-        default = "keep" if model == 2 and slot == "Hemp" else "main"
+        # Both of the weaver's armholes are stitched in jacket thread. Other
+        # Rope charts, including the light stitches on her apron darn, stay put.
+        if slot == "Rope" and (model, piece) != (18, "Crossed jacket seam stitches"):
+            colour = "keep"
+        default = default_role(model, slot)
         center = offsets.mean(axis=0).round(5)
         spread = np.abs(offsets - center).max()
         if spread > .001:
@@ -121,7 +138,7 @@ def masks(model, panels):
         rows[key] = colour
     result = {}
     for slot, rows in sorted(by_slot.items()):
-        default = "keep" if model == 2 and slot == "Hemp" else "main"
+        default = default_role(model, slot)
         for coord, colour in sorted(rows.items()):
             if colour != default:
                 result.setdefault(slot, {}).setdefault(colour, []).append(list(coord))

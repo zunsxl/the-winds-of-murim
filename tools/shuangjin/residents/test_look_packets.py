@@ -1,5 +1,6 @@
 """Prove coverage, native sampling and batch size before asking for either reading."""
 import json
+import random
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -11,6 +12,23 @@ from tools.shuangjin.residents import capture, capture_looks, look_packets
 
 
 class LookPackets(unittest.TestCase):
+    def test_blind_order_includes_each_neighbour_once_and_keeps_rechecks_adjacent(self):
+        rows, _ = capture_looks.catalogue()
+        source = capture_looks.outfits
+        required = source.disputed_pairs(source.RECHECKS, rows)
+        rng = random.Random(1234)
+        for model in range(1, 25):
+            ids = [r["id"] for r in rows if r["model"] == model]
+            for _ in range(12):
+                order = look_packets.reading_order(ids, required, rng)
+                self.assertCountEqual(order, ids)
+                for m, a, b in required:
+                    if m == model:
+                        self.assertEqual(abs(order.index(a) - order.index(b)), 1)
+        for extra in ((1, 1, 3), (1, 2, 4)):
+            with self.assertRaisesRegex(ValueError, "separate comparison"):
+                look_packets.reading_order([1, 2, 3, 4], [(1, 1, 2), (1, 2, 3), extra], rng)
+
     def test_every_requested_frame_once_and_four_later_comparisons_fit(self):
         cast = capture.on_disk()
         rows, _ = capture_looks.catalogue()

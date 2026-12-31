@@ -13,13 +13,20 @@ from tools.ue_import import check_fits, resident_hair, resident_wardrobe as ward
 
 class Wardrobe(unittest.TestCase):
     def test_linen_and_distinct_garment_parts(self):
+        self.assertEqual(garment_charts.role(6, "Oilcloth apron"), "keep")
         self.assertEqual(garment_charts.role(9, "Oxblood sash"), "keep")
-        self.assertEqual(garment_charts.role(9, "Coat back border"), "trim")
+        for piece in ("Coat front", "Coat back", "Coat side left", "Coat side right"):
+            self.assertEqual(garment_charts.role(9, piece), "layer")
+            self.assertEqual(garment_charts.role(9, piece + " border"), "trim")
+        for piece in ("Coat front pleat", "Coat back pleat"):
+            self.assertEqual(garment_charts.role(9, piece), "layer")
         self.assertEqual(garment_charts.role(11, "Right neckband"), "keep")
         self.assertEqual(garment_charts.role(11, "Vent lining right"), "trim")
         self.assertEqual(garment_charts.role(11, "Coat collar"), "keep")
         self.assertEqual(garment_charts.role(11, "Padded coat body"), "main")
-        self.assertEqual(garment_charts.role(11, "Coat front right"), "layer")
+        for part in ("front", "back", "side"):
+            for side in ("left", "right"):
+                self.assertEqual(garment_charts.role(11, f"Coat {part} {side}"), "layer")
         self.assertEqual(garment_charts.role(4, "Under collar"), "keep")
         self.assertEqual(garment_charts.role(4, "Pine collar"), "trim")
         self.assertEqual(garment_charts.role(8, "Left turned cuff"), "keep")
@@ -38,14 +45,23 @@ class Wardrobe(unittest.TestCase):
         self.assertEqual(garment_charts.role(18, "Ash collar"), "keep")
         self.assertEqual(garment_charts.role(17, "Work apron"), "layer")
         self.assertEqual(garment_charts.role(23, "Weather cape"), "layer")
+        self.assertEqual(garment_charts.role(24, "Under coat body"), "main")
+        self.assertEqual(garment_charts.role(24, "Under coat front fold"), "layer")
+        for panel in ("left front", "left back", "right front", "right back"):
+            self.assertEqual(garment_charts.role(24, "Coat " + panel), "main")
+            self.assertEqual(garment_charts.role(24, "Under coat " + panel), "layer")
 
     def test_cloth_slots_and_disjoint_chart_offsets(self):
         self.assertEqual(wardrobe.SLOTS[1:7], garment_charts.FABRICS)
         charts = json.loads(wardrobe.CHARTS.read_text(encoding="utf8"))
         self.assertEqual(list(map(int, charts)), list(range(1, 25)))
+        self.assertEqual(len(charts["9"]["Linen"]["layer"]), 6)  # four panels and two pleats
+        self.assertEqual(len(charts["24"]["Hemp"]["layer"]), 9)  # two legs, mantle and edge, four panels and fold
+        sewing = {person: slots["Rope"] for person, slots in charts.items() if "Rope" in slots}
+        self.assertEqual(sewing, {"18": {"main": [[5.80087, -4.37455], [6.79497, -.31974]]}})
         for person, slots in charts.items():
             for slot, groups in slots.items():
-                self.assertIn(slot, garment_charts.FABRICS)
+                self.assertIn(slot, (*garment_charts.FABRICS, "Rope"))
                 self.assertFalse(groups.keys() - {"main", "layer", "trim", "keep"})
                 coords = [(c, role) for role, pairs in groups.items() for c in pairs]
                 for (u, v), role in coords:
@@ -76,10 +92,15 @@ class Wardrobe(unittest.TestCase):
         shader = [
             "float3 paint(float Model,float3 Msk,float Metal,float4 Cloth,float3 Chart,float Weather,float Wear) {",
             "float3 Original=.1, Rest=float3(0,0,160), Coat=float3(.03,.02,.01), Layer=.22, Trim=.04;", body, "}",
-            "float3 locks(float Mode, float2 Atlas, float lockSpan, float id, float Model=1) {",
-            "float tone=.06, shortLane=step(.758,Atlas.x), Share=.2, whisker=0, GreyBlend=0, LockGrey=0;",
-            "float Tip=1, shade=1; float3 c=.07;", resident_hair.LOCK, "return c * shade; }",
+            "float3 locks(float Mode, float2 Atlas, float lockSpan, float id, float Model=1,"
+            "float tone=.06, float Share=.2, float Tip=1, float depth=1) {",
+            "float shortLane=step(3104./4096.,Atlas.x), whisker=shortLane*(1-step(.75,Atlas.y));",
+            "float GreyBlend=0, LockGrey=0, shade=Tip*depth; float3 c=.07;",
+            resident_hair.LOCK, "return c * shade; }",
             "float3 hair(float Mode, float id) { return locks(Mode, .25, 10, id); }",
+            "float3 host(float span,float id) {return locks(3,.25,span,id,13,.054,0);}",
+            "float3 inspector(float mode,float v,float tone,float share,float depth=1) {",
+            "return locks(mode,float2(.91,v),10,.5,9,tone,share,.34,depth);}",
             "float4 roots(float Model,float Mode,float3 Rest,float3 Orm,float3 DetailMSK,float3 DetailORM,"
             "float3 Raw=float3(0,0,1),float3 C=.156,float Hemp=0) {",
             "float3 Source=C,DetailD=C;", resident_hair.beds(), "}",
@@ -91,12 +112,18 @@ class Wardrobe(unittest.TestCase):
             "return roots(model,Mode,pos,orm,float3(0,0,1),orm);}",
             "float4 sampleRoot(float m,float mode,float3 pos,float3 col,float3 mask,float3 orm,float hemp=0) {",
             "return roots(m,mode,pos,orm,mask,orm,mask,col,hemp);}",
+            # Staged FBX bind cm and linear atlas samples. Both the +X shipwright
+            # tip and the -X weaver arch have nearly full skin red.
+            "float4 tip3(float mode) {return sampleRoot(3,mode,float3(5.9,18.2096,157.857),"
+            "float3(.777,.5454,.4462),float3(.9874,0,0),float3(.9647,.5647,0));}",
+            "float4 arch9(float mode) {return sampleRoot(9,mode,float3(-4.325,10.2731,170),"
+            "float3(.0174,.0071,.0029),float3(.1569,0,.8431),float3(.9569,.594,0));}",
             "float4 fringe14(float mode, float3 p) { return sampleRoot(14,mode,p,float3(.26343,.22308,.18673),"
             "float3(0,0,.53928),float3(.62419,.87966,0));}",
             "float4 brim(float3 pos,float hemp) { return sampleRoot(17,2,pos,float3(.072,.058,.048),",
             "float3(.13,0,.81),float3(.52,.84,0),hemp);}",
-            "float3 rub(float Model, float Wear, float3 Rest) {",
-            "float Reference=.045; float3 Old=.045, Weights=float3(1,0,0), Coat=.045, Layer=.085, Trim=.04;",
+            "float3 rub(float Model, float Wear, float3 Rest, float3 Old=.045) {",
+            "float Reference=.045; float3 Weights=float3(1,0,0), Coat=.045, Layer=.085, Trim=.04;",
             wardrobe.DYE, "}",
             "float3 fray(float Model, float3 Rest) {", wardrobe.FRAY, "}",
             "float3 corner(float Model,float Slot,float2 Main,float2 Detail,float3 Rest) {",
@@ -120,6 +147,16 @@ class Wardrobe(unittest.TestCase):
             "fade": "paint(4,0,0,1,1,0,2).g > paint(4,0,0,1,1,0,0).g",
             "locks": "all(hair(0,0)==.07) && hair(2,.9).r > hair(1,.9).r && hair(3,.9).g > hair(2,.9).g",
             "greys": "all(hair(3,0)==hair(3,1)) && locks(3,.25,1,0).g > locks(3,.25,1,1).g",
+            "host_silver": "host(10,0).g > .17 && host(10,0).g < .24 && all(host(10,0)==host(10,1)) "
+                           "&& host(1,.1).g > host(10,.1).g && host(1,.9).g < host(10,.9).g",
+            "host_bed": "sampleRoot(13,3,float3(6.05,3.687,156.3829),float3(.004,.004,.0037),"
+                        "float3(0,0,1),float3(.4118,.9804,0)).g > .07",
+            "mender_silver": "locks(3,float2(.9,.3),10,.5,19,.764,0).g > .27",
+            "inspector_lip": "inspector(3,.62,.097,.036).g > inspector(3,.25,.143,.067).g "
+                             "&& inspector(3,.62,.097,.036,.7).g < inspector(3,.62,.097,.036).g",
+            "inspector_cards": "inspector(1,.91,.075,.019).r < .02 && inspector(3,.91,.075,.019).g > .09 "
+                               "&& inspector(3,.91,.075,.019).g < inspector(3,.62,.097,.036).g",
+            "weaver_cards": "locks(3,.91,1,.5,18,.08,.05).g > .12",
             "brows": "all(locks(0,.91,1,.1)==.07) && all(locks(1,.91,1,.1)==.07) "
                      "&& locks(2,.91,1,.1).r > .07 && locks(2,.91,1,.1).g < .07 && locks(3,.91,1,.1).g > .07",
             "old_brows": "locks(1,.91,1,.1,19).g < .05 && locks(0,.91,1,.1,19).g == .07",
@@ -132,6 +169,25 @@ class Wardrobe(unittest.TestCase):
                       "float3(.6044,0,0),float3(.9765,.5852,0)).r < .14",
             "brow3": "sampleRoot(3,1,float3(-3.5599,17.8694,157.9644),float3(.1105,.0751,.0604),"
                      "float3(.506,0,.4375),float3(.9317,.6314,0)).r < .085",
+            "tip3": "tip3(1).r < .32 && tip3(1).r < tip3(2).r && tip3(2).r < .47 && tip3(1).a == 0 "
+                    "&& all(tip3(0) == float4(.777,.5454,.4462,0)) && all(tip3(3) == tip3(0))",
+            "tip3_lod1": "sampleRoot(3,2,float3(6.35,18.0223,157.957),float3(.2704,.1723,.1411),"
+                         "float3(.9815,0,0),float3(.9843,.6617,0)).g < .08",
+            "tip3_lod2": "sampleRoot(3,1,float3(5.9,18.1505,157.857),float3(.4518,.2855,.2216),"
+                         "float3(.9922,0,0),float3(.9524,.5827,0)).g < .10",
+            "tip3_skin": "sampleRoot(3,1,float3(5.9,18.21,157.86),float3(.45,.23,.17),"
+                         "float3(.99,0,0),float3(.96,.56,0)).r == .45",
+            "tip3_band": "sampleRoot(3,1,float3(6.37,17.78,158.25),float3(.037,.0485,.0617),"
+                         "0,float3(.8512,.9185,0)).r == .037",
+            "arch9": "arch9(1).r < .01 && arch9(3).g > .03 && arch9(3).a == 0 && all(arch9(0)==arch9(2))",
+            "temple9": "sampleRoot(9,3,float3(-7.9,3.0647,168),float3(.0144,.0098,.007),"
+                       "float3(0,0,1),float3(.4118,.9804,0)).g > .055",
+            "arch18": "sampleRoot(18,3,float3(-2.6,9.9495,147.3552),float3(.0276,.0092,.004),"
+                      "float3(.9576,0,.0153),float3(.949,.5586,0)).g > .03",
+            "arch9_lid": "sampleRoot(9,3,float3(-3.9,9.8236,168.625),float3(.028,.0102,.006),"
+                         "float3(.085,0,.915),float3(.9569,.6161,0)).r == .028",
+            "arch9_eye": "sampleRoot(9,3,float3(-4.325,10.27,170),float3(.0174,.0071,.0029),"
+                         "float3(.15,.03,.82),float3(.96,.59,0)).r == .0174",
             "brim_edge": "brim(float3(6.4,6.2,150.4),0).a > .9 && brim(float3(6.4,6.2,150.4),1).a < .08",
             "under_brim": "brim(float3(-6.4,6.1,147.2),1).a > .9",
             "left17_black": "sampleRoot(17,1,float3(7.79124,4.72964,147.88165),float3(.03975,.03217,.02978),"
@@ -164,7 +220,16 @@ class Wardrobe(unittest.TestCase):
             "nape": "root(19,3,float3(0,-2,148)).a == 1",
             "veto": "roots(22,1,float3(8,7,163),float3(.41,.98,0),0,0).a == 0",
             "metal": "roots(22,1,float3(8,7,163),float3(.41,.98,0),float3(0,0,1),1).a == 0",
-            "sleeve": "rub(5,3,float3(47,0,135)).r > rub(5,0,float3(47,0,135)).r",
+            # Use the painted linear values of the weaver's apron and skirt. Check both the
+            # work points and nearby cloth that should remain unaffected by each treatment.
+            "folds": "rub(18,0,0,.105).g > 1.45 * rub(18,0,0,.028).g",
+            "dust": "rub(1,1,float3(11,13,60)).r > 1.35 * rub(1,0,float3(11,13,60)).r",
+            "clean": "all(rub(1,1,float3(11,13,98)) == rub(1,0,float3(11,13,98)))",
+            "sun": "rub(11,2,float3(21,5,143)).g > 1.40 * rub(11,0,float3(21,5,143)).g",
+            "lap": "rub(2,2,float3(12,14,71)).g > 1.25 * rub(2,0,float3(12,14,71)).g",
+            "shade": "all(rub(2,2,float3(12,-14,71)) == rub(2,0,float3(12,-14,71)))",
+            "sleeve": "rub(5,3,float3(47,0,135)).r > 1.60 * rub(5,0,float3(47,0,135)).r",
+            "centre": "all(rub(7,3,float3(0,-14,96)) == rub(7,0,float3(0,-14,96)))",
             "back": "rub(5,3,float3(14,0,97)).r == rub(5,0,float3(14,0,97)).r",
             "belt": "rub(7,3,float3(14,0,97)).r > rub(7,0,float3(14,0,97)).r",
             "plain": "all(panel(0,1,0)==0)",
@@ -174,16 +239,30 @@ class Wardrobe(unittest.TestCase):
             "cuff": "panel(1,1,float2(-1.06192,0)).b==1",
             "sash9": "all(panel(9,2,float2(4.66247,-3.21861))==0)",
             "border9": "panel(9,5,float2(2.78574,-1.34992)).b==1",
+            "pleat9": "panel(9,2,float2(6.52996,-5.88797)).g==1 && panel(9,2,float2(2.30538,-2.4622)).g==1",
+            "oilcloth6": "all(panel(6,7,float2(-3.09644,0))==0)",
+            "legs14": "panel(14,1,float2(2.44491,-2.97676)).r==1 && panel(14,1,float2(4.18064,-3.69544)).r==1",
+            "apron14": "panel(14,1,float2(-4.81033,0)).g==1",
+            "collar18": "all(panel(18,2,float2(.392,-2.46004))==0)",
+            "other_rope": "all(panel(9,8,float2(5.80087,-4.37455))==0) && all(panel(0,8,float2(6.79497,-.31974))==0)",
             "leather": "all(panel(1,7,0)==0)",
             "prop": "all(panel(1,1,float2(.07,-.07))==0)",
             "reed": "all(panel(2,1,.23)==0)",
             "straw": "all(fray(2,140)==0) && fray(2,43).r==1",
             "sling": "all(fray(8,89)==0) && fray(8,55).b==1",
             "cape": "fray(23,123).g==1 && fray(23,85).g==1 && all(fray(0,125)==0)",
+            "undercoat24": "panel(24,1,float2(5.80087,-3.40406)).g==1 && panel(24,1,float2(6.71454,-2.6434)).g==1",
+            "coat24": "panel(24,1,float2(.48468,-4.90105)).r==1 && all(panel(24,11,float2(9.58731,-2.07788))==0)",
+            "hem24": "fray(24,float3(-12,20,33)).g==1 && fray(24,float3(24,-12,28)).g==1",
+            "mantle24": "fray(24,float3(23,11,125)).g==1 && fray(24,float3(6,17,129)).b==1",
         }
         # Model, slot, expected dye (0 keep, 1 main, 2 layer, 3 trim), two UE UV sets and bind cm.
         # Include scaled gear, nearby cloth, zero-offset cuffs and reduced apron folds.
         samples = (
+            ("m18_shoulder_l", 18, 8, 1, 0, 1, 5.80087376, -3.3745451, 15.131659, -.803659, 112.33072),
+            ("m18_shoulder_r", 18, 8, 1, 0, 1, 6.79497194, .68026114, -16.041553, .871887, 112.80782),
+            ("m18_darn", 18, 8, 0, 0, 1, 5.3715744, -4.92460775, -1.303301, 16.354395, 54.15771),
+            ("m18_thread", 18, 8, 0, .00380332, .3122468, .00646564, -.16918039, -76.90711, -.525386, 122.36903),
             ("m07_lod2_gear7_4345_2", 7, 4, 0, 0.0291074626, 0.824217081, 0.0416113585, 0.73281002, -63.7294159, -1.57609653, 114.923416),
             ("m12_lod2_gear12_566_1", 12, 2, 0, -0.835932016, 1.72507071, -1.42079878, 2.23653316, -14.3343191, 16.2528381, 94.7321625),
             ("m12_lod2_gear12_1227_2", 12, 2, 0, -1.00332689, 1.52383685, -1.70174336, 1.89080787, -16.9283485, 8.91472244, 106.794548),

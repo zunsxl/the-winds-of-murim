@@ -1294,7 +1294,9 @@ def check_wardrobe(materials, need):
     """Only count inputs that can reach the saved surface or the cut in the optional load."""
     clothing = materials.WARDROBE
     dyes = [*range(12, 21), 23, 25]
-    expected = dict(Body=[*dyes, 21, 22], Tile=dyes, Lock=[21, 25], Card=dyes)
+    # LightLoad also reaches the inspector's coat normal and the tray's
+    # roughness. Check the separate Tile opacity path independently below.
+    expected = dict(Body=[*dyes, 21, 22, 24], Tile=[*dyes, 24], Lock=[21, 25], Card=dyes)
     stamps = {}
     for family, indices in expected.items():
         master = materials.master(family)

@@ -15,8 +15,17 @@ LOCK_SPAN = '''
 # in the dark ranges. Cards, underpaint and the repaired beard agree.
 PIGMENT = '''
         float3 pigment = Mode == 2 ? float3(.097,.045,.026) : float3(.016,.013,.012);
+        if (Mode == 2 && Model == 19) pigment *= float3(1.30,1.22,1.15);
+        // Lift the mean on the dark heads where the silver disappears at the
+        // player lens. 13 and 16 have no grey in their vertex dye. 19 starts
+        // with pale fibres but almost no grey share on the chin. Apply the
+        // same offset to painted beds and to locks before filtering strand IDs.
+        bool shaded = Model == 1 || Model == 2 || Model == 4 || Model == 6 || Model == 7
+                   || Model == 10 || Model == 11 || Model == 21;
+        float silverLift = Model == 19 ? .28 : (Model == 13 || Model == 16 ? .23 : (shaded ? .155 : 0));
         // The warm ground on 16 turns pale tips to straw in direct light.
-        float3 silverTone = Model == 16 ? float3(.29,.318,.353) : float3(.46,.455,.425);
+        float3 silverTone = Model == 16 ? float3(.31,.365,.445) : float3(.46,.455,.425);
+        if (shaded || Model == 13) silverTone = float3(.445,.46,.475);
         float salt = Model == 3 ? .035 : (Model == 14 || Model == 19 ? .085 : 0);
         if (Mode == 1 || Mode == 2) pigment = lerp(pigment, float3(.46,.455,.425), salt);'''
 
@@ -31,17 +40,28 @@ LOCK = PIGMENT + '''
             float grain = clamp(.76 + .24 * sqrt(max(0,tone) / .06), .78, 1.24);
             if (silverBrow)
                 c = lerp(c, dye * grain, Mode == 3 ? .78 : .95);
+            else if (Model == 9 || (Mode == 3 && (Model == 18 || shaded || Model == 13 || Model == 16))) {
+                // 09's fitted TipTone is .34. Normalise it here as on the
+                // beard, retaining the depth and the ratio of root to tip.
+                if (Model == 9) shade /= max(.45, Tip);
+                if (Mode == 3) dye = .34 * silverTone;
+                c = lerp(c, dye * grain, Model == 9 || Model == 18 ? .92 : .63);
+            }
             else if (Mode == 2 || Mode == 3)
                 c = lerp(c, dye * grain, Mode == 2 ? .57 : .24);
         }
         if (Mode >= 1 && Mode <= 3 && !brow) {
             float value = clamp(.72 + .28 * sqrt(max(tone, 0) / .06), .85, 1.21);
             c = value * pigment;
+            // Keep 06's original softer black where the lip cards meet the painted whiskers.
+            if (Model == 6 && Mode == 1 && whisker > 0) c *= 1.55;
             if (Mode == 3) {
                 // Strand IDs average towards .5 in smaller mips. Preserve
                 // a lock's share of silver as individual strands disappear.
-                float silver = min(.68, .17 + .36 * Share + .19 * smoothstep(.025, .155, tone));
-                if (Model == 19) silver += .055;
+                // 09's moustache and fine temple strands sit in the short lanes
+                // below the beard in the atlas. Keep the lighter goatee as is.
+                if (Model == 9 && shortLane > 0 && Atlas.y >= .5) silverLift = .20;
+                float silver = min(.78, .17 + .36 * Share + .19 * smoothstep(.025, .155, tone) + silverLift);
                 float strand = smoothstep(-.06, .06, silver - id);
                 float detail = .64 * (1 - smoothstep(1.5, 8., lockSpan));
                 detail *= (1 - GreyBlend * whisker) * (1 - LockGrey * (1 - shortLane));
@@ -123,7 +143,7 @@ BRIM = '''
         }
 '''
 
-# 03 and 19. Cool painted hairs between the brow cards. Keep skin shading.
+# Cool painted hairs on 03 and 19, dark hairs on 09 and 18. Keep skin shading.
 BROWS = '''
             if (Model == 19 && clean > 0 && Rest.z > 154.35 && Rest.z < 156.18) {
                 float a = abs(Rest.x + 2.25);
@@ -137,20 +157,43 @@ BROWS = '''
                 if (Mode == 3) glaze = float3(.50,.485,.47);
                 if (amount > 0) return float4(C * lerp(1,glaze,.945 * amount),0);
             }
-            // A smaller mixed grey patch on 03 at the negative-X tip only.
-            // Reject the blue headband above it by roughness and colour. The opposite tip
-            // is mostly marked as full skin, so leave it alone.
-            if (Mode != 3 && Model == 3 && clean > 0 && Rest.z > 157.4 && Rest.z < 158.38) {
-                float zone = smoothstep(-4.06,-3.73,Rest.x) * (1-smoothstep(-2.97,-2.60,Rest.x))
-                           * smoothstep(17.2,17.5,Rest.y) * smoothstep(157.4,157.58,Rest.z)
-                           * (1-smoothstep(158.24,158.38,Rest.z));
-                float silver = smoothstep(.54,.615,gr0) * smoothstep(.386,.49,br0)
-                             * smoothstep(.47,.58,gr) * smoothstep(.34,.45,br);
-                float amount = zone * silver * clean * (1-smoothstep(.78,.88,max(Raw.r,DetailMSK.r)))
-                             * smoothstep(.027,.059,dot(DetailD,float3(.21,.72,.07))) * smoothstep(.08,.19,DetailMSK.b)
-                             * (1-smoothstep(.72,.80,DetailORM.g)) * (1-smoothstep(.78,.90,br0));
-                float3 glaze = Mode == 2 ? float3(.60,.37,.28) : float3(.32,.30,.29);
-                if (amount > 0) return float4(C * lerp(1,glaze,.88 * amount),0);
+            // 03's +X tip carries nearly full skin red, including the silver
+            // above its cards. Follow the rising rim in bind cm and require
+            // cool pigment at both scales. Exclude the blue hemp band above.
+            if (Mode != 3 && Model == 3 && clean > 0 && Rest.z > 156.8 && Rest.z < 158.43) {
+                float x = Rest.x;
+                float right = smoothstep(-4.12,-3.72,x) * (1-smoothstep(-3.02,-2.50,x))
+                            * smoothstep(157.36,157.62,Rest.z) * smoothstep(.05,.18,DetailMSK.b);
+                float rise = Rest.z - (155.55 + .35*x);
+                float left = smoothstep(3.84,4.82,x) * (1-smoothstep(6.67,7.34,x))
+                           * smoothstep(-.32,.03,rise) * (1-smoothstep(.58,.91,rise));
+                float zone = max(right,left) * smoothstep(17.08,17.52,Rest.y)
+                           * smoothstep(156.8,157.03,Rest.z) * (1-smoothstep(158.28,158.43,Rest.z));
+                float silver = smoothstep(.53,.625,gr0) * smoothstep(.391,.494,br0)
+                             * smoothstep(.46,.55,gr) * smoothstep(.315,.415,br);
+                float amount = zone * silver * clean * smoothstep(.027,.059,dot(DetailD,float3(.21,.72,.07)))
+                             * (1-smoothstep(.70,.78,DetailORM.g)) * (1-smoothstep(.73,.86,br0));
+                float3 glaze = Mode == 2 ? float3(.49,.27,.17) : float3(.32,.225,.175);
+                if (amount > 0) return float4(C * lerp(1,glaze,.96 * amount),0);
+            }
+            // 09 and 18 have dark brown paint beneath the sparse brow cards.
+            // Follow the two arches above the lids. A dark, non-metallic
+            // sample must survive both texture reads before adjusting hue.
+            if (clean > 0 && ((Model == 9 && Mode != 2) || (Model == 18 && Mode == 3))) {
+                float a = abs(q.x);
+                float crest = 169.38 + .64 * smoothstep(.8,5.55,a);
+                if (Model == 18) crest = Rest.x < 0 ? 147.30 + .12*smoothstep(2,4,a)
+                                                  : 147.12 + .69*smoothstep(1.15,3.49,a);
+                float span = Model == 9 ? 5.77 : 4.30;
+                float zone = smoothstep(1.03,1.54,a) * (1-smoothstep(span,span+.48,a))
+                           * smoothstep(7.95,8.67,Rest.y)
+                           * (1-smoothstep(.20,Model == 9 ? .59 : .39,abs(Rest.z-crest)));
+                float3 L = float3(.21,.72,.07);
+                float dark = 1-smoothstep(.044,.098,max(dot(DetailD,L),dot(Source,L)));
+                float amount = zone * clean * dark * (1-smoothstep(.65,.74,DetailORM.g));
+                float y = dot(C,L);
+                float3 hair = Mode == 1 ? y * float3(.75,.67,.62) : (.033+.61*y) * float3(.98,1,1.01);
+                if (amount > 0) return float4(lerp(C,hair,.90*amount),0);
             }
 '''
 
@@ -319,8 +362,9 @@ def beds():
         w *= smoothstep(.70, .84, min(DetailMSK.b, 1 - DetailMSK.r))
            * (1 - smoothstep(0, .02, max(DetailMSK.g, DetailORM.b)));
         ''' + BRIM + '''
-        bool pale = Model == 14 || Model == 19 || (Mode != 3 && (Model == 3 || Model == 22));
-        if (w <= 0 && !pale) return float4(C, 0);
+        bool painted = Model == 14 || Model == 19 || (Mode != 3 && (Model == 3 || Model == 22))
+                    || (Model == 9 && Mode != 2) || (Model == 18 && Mode == 3);
+        if (w <= 0 && !painted) return float4(C, 0);
         float3 eye = 0, head = 0, lip = 0, chin = 0;''']
     for model, (eye, head, *beard) in BEDS.items():
         lower = f'lip = float3{beard[0]}; chin = float3{beard[1]};' if beard else 'lip = chin = head;'
@@ -328,12 +372,12 @@ def beds():
     return '\n'.join(lines) + PIGMENT + '''
         float3 q = Rest - eye;
         float beardMix19 = 0, fur19 = 0;
-        if (pale) {
+        if (painted) {
             float gr = Source.g / max(.001, Source.r), br = Source.b / max(.001, Source.r);
             float gr0 = DetailD.g / max(.001, DetailD.r), br0 = DetailD.b / max(.001, DetailD.r);
             float clean = 1 - smoothstep(0, .02, max(max(Raw.g, Orm.b), max(DetailMSK.g, DetailORM.b)));
             ''' + BROWS + LANTERN_MAKER + '''
-            if (Mode != 3) {
+            if (Mode != 3 && Model != 9) {
                 ''' + MIXED_ROOTS + ATTENDANT + MENDER + '''
             }
         }
@@ -349,7 +393,12 @@ def beds():
         float grain = clamp(1 + .32 * log2(Y / max(.001, p.x)), .65, 1.35);
         float fit = clamp(dot(C, L) / Y, 0, 1.12);
         float3 target = p.y * pigment;
-        if (Mode == 3) target = lerp(target, .40 * silverTone, p.z + (Model == 19 ? .055 : 0));
+        if (Mode == 3) {
+            // r09 trims the loose cards in front of the ears. Most of the
+            // visible temple is this painted layer. Keep its strand variation.
+            if (Model == 9) silverLift = .20 * (1-lower*smoothstep(8.75,10.25,-q.z));
+            target = lerp(target, .40 * silverTone, min(.78,p.z + silverLift));
+        }
         float3 bedColour = target * grain * fit;
         float3 combined = lerp(C,bedColour,w);
         if (beardMix19 > 0) {

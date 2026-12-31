@@ -116,6 +116,17 @@ class LookCaptures(unittest.TestCase):
         with mock.patch.object(capture, "cameras", return_value=bad), self.assertRaisesRegex(ValueError, "wall"):
             looks.shot_list(self.cast, self.rows[:1], ["epic"], ["noon"], ["figure"])
 
+    def test_details_repeat_the_disputed_faces_and_loads_including_the_grey_host(self):
+        groups = {m: ([r["id"] for r in heads], full["id"], light["id"])
+                  for m, heads, light, full in looks.samples(self.rows)}
+        self.assertEqual(groups[3], ([257, 165, 246], 165, 257))
+        self.assertEqual(groups[9], ([100, 71, 129], 100, 71))
+        self.assertEqual(groups[13], ([29, 41, 36], 41, 29))
+        self.assertEqual(groups[18], ([201, 197, 160], 160, 197))
+        changed = [dict(row, hair=1) if row["id"] == 36 else row for row in self.rows]
+        with self.assertRaisesRegex(ValueError, "hair comparisons on model 13"):
+            list(looks.samples(changed))
+
     def test_details_adds_only_the_sampled_load_pairs_on_the_player_lens(self):
         with mock.patch.object(capture.city, "blocked", return_value=None), \
                 mock.patch.object(capture, "lens_in", return_value=None):

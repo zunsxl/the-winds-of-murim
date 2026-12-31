@@ -375,6 +375,9 @@ def body():
                  HempTrim=g.scalar('HempTrim', 0.), LacquerTrim=g.scalar('LacquerTrim', 0.))
     if WARDROBE:
         maps['D'] = WARDROBE.body(g, maps, cls, rest, atlas, flat('MSK'))
+        maps['N'] = g.code('Coat beneath the case strap', 3, WARDROBE.resident_loads.CHEST,
+                           Model=WARDROBE.channel(g, 25), Carry=WARDROBE.channel(g, 24),
+                           Rest=rest, Cloth=cls, N=maps['N'], **body_axes(g))
     relief = g.scalar('WeaveRelief', 1.)
     normal = g.code('Weave and pores over the sculpted normal', 3, '''
         float2 weave = H.xy / max(H.z, .2) * W.x + S.xy / max(S.z, .2) * W.y
@@ -852,6 +855,10 @@ def tile():
     if level is not None and FITS:
         rest = g.node('VertexInterpolator')
         g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
+        if WARDROBE:
+            rough = g.code('Lacquer on a cleared tray', 1, WARDROBE.resident_loads.TRAY,
+                           Model=WARDROBE.channel(g, 25), Carry=WARDROBE.channel(g, 24),
+                           Rest=Wire(rest), Slot=g.scalar('ClothSlot', 0.), Rough=rough)
         none = g.node_wire('Constant4Vector', constant=ue.LinearColor(0., 0., 0., 0.))
         about = dict(Rest=Wire(rest), Main=g.uv(0), Detail=g.uv(1), Msk=none, W=none, Level=level, Depth=g.node_wire('PixelDepth'),
                      Shut=g.node_wire('Constant'))

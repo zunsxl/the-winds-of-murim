@@ -7,6 +7,7 @@ Edit look_outfits.py. Only --write changes Looks.json. The tests concern dry
 thread colours before weaving. Lighting, coverage and finish need city review.
 """
 import argparse
+import csv
 import json
 import math
 import re
@@ -17,11 +18,13 @@ from itertools import combinations, product
 import numpy as np
 
 from tools.dcc.shuangjin_r2 import surface_palette
+from tools.shuangjin.common import frame
 from tools.shuangjin.population import check, look_outfits
 from tools.shuangjin.residents import garment_masks
 from tools.ue_import import resident_loads
 
 PAGE = check.DATA / "Looks.json"
+RECHECKS = frame.ROOT / "docs/reviews/v0.4.0-looks/sixth/pairs.tsv"
 TOTAL = check.RESIDENTS + check.VISITORS
 DYES = ("main", "layer", "trim")
 HEX = re.compile("[0-9a-f]{6}")
@@ -35,6 +38,10 @@ WITHOUT_LOAD = frozenset(look_outfits.WITHOUT_LOAD)
 # must differ on its own, and two close fields need much more distance in the layer.
 MIN_MAIN = 12
 MIN_PAIR = 22
+# Reference-depth lamp margins (main, joint). Protect a larger separation
+# on previously disputed pairs. A covered panel still needs a visual check.
+LAMP_MIN = (5, 12)
+RECHECK_MIN = (11, 22)
 
 
 def original(model):
@@ -114,7 +121,7 @@ def night_pairs(rows):
         by_model[row["model"]].append(row)
     for model, group in by_model.items():
         _, pieces = original_dyes(model)
-        for left, right in combinations(group, 2):
+        for left, right in combinations(sorted(group, key=lambda r: r["id"]), 2):
             def separation(field, original):
                 a, b = (lamp_panel(original, None if r["id"] == model else r[field]) for r in (left, right))
                 return math.dist(a, b)
@@ -124,14 +131,41 @@ def night_pairs(rows):
             yield model, left["id"], right["id"], main, layer
 
 
-def check_night_panels(rows):
+def disputed_pairs(path, rows):
+    """Either reader can require a repeat. Keep the original and split votes, too."""
+    models = {r["id"]: r["model"] for r in rows}
+    repeats = set()
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        records = csv.DictReader(stream, delimiter="\t")
+        required = {"model", "top", "bottom", "designer", "artReviewer"}
+        if not required.issubset(records.fieldnames or ()):
+            raise ValueError("expected a pair decision TSV with model, top, bottom, designer and artReviewer")
+        for record in records:
+            try:
+                model, top, bottom = (int(record[k]) for k in ("model", "top", "bottom"))
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"invalid pair IDs at line {records.line_num}") from error
+            if top == bottom or models.get(top) != model or models.get(bottom) != model:
+                raise ValueError(f"pair at line {records.line_num} disagrees with the cast")
+            if record["designer"] != "PASS" or record["artReviewer"] != "PASS":
+                repeats.add((model, min(top, bottom), max(top, bottom)))
+    return repeats
+
+
+def night_review(rows):
+    """Show every unresolved comparison first, even if it is far apart in the lamp estimate."""
+    repeats = disputed_pairs(RECHECKS, rows)
+    for pair in sorted(night_pairs(rows), key=lambda p: (p[:3] not in repeats, math.hypot(*p[3:]))):
+        yield (*pair, pair[:3] in repeats)
+
+
+def check_night_panels(rows, repeats=()):
     """Protect the minimum main and joint separation of the delivered set on every cut."""
     for model, left, right, main, layer in night_pairs(rows):
-        # Conservative regression limits, rounded down from the measured 2.24 and 8.78.
-        # Occlusion, wear and local lighting can still erase much larger differences.
-        if main < 2 or math.hypot(main, layer) < 8:
+        field, joint = RECHECK_MIN if (model, left, right) in repeats else LAMP_MIN
+        if main < field or math.hypot(main, layer) < joint:
             raise ValueError(f"looks {left} and {right} on model {model} lose their large panels in lantern light "
-                             f"(main {main:.2f}, layer {layer:.2f})")
+                             f"(main {main:.2f}, combined {math.hypot(main, layer):.2f}, need {field} and {joint})")
 
 
 def check_row(row, who):
@@ -177,7 +211,7 @@ def check_cast(rows, residents):
             raise ValueError(f"model {model} needs 14 or 15 looks")
 
 
-def check_colours(rows):
+def check_colours(rows, repeats=()):
     """Return the closest same-model distances, including the original garments."""
     closest_main = closest_pair = math.inf
     seen = defaultdict(list)
@@ -221,7 +255,7 @@ def check_colours(rows):
         if key in combinations:
             raise ValueError(f"looks {combinations[key]} and {who} reuse the same main and layer")
         combinations[key] = who
-    check_night_panels(rows)
+    check_night_panels(rows, repeats)
     return closest_main, closest_pair
 
 
@@ -231,7 +265,7 @@ def validate(rows, residents):
     for who, row in enumerate(rows, 1):
         check_row(row, who)
     check_cast(rows, residents)
-    return check_colours(rows)
+    return check_colours(rows, disputed_pairs(RECHECKS, rows))
 
 
 def encode(rows):
@@ -263,7 +297,7 @@ def main():
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true", help="compare to the checked-in page (default)")
     parser.add_argument("--coverage", action="store_true", help="report counts by kind, model and variant field")
-    parser.add_argument("--night-review", action="store_true", help="rank all same-model pairs under warm light")
+    parser.add_argument("--night-review", action="store_true", help="list disputed pairs first, then rank the others")
     args = parser.parse_args()
     try:
         rows = build()
@@ -282,8 +316,9 @@ def main():
         print("\n".join(coverage(rows)))
     if args.night_review:
         print("model first second main layer combined (lamp CIE76, reference depth)")
-        for model, a, b, main, layer in sorted(night_pairs(rows), key=lambda p: math.hypot(*p[3:])):
-            print(f"{model:02d} {a:3d} {b:3d} {main:5.2f} {layer:5.2f} {math.hypot(main, layer):5.2f}")
+        for model, a, b, main, layer, repeat in night_review(rows):
+            mark = " recheck" if repeat else ""
+            print(f"{model:02d} {a:3d} {b:3d} {main:5.2f} {layer:5.2f} {math.hypot(main, layer):5.2f}{mark}")
 
 
 if __name__ == "__main__":

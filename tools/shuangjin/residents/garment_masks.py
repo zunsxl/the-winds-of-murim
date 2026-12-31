@@ -45,6 +45,9 @@ PADDING = 12
 # knot and the lining of his vents carry the red, never his linen or lapel.
 # Keep the broker's gold embroidery in its own colour like the raised gold. His
 # old painted hemband survives only on the shoes below the 8.5 cm costume cut.
+# These labels describe the original paint. The fitted pieces in garment_charts
+# replace it where the body was cut away. In particular, 06 wears a protected
+# Leather apron and 14 wears two main-dyed trouser legs behind a layer apron.
 GARMENTS = {
     "Porter": ("jacket", "trousers", "cuffs sash loops"),
     "Pilot": ("smock", "shirt trousers rolls", "band sash"),

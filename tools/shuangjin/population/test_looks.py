@@ -31,11 +31,35 @@ class Outfits(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "45 and 231 .*lantern"):
             looks.check_night_panels([dict(row, trim="20273c"), other])
 
+    def test_night_review_keeps_both_votes_ahead_of_the_lamp_ranking(self):
+        rows = looks.build()[::-1]
+        required = looks.disputed_pairs(looks.RECHECKS, rows)
+        self.assertEqual(len(required), 21)
+        self.assertTrue({(2, 2, 231), (24, 213, 219), (8, 99, 211)} <= required)
+        report = list(looks.night_review(rows))
+        self.assertEqual(len(report), 1985)
+        self.assertEqual({p[:3] for p in report[:21] if p[-1]}, required)
+        self.assertFalse(any(p[-1] for p in report[21:]))
+        self.assertCountEqual([p[:-1] for p in report], looks.night_pairs(rows))
+        self.assertGreater(max(math.hypot(*p[3:5]) for p in report[:21]), math.hypot(*report[21][3:5]))
+
     def test_lamp_main_and_combined_floors_apply_independently(self):
-        for main, layer in ((1, 36), (5, 5)):
+        for main, layer in ((4.99, 36), (6, 10)):
             with self.subTest(main=main), patch.object(looks, "night_pairs", return_value=[(9, 9, 129, main, layer)]):
                 with self.assertRaisesRegex(ValueError, "9 and 129 .*lantern"):
                     looks.check_night_panels([])
+
+    def test_previously_disputed_pairs_keep_a_larger_margin_in_both_fields(self):
+        rows = looks.build()
+        repeats = looks.disputed_pairs(looks.RECHECKS, rows)
+        # Sixth watchmen differed on the layer, runners on the main alone.
+        for a, b, main, layer, other, lining in (
+                (213, 219, "8e6851", "182a22", "786e48", "59282a"),
+                (33, 34, "794847", "9a7f68", "4b334a", "9a7f68")):
+            pair = [dict(rows[a - 1], main=main, layer=layer), dict(rows[b - 1], main=other, layer=lining)]
+            looks.check_night_panels(pair)
+            with self.subTest(first=a), self.assertRaisesRegex(ValueError, f"{a} and {b} .*lantern"):
+                looks.check_night_panels(pair, repeats)
 
     def test_page_rebuilds_byte_for_byte(self):
         data = looks.PAGE.read_bytes()
