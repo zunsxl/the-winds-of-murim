@@ -158,7 +158,7 @@ def drawn_out(c, side, first=0, by=(.17, 0., -.012), wait=5.):
     def things(b, t):
         got = c.things(b, t)
         if joint in got and t * n >= down:
-            got[joint] = c.things(b, max(down, t * n - wait) / n)[joint]
+            got[joint] = c.things(b, max(down + 1e-6, t * n - wait) / n)[joint]          # just after the hand let go, not just before
         return got
     return replace(c, pose=out, things=things)
 

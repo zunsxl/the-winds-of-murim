@@ -52,6 +52,18 @@ class Cloth(unittest.TestCase):
 
     def test_the_meal_is_among_the_hand_overs(self):
         self.assertIn(('SitDownBare', 'Eat'), check_chain.MEAL)
+        self.assertIn(('Eat', 'StandUpBare'), check_chain.ANYWHERE)
+
+    def test_seated_cloth_stays_near_its_place_all_through(self):
+        world = np.tile(np.eye(4), (5, 4, 1, 1))
+        world[:, 0] = moved(about=30.)
+        parents, cell, want = np.array([0, 1]), np.array([0, 1]), np.array([(.01, 0., .02), (0., .03, 0.)])
+        moves = np.zeros((5, 2, 3))
+        moves[2, 0], moves[3, 1] = (.10, 0., 0.), (0., .035, 0.)
+        cloth_join.steady(world, moves, parents, cell, want)
+        off = np.array([np.linalg.norm(cloth_join.shifts(w, m, parents) - want, axis=1) for w, m in zip(world, moves)])
+        self.assertLess(off.max(), cloth_join.SWAY + 1e-9)
+        np.testing.assert_allclose(moves[3, 1], (0., .035, 0.))                            # what was near enough stays
 
     def test_both_ends_take_the_wanted_shift_and_the_middle_keeps_its_own(self):
         frames = 90
@@ -79,13 +91,23 @@ class Hands(unittest.TestCase):
     def test_the_hand_draws_out_before_the_thing_drops_and_the_feet_do_not_wait(self):
         clip = drawn_out(self.clip, 'l', wait=5.)
         self.assertEqual(clip.things(None, .40)['ik_hand_l'][2, 3], .40)
-        self.assertEqual(clip.things(None, .49)['ik_hand_l'][2, 3], .46)                   # it still lies where it was let go
+        self.assertAlmostEqual(clip.things(None, .49)['ik_hand_l'][2, 3], .46, places=6)     # it still lies where it was let go
         self.assertAlmostEqual(clip.things(None, .60)['ik_hand_l'][2, 3], .55)
         self.assertEqual(clip.things(None, .49)['ik_hand_gun'][2, 3], -.49)                 # nothing else waits
         self.assertEqual(clip.pose(.60).feet['l'][0], .60)
         aside = sum(w * r.shift[0] for w, r in clip.pose(.60).hands['l'])
         self.assertAlmostEqual(aside, .17)
         self.assertEqual(clip.pose(.40).hands['l'], [(1., Reach(at=(0., 0., .40), space='floor'))])
+
+    def test_a_thing_let_go_never_jumps_back_to_the_hand(self):
+        """In 82 frames the moment of release has no exact number. The thing must not ride the hand again after it."""
+        n, down = 82, .46
+
+        def things(b, t):
+            return {'ik_hand_l': moved(0., 0., .1) if t >= down else moved(.128, 0., .1)}
+        clip = drawn_out(Clip('TakeOff', n, self.clip.pose, things=things), 'l')
+        after = [clip.things(None, k / n)['ik_hand_l'][0, 3] for k in range(n + 1) if k / n >= down]
+        self.assertEqual(set(after), {0.})
 
     def test_a_load_hangs_from_the_hand_that_holds_its_loop(self):
         loop = np.array((0., 0., 1.))

@@ -162,6 +162,7 @@ private:
 		double LeanCm = 0.0;
 		double RoomCm = 0.0; // For that lean
 		double TurnDeg = 0.0; // At the door
+		TWeakObjectPtr<const AMurimDoorActor> TurnedTo; // That door, also once the hand has let go
 		bool bLeftHand = false;
 		bool bShort = false;
 		bool bPulls = false;

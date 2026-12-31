@@ -271,6 +271,7 @@ void UMurimResidentMoveSubsystem::LeaveDoor(AMurimResidentActor& Person, FErrand
 	Errand.HandWeight = 0.0;
 	Errand.bShort = false;
 	Errand.Door.Reset();
+	Errand.Stand.Reset();
 	Errand.bAtDoor = false;
 	if (Errand.SwaySec <= 0.0) // A stumble has a lean of its own
 	{

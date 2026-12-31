@@ -570,6 +570,8 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				double Bundle = 1.0e9; // From its nearest corner to the leaf, as that begins to move
 				double Own = 1.0e9;
 				FString OwnAt;
+				int32 Closed = 0;  // Frames of the reach at the closed leaf, and those with points of the thing
+				int32 Sampled = 0;
 				int32 SweptFrames = 0;
 				int32 SweptPoints = 0;
 				double Nearest = 1.0e9;
@@ -601,6 +603,8 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 						const FVector Leaf = Door->PalmOnLeaf(Stands, bLeft, 110.0, 0.0, Turned);
 						const FVector Off = Door->LeafNormal(Stands, bLeft, Turned);
 						const TArray<FVector> Points = OwnPointsCm(Person, !bLeft);
+						Closed += Turned == 0.0 ? 1 : 0;
+						Sampled += Turned == 0.0 && Points.Num() > 0 ? 1 : 0;
 						for (const FVector& Corner : Points)
 						{
 							const double Cm = ((Corner - Leaf) | Off) + AMurimDoorActor::PalmCm;
@@ -717,6 +721,9 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s holds a thing of their own %.1f cm off the leaf"),
 				                         Id, *Door->GetDoorId(), *From, Own),
 				         !bThing || (Own > 0.0 && Own < 1.0e8));
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s is measured in %d of %d frames of the reach"), Id,
+				                         *Door->GetDoorId(), *From, Sampled, Closed),
+				         !bThing || (Closed > 0 && Sampled == Closed));
 				if (bThing)
 				{
 					double& Thing = Things.FindOrAdd(Id, 1.0e9);
@@ -777,6 +784,7 @@ bool FMurimResidentEveryDoorTest::RunTest(const FString&)
 		return false;
 	}
 	int32 Asked = 0;
+	int32 Turned = 0;
 	double Furthest = 0.0;
 	for (AMurimDoorActor* Door : Feet.City.Doors->GetRegisteredDoors())
 	{
@@ -794,15 +802,16 @@ bool FMurimResidentEveryDoorTest::RunTest(const FString&)
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d reaches %s%s"), Person->GetResident().Id, *Door->GetDoorId(),
 				                         End),
 				         Feet.Bodies->UseDoor(Person, Door, &Through) > 0.0);
-				Feet.Bodies->CancelReach(Person);
-				Person->ResetMoves();
+				Turned += FMath::Abs(Feet.Bodies->DoorTurnDeg(*Person, *Door, &Through)) > 0.0 ? 1 : 0;
+				Feet.Bodies->ForgetAll(); // Or the next door would be opened as this one was
 				Person->SetActorLocation(Home);
 				++Asked;
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("T-ENG-82 a hand for all %d pairs of person and landing, up to %.0f cm away"), Asked,
-	                        Furthest));
+	AddInfo(FString::Printf(TEXT("T-ENG-82 a hand for all %d pairs of person and landing, up to %.0f cm away, %d of "
+	                             "them turned"),
+	                        Asked, Furthest, Turned));
 	return !HasAnyErrors();
 }
 

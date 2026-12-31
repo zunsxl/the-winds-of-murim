@@ -741,7 +741,10 @@ double UMurimResidentMoveSubsystem::ThingTurnDeg(AMurimResidentActor& Person, co
 			break; // And not with an arm at full stretch
 		}
 	}
-	Errand.Stand = FStand{&Door, Feet, Turn};
+	if (Best > -UE_BIG_NUMBER)
+	{
+		Errand.Stand = FStand{&Door, Feet, Turn}; // Somebody in the way may be gone in the next frame
+	}
 	return Turn;
 }
 
@@ -754,7 +757,7 @@ double UMurimResidentMoveSubsystem::DoorTurnDeg(AMurimResidentActor& Person, con
 	{
 		return 0.0;
 	}
-	if (IsAtDoor(Person))
+	if (IsAtDoor(Person) && Errands.FindChecked(&Person).TurnedTo == &Door)
 	{
 		return Errands.FindChecked(&Person).TurnDeg;
 	}
@@ -909,7 +912,19 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	const FVector Feet = Person->GetActorLocation();
 	FHandPlan Plan;
 	Plan.Move = MoveFor(*Door, Door->OpensTowards(Feet));
+	// The turn may be as old as the wait before the door. If another one is right by now, they turn first.
+	constexpr double SameTurnDeg = 1.0;
+	TOptional<FStand> Stood;
+	if (FErrand* Waiting = Errands.Find(Person))
+	{
+		Swap(Stood, Waiting->Stand);
+	}
 	Plan.TurnDeg = DoorTurnDeg(*Person, *Door, ThroughCm);
+	if (Stood.IsSet() && Stood->Door == Door && Stood->FeetCm.Equals(Feet, 0.5) &&
+	    FMath::Abs(Stood->TurnDeg - Plan.TurnDeg) > SameTurnDeg)
+	{
+		return 0.0;
+	}
 	Plan.bLeft = bSideways ? Plan.TurnDeg > 0.0 : Person->OpensWithLeft();
 	Plan.ThingCm = bSideways ? 0.0 : ThingAheadCm(*Person, Plan.Move, Plan.TurnDeg);
 	const FVector Through = ThroughCm ? *ThroughCm : Feet + FLeafAhead(Feet, *Door, Plan.bLeft).Ahead * 100.0;
@@ -928,6 +943,10 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	Errand.bAtDoor = true;
 	Errand.bLeftHand = Plan.bLeft;
 	Errand.TurnDeg = Plan.TurnDeg;
+	Errand.TurnedTo = Door;
+	FMurimResidentReach Reach; // Which hand it is, before that has begun to move
+	Reach.bLeft = Plan.bLeft;
+	Person->GetAnim()->SetReach(Reach);
 	Errand.HandUpCm = Plan.HandUpCm;
 	Errand.RoomCm = Plan.LeanCm;
 	// Up to the leaf and back out of its swing. The body's place on the route stays the same.
@@ -985,6 +1004,7 @@ void UMurimResidentMoveSubsystem::CancelReach(const AMurimResidentActor* Person)
 	if (FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(Person)))
 	{
 		Errand->Door.Reset();
+		Errand->Stand.Reset();
 	}
 }
 

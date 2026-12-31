@@ -4,7 +4,7 @@
 
 Prints every pair whose worst joint differs by more than the limit in millimetres, or 12 degrees. The game blends over a
 fifth of a second, which hides a breath but no jump. Loops are entered and left at any time, so their own sway counts too.
-At a meal the hands go up to the bowl, so there only the shift of the cloth is compared.
+At a meal the hands go up to the bowl, so there only the shift of the cloth is compared, and from every frame of a seated loop.
 """
 import argparse
 import json
@@ -20,7 +20,8 @@ CHAIN = (('SitDown', 'Sit'), ('Sit', 'StandUp'), ('SitDownBare', 'SitBare'), ('S
          ('Sleep', 'GetUp'), ('GetUp', 'SitBare'), ('TakeOff', 'Rest'), ('Rest', 'PutOn'), ('Rest', 'PickUp'), ('PutDown', 'Rest'), ('Rest', 'SitDownBare'),
          ('StandUpBare', 'Rest'))
 DOZE = (('Rest', 'LieDown'), ('LieDown', 'Sleep'), ('Sleep', 'GetUp'), ('GetUp', 'Rest'))
-MEAL = (('SitDownBare', 'Eat'), ('SitBare', 'Eat'), ('Eat', 'SitBare'), ('Eat', 'StandUpBare'))
+MEAL = (('SitDownBare', 'Eat'),)
+ANYWHERE = (('SitBare', 'Eat'), ('Eat', 'SitBare'), ('Eat', 'StandUpBare'), ('SitBare', 'StandUpBare'), ('Sit', 'StandUp'))        # left at any moment
 STANCE = ('SitDown', 'TakeOff', 'DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut', 'Salute', 'StumbleF', 'StumbleB', 'StumbleL', 'StumbleR', 'Work')      # begin in the stance
 BACK = ('StandUp', 'PutOn', 'DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut', 'Salute', 'StumbleF', 'StumbleB', 'StumbleL', 'StumbleR')                 # and end in it
 
@@ -63,6 +64,7 @@ def one(job):
         rows.append((i, f'{a} > {c}', *apart(person, clip(a)[-1], clip(c)[0])))
     if not body:
         rows += [(i, f'{a} > {c}', *cloth_apart(person, clip(a)[-1], clip(c)[0])) for a, c in MEAL]
+        rows += [(i, f'{a} anywhere > {c}', *max((cloth_apart(person, w, clip(c)[0]) for w in clip(a)), key=lambda r: r[0])) for a, c in ANYWHERE]
     rows += [(i, f'stance > {n}', *apart(person, stance, clip(n)[0])) for n in STANCE]
     rows += [(i, f'{n} > stance', *apart(person, clip(n)[-1], stance)) for n in BACK]
     return rows
