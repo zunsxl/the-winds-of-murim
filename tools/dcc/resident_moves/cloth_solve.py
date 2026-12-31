@@ -17,13 +17,13 @@ from scipy.spatial import cKDTree
 import warp as wp
 
 import cloth_design
-import cloth_join
 import under
 from clips import OUT as BODIES
 from person import IDS, ROOT, Person
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))            # person.py puts another check.py first
 import check  # noqa: E402
+import cloth_join  # noqa: E402
 
 OUT = ROOT / 'Saved/ResidentMoves/clips'
 
@@ -37,6 +37,7 @@ QUICK = .02             # metres that a push may move a cell in one round
 WAIST, HEM, DEEP = .025, .11, .38                     # and in all: where the cloth is held, where it hangs, and down onto the legs of somebody who lies
 LEG = .30               # metres over a point where the upper side of a leg is looked for
 SPAN, SAG = .09, .03    # metres. The front of a skirt spans from leg to leg and beyond them, and hangs through that far
+PLEATED = 5, 10, 13      # their skirts sink on level thighs too, or one looks into the hem while the legs swing. Other cloth crumples from it
 SLIPPED = .25           # share of a panel's front that has to lie too low before it comes up
 SPREAD, KEEP = .5, .93  # how much of a shift goes over to the cloth round it in one round, and what is left of it
 BLUR = .13              # metres over which a push spreads along the cloth
@@ -394,11 +395,15 @@ class Cloth:
         beneath = [arr(np.array([k.id for k in row], 'u8'), wp.uint64) for row in (legs or mesh)]
 
         out, before, hips = np.zeros((long, many, count, 3), 'f4'), None, self.person.rig.ids['pelvis']
+        thighs = [self.person.rig.ids[f'thigh_{t}'] for t in 'lr']
         for lap in range(2 if any(loop) else 1):
             for f in range(long):
                 pose = np.stack([w[min(f, len(w) - 1)][:, :3] for w in worlds])
                 m = arr(pose.astype('f4'), v4)
-                fall = arr((FALL * np.clip((.5 - pose[:, hips, 2, 2]) / .4, 0., 1.) * np.array(lies)).astype('f4'), wp.float32)
+                level = np.clip((.5 - pose[:, hips, 2, 2]) / .4, 0., 1.)
+                if self.person.i in PLEATED:
+                    level = np.maximum(level, np.clip((.6 - pose[:, thighs, 2, 2].max(axis=1)) / .4, 0., 1.))
+                fall = arr((FALL * level * np.array(lies)).astype('f4'), wp.float32)                 # on hips or thighs that lie level
                 turn = pose[:, self.lead, :, :3]
                 if before is not None:                      # a shift goes along with the body
                     shift = arr(np.einsum('cjab,cjb->cja', turn @ np.swapaxes(before, -1, -2), shift.numpy()).astype('f4'), v3)
