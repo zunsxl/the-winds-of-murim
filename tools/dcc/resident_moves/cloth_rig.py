@@ -30,6 +30,7 @@ RECIPE = 'cloth-rig-4'              # part of the stamp. Raise it when the same 
 FIRST_ID = 1_900_000_000            # the delivered identities lie below
 CHECKED = set()                     # stems whose files were found current in this run
 MOST, SPLIT = 160, 8                # cloth joints a person, and joints a point
+ALL = 255                          # joints of a mesh, with the delivered ones
 SAME = 1e-6                         # what a delivered joint and its cloth joints may carry more or less than it did alone
 UPRIGHT = np.array(((1., 0., 0., 0.), (0., 0., 1., 0.), (0., -1., 0., 0.), (0., 0., 0., 1.)))     # the armature lies on its back in the file
 
@@ -127,6 +128,8 @@ def read_joints(rows, known, stem):
     names, parents, at = [str(n) for n in rows['joints']], [str(n) for n in rows['parents']], rows['at'].astype('d')
     if not 0 < len(set(names)) == len(names) <= MOST or set(names) & set(known) or not all(n.startswith('cloth_') for n in names):
         raise ValueError(f'{stem}: bad names of cloth joints')
+    if len(known) + len(names) > ALL:
+        raise ValueError(f'{stem}: {len(known) + len(names)} joints, and a mesh may have {ALL}')
     if lost := set(parents) - set(known):
         raise ValueError(f'{stem}: {sorted(lost)} are no joints to hang on')
     if at.shape != (len(names), 3) or not np.isfinite(at).all():

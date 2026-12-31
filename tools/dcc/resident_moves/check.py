@@ -614,18 +614,21 @@ def joints_of(file):
         return data['turns'].shape[1]
 
 
-def person_for(i, move, kept={}):
+KEPT = {}               # the person looked at last, with and without cloth joints
+
+
+def person_for(i, move):
     """The person with the rig that a clip was solved for: with cloth joints (CLOTH.md) or without. The last one of each kind is kept."""
-    bare = kept.get(False)
+    bare = KEPT.get(False)
     if bare is None or bare.i != i:
-        kept.clear()
-        bare = kept[False] = Person(i, cloth=False)
+        KEPT.clear()
+        bare = KEPT[False] = Person(i, cloth=False)
     file = CLIPS / f'{i:02d}/{move}.npz'
     if not file.is_file() or joints_of(file) == len(bare.rig.names):
         return bare
-    if True not in kept:
-        kept[True] = Person(i)
-    return kept[True]
+    if True not in KEPT:
+        KEPT[True] = Person(i)
+    return KEPT[True]
 
 
 def delivered_walk(person):

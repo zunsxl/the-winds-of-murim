@@ -68,6 +68,13 @@ class Records(unittest.TestCase):
         self.assertEqual((w[1] > 0.).sum(), rig.SPLIT)                   # the smallest shares went back to the joint
         self.assertEqual({k: round(v, 6) for k, v in zip(ids[2], w[2]) if v}, {0: .25, 1: .75})
 
+    def test_a_mesh_has_255_joints_at_most(self):
+        known, names = [f'joint_{k}' for k in range(104)], [f'cloth_{k:03d}' for k in range(152)]
+        rows = lambda n: dict(joints=np.array(names[:n]), parents=np.array(known[:1] * n), at=np.zeros((n, 3)))
+        self.assertEqual(len(rig.read_joints(rows(151), known, STEM)[0]), 151)
+        with self.assertRaisesRegex(ValueError, '256 joints'):
+            rig.read_joints(rows(152), known, STEM)
+
     def test_a_reduced_point_asks_its_own_piece(self):
         old = np.array(((0., 0., 0.), (0., 1., 0.)))                    # apron and coat, a centimetre apart
         charts = np.array(((1., 0.), (2., 0.)))

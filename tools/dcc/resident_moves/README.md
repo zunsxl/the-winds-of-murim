@@ -12,7 +12,7 @@ How the residents walk, turn, sit, eat, sleep, work, use doors, make room, stumb
 | Bodies | Here, in NumPy | One clip per person and move: pelvis, back, arms, hands, fingers, legs. Solved and measured offline, then written straight into Unreal sequences |
 | Loads and tools | `Content/Characters/Residents/<Key>/SM_…` and the surfaces | The delivered mesh keeps its load and tools. A move that sets them aside hides them on the body and shows the same thing as a mesh of its own, riding a spare joint and then resting on the floor |
 
-The delivered meshes, maps, rigs, and the `Idle` and `Walk` clips stay byte for byte.
+The delivered maps and the `Idle` and `Walk` clips stay byte for byte. The rigs gained joints that only shift hanging cloth ([CLOTH.md](CLOTH.md)). At rest they change nothing, so shape, stance, `Idle` and `Walk` look as delivered.
 
 ## Space and names
 
@@ -39,12 +39,11 @@ Assets: `/Game/Characters/Residents/<Key>/A_SJ2_<NN>_<Key>_<Move>`, 30 frames a 
 | `Salute` | Once | By kind, see below |
 | `StumbleF` `StumbleB` `StumbleL` `StumbleR` | Once | Upper body only: thrown towards front, back, left, right. The feet catch the body in the game |
 | `TakeOff` `PutOn` | Once | Sets the load down beside the free hand and the tools in front, or takes them up again |
-
-| `Rest` `WalkBare` `SitDownBare` `SitBare` `StandUpBare` | As their namesakes | With load and tools put away, so both arms are free |
+| `Rest` `WalkBare` `FrailBare` `SnowBare` `SitDownBare` `SitBare` `StandUpBare` | As their namesakes | With load and tools put away, so both arms are free |
 
 Eating, lying down, sweeping, lifting and the bundle walk begin and end with load and tools put away. `TakeOff` leads there and `PutOn` back. Four people sleep sitting on the bed's edge (`doze`): 2, 6 and 17 wear a wide straw hat that cannot come off, and the armour skirts of 24 would open over his legs.
 
-While somebody sits or lies, the surfaces raise whatever is under the seat or bed top onto it (`settle.py`). Coat backs and wide sleeves hang on no joint of their own.
+While somebody sits or lies, the surfaces raise whatever is under the seat or bed top onto it (`settle.py`).
 
 Turning on the spot, making room and the steps of a stumble have no clip. The feet do them under whatever the body plays.
 
@@ -70,7 +69,7 @@ Nothing is weighted to `ik_hand_l`, `ik_hand_r`, `ik_hand_gun` and `interaction`
 
 ## Clip files
 
-`clips.py` writes `Saved/ResidentMoves/clips/<NN>/<Move>.npz` (`turns` as quaternions w x y z per frame and joint in armature axes after the parent, `moves` in metres) and one `Saved/ResidentMoves/clips/<NN>/moves.json`:
+`clips.py` writes the bodies to `Saved/ResidentMoves/clips_body`. `cloth_solve.py` adds the cloth and writes `Saved/ResidentMoves/clips/<NN>/<Move>.npz` (`turns` as quaternions w x y z per frame and joint in armature axes after the parent, `moves` in metres) and one `Saved/ResidentMoves/clips/<NN>/moves.json`:
 
 ```json
 {"id": 1, "key": "Porter", "seatBackCm": 40.0, "moves": {"Loaded": {"frames": 36, "loop": true, "kind": "Gait",
@@ -79,7 +78,7 @@ Nothing is weighted to `ik_hand_l`, `ik_hand_r`, `ik_hand_gun` and `interaction`
 
 `plant` lists the shares of the clip in which a sole stays put. `aside` says that own load and tools are off the body. `carry` maps a spare joint to `Bowl`, `Chopsticks`, `Broom`, `Bundle`, `Left`, `Right` or `Load`.
 
-The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64 KiB, checked like the other data files). It is a compact form with the usual value left out, because 24 people with 30 moves would not fit otherwise:
+The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64 KiB, checked like the other data files). It is a compact form with the usual value left out, because 24 people with 32 moves would not fit otherwise:
 
 ```json
 {"schemaVersion": 1, "people": [
@@ -95,7 +94,7 @@ The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64
 | `feetCm` | Middle of the feet from the actor's origin, ahead and to the person's right | `[-y, -x]` of `feetCm` |
 | `bedCm` | Middle of the bed from the middle of the feet, ahead and to the right | `[aheadCm, -sideCm]` |
 | `doze` | Sleeps seated. Left out when false | `doze` |
-| `frames`, `cycleCm` | Length, and for the four gaits and `WalkBare` the ground of one cycle | The same |
+| `frames`, `cycleCm` | Length, and for the gaits the ground of one cycle | The same |
 | `l`, `r` | Plants as one flat list of from and to. **Left out: the sole stays down throughout. Empty: it never stands** | `plant` |
 | `aside` | `true`, or from and to of the part with load and tools off the body. Left out when false | `aside` |
 | `carry` | Spare joint to thing. Left out when empty | `carry` |
@@ -128,4 +127,4 @@ $v = "Saved/ResidentMoves/venv/Scripts/python.exe"          # NumPy, SciPy, Pill
 & $v -B tools/dcc/resident_moves/check.py --ids 5                        # sliding, clipping, joints
 ```
 
-A finding is a place to look at, not always a fault. The check also counts a fold at the belly, a view under a hem and trousers seen through an open coat front.
+A finding is a place to look at, not always a fault. `far` marks what may be visible in the whole figure. That grade is a rough ranking and misses a leg through a skirt of like colour.

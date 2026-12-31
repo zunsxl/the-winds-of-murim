@@ -468,7 +468,7 @@ CHAINS = (('Loaded', 'Frail', 'Snow', 'FrailBare', 'SnowBare', 'WalkBare', 'SitD
            'GestureOut', 'Salute', 'StumbleF', 'StumbleB', 'StumbleL', 'StumbleR', 'Rest', 'TakeOff', 'PutOn'),
           ('Sit', 'SitBare', 'Eat', 'StandUp', 'StandUpBare', 'LieDown'), ('Sleep',), ('GetUp',))
 AFTER = {'Sit': 'SitDown', 'SitBare': 'SitDownBare', 'Eat': 'SitDownBare', 'StandUp': 'SitDown', 'StandUpBare': 'SitDownBare', 'LieDown': 'SitDownBare', 'Sleep': 'LieDown',
-         'GetUp': 'LieDown'}
+         'GetUp': 'Sleep'}
 LYING = 'LieDown', 'Sleep', 'GetUp'
 
 
