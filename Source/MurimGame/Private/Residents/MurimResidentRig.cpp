@@ -341,5 +341,11 @@ void FMurimResidentRig::SolveArm(FCompactPose& Pose, const FMurimResidentReach& 
 	Limb.EndCm = FMath::Lerp(Wrist, End, Reach.Weight);
 	Limb.EndTurn = FQuat::Slerp(FQuat::Identity, Raise, Reach.Weight) * Hand.GetRotation();
 	Limb.Hint = Elbow - 0.5 * (Shoulder + Wrist);
+	// An arm that goes out to the side past a bundle lets the elbow hang. As the clip has it, it would swing back into the
+	// jacket. The mesh faces +Y.
+	constexpr double AheadShare = 0.6;
+	const double Ahead = (Reach.PalmCm - Shoulder).GetSafeNormal() | FVector::YAxisVector;
+	const double Aside = FMath::SmoothStep(0.0, 1.0, 1.0 - Ahead / AheadShare) * FMath::Min(1.0, 2.0 * Reach.Weight);
+	Limb.Hint = FMath::Lerp(Limb.Hint.GetSafeNormal(), FVector(0.0, 0.35, -1.0).GetSafeNormal(), Aside);
 	SolveLimb(Pose, Bones, Limb);
 }

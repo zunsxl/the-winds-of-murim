@@ -23,12 +23,12 @@ def Work(b, S):
 
 
 def TakeOff(b, S):
-    """The hand with the shuttle goes down 10 cm further out, clear of the skirt."""
+    """The hand with the shuttle goes down 16 cm further out, clear of the skirt."""
     clip = folded(b, m.TakeOff(b, S), (.0, .34), (.60, .92))
     inner = clip.pose
 
     def pose(t):
-        out, far = inner(t), .10 * np.sin(np.pi * np.clip((t - .06) / .40, 0., 1.)) ** 2
+        out, far = inner(t), .16 * np.sin(np.pi * np.clip((t - .06) / .40, 0., 1.)) ** 2
         rows = [(1., out.hands['r'])] if isinstance(out.hands['r'], Reach) else out.hands['r']
         out.hands['r'] = [(k, _aside(r, far)) for k, r in rows]
         return out

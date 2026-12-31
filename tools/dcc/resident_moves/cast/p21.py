@@ -90,3 +90,6 @@ def Work(b, S):
     k.at(.62, hands_r=Reach(shift=(-.02, .16, .0), spin=(8., 0., -14.), elbow=(.7, -.4, -1.)), back=(11., 0., -6.), head=(-2., 5., -3.))
     k.at(.74, hips=(-.018, .02, -.006), back=(9., 0., -5.), head=(-6., -2., 4.), hands_r=offer)
     return Clip('Work', 168, k.pose, loop=True)
+
+
+def LieDown(b, S): return m.swept(b, S, m.LieDown(b, S))        # noqa: E704

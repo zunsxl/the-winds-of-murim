@@ -30,4 +30,8 @@ $v = "Saved/ResidentMoves/venv/Scripts/python.exe"
 & $v -B tools/dcc/resident_moves/cloth_solve.py --ids 5 --watch        # tells how deep cloth lies in the body before and after
 ```
 
+**Where cloth falls.** The solver pushes cloth out of the body, and on somebody who lies it also lets it sink onto the legs. Two lists in `cloth_solve.py` extend that. `PLEATED`: skirts that sink on level thighs too, while the legs swing onto the bed or off it. `STOOPS`: robes that also fall behind the thighs in a crouch. Without it the back of the robe of 12 stood out like a shelf, and one looked under it. Try both on a new person and keep what the checker and the eye prefer.
+
+**At a meal** the hands go up to the bowl, but hips and legs stay as in `SitBare`. So `Eat` takes over that cloth at both ends, and `check_chain.py` compares only the shift of the cloth there.
+
 `cloth_build.py` brings rigs, clips and tables into Unreal in one go and then runs the checks and pictures. It does not run `under.py`. After a change to the ranks run `under.py` and `steps.py` first.

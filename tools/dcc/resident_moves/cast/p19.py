@@ -146,7 +146,7 @@ def TakeOff(b, S):
         return out
     b.solve(lowered(down))
     at_rest = b.palm_at('l')
-    return replace(c, pose=lowered, things=stands)
+    return round_by(replace(c, pose=lowered, things=stands), 'r', .66, 1., replace(HANG['r'], at=(.86, .44, -.86)), .7)          # up beside the wide jacket
 
 
 def spun(b, tip, way, angle):

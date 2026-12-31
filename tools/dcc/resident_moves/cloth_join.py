@@ -3,7 +3,8 @@
     python -B tools/dcc/resident_moves/cloth_join.py [--ids 5]      changes clips in place, and cloth_solve.py runs it at its end
 
 The solver looks at one clip after the other, so a robe that has come to rest in `Sleep` still lay higher at the end of `LieDown`. The
-loops stay as they are. What leads into them or out of them takes over their cloth, over the last or first second.
+loops stay as they are. What leads into them or out of them takes over their cloth, over the last or first second. A meal is a loop
+too, but one sits down to it and goes on sitting after it, so it takes over the cloth of `SitBare` at both ends.
 In the stance all cloth rests.
 """
 import argparse
@@ -59,6 +60,12 @@ def run(i):
         mm = lead(other['world'], other['moves'], parents, cell, want, at_end)
         other['changed'] = True
         most = max(most, (mm, f'{a} > {c}'))
+    sat, meal = clip('SitBare'), clip('Eat')
+    want = shifts(sat['world'][0], sat['moves'][0], parents)[first]
+    for at_end in (False, True):
+        mm = lead(meal['world'], meal['moves'], parents, cell, want, at_end)
+        most = max(most, (mm, 'Eat > SitBare' if at_end else 'SitBare > Eat'))
+    meal['changed'] = True
     rest = np.zeros((len(first), 3))
     for name, at_end in [(n, False) for n in STANCE] + [(n, True) for n in (*BACK, 'Work')]:                # `Work` goes round
         other = clip(name)

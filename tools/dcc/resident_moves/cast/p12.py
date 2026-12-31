@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach
-from cast.p07 import curved, eating, remade, slower, swapped
+from cast.p07 import curved, drawn_out, eating, remade, slower, swapped
 from cast.p09 import level
 from keys import Clip, Track
 
@@ -18,7 +18,7 @@ round_robe = curved(swapped(m.TakeOff, lambda t, r: IDLE if t == 'r' and r is m.
 
 def TakeOff(b, S):
     """The tag at the belt goes with the right thigh. Upright a little, in the crouch enough to lie on the robe and not in it."""
-    c, (thigh, share) = round_robe(b, S), b.rig.follow['aux_gear_a_01']
+    c, (thigh, share) = drawn_out(round_robe(b, S), 'l'), b.rig.follow['aux_gear_a_01']
 
     def pose(t):
         out = c.pose(t)
@@ -48,3 +48,6 @@ def Work(b, S):
     k.at(.82, back=(1., 0., 3.), head=(-7., 3., 4.), hips=(.010, 0., -.001), hands_r=Reach(shift=(.05, -.03, .05), spin=(-14., 0., 0.)),
          hands_l=Reach(shift=(0., .02, .01), spin=(5., 0., 0.)))
     return Clip('Work', 180, k.pose, loop=True)
+
+
+def LieDown(b, S): return m.swept(b, S, m.LieDown(b, S))        # noqa: E704

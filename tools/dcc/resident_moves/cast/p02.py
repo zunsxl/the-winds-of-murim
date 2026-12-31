@@ -5,11 +5,11 @@ import numpy as np
 
 import moves as m
 from body import HOLD, Reach
-from cast.p01 import DOWN, UP, aside, seated
+from cast.p01 import DOWN, UP, aside, detour, seated
 from keys import Clip, Track, ease
 
 KNEE = {t: replace(m.ON_KNEE, at=(.01, .155, .24)) for t in 'lr'}
-S = dict(squat=(0.38, 0.06, 64.1, 68.11, 0.42, 0.09), free='r', doze=True, hang={t: replace(m.HANG, at=(.47, .16, -1.)) for t in 'lr'}, lap=KNEE, bare_lap=KNEE)
+S = dict(squat=(0.78, 0.14, 49.0, 14.0, 0.6, 0.15), free='r', doze=True, hang={t: replace(m.HANG, at=(.47, .16, -1.)) for t in 'lr'}, lap=KNEE, bare_lap=KNEE)
 
 
 def over(share, *names):
@@ -37,8 +37,11 @@ LieDown, GetUp = nodding(LieDown), nodding(GetUp, True)
 
 
 def PickUp(b, S):
-    """The bundle swings a little ahead while the forearms come round behind it."""
-    return aside(m.PickUp(b, S), 'ik_hand_gun', (0., .04, 0.), .66, .76, .84, .97)
+    """She squats deep with a straight back, for in a bend one looks into the hollow cape. The hands go down outside the raised knees. The bundle
+    swings a little ahead while the forearms come round behind it.
+    """
+    round_knees = [(.10, .20, .25, .33, (.13, .06, .04))]
+    return aside(detour(b, m.PickUp(b, S), l=round_knees, r=round_knees), 'ik_hand_gun', (0., .04, 0.), .66, .76, .84, .97)
 
 
 def Work(b, S):

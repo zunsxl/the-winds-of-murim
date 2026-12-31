@@ -37,7 +37,8 @@ QUICK = .02             # metres that a push may move a cell in one round
 WAIST, HEM, DEEP = .025, .11, .38                     # and in all: where the cloth is held, where it hangs, and down onto the legs of somebody who lies
 LEG = .30               # metres over a point where the upper side of a leg is looked for
 SPAN, SAG = .09, .03    # metres. The front of a skirt spans from leg to leg and beyond them, and hangs through that far
-PLEATED = 5, 10, 13      # their skirts sink on level thighs too, or one looks into the hem while the legs swing. Other cloth crumples from it
+PLEATED = 5, 9, 10, 12, 13, 22       # their skirts sink on level thighs too, or one looks into the hem while the legs swing. Other cloth crumples from it
+STOOPS = {5: ('PickUp', 'PutDown'), 12: ('TakeOff', 'PutOn', 'PickUp', 'PutDown')}         # whose robe also falls behind level thighs in a crouch, or it stands open like a shelf
 SLIPPED = .25           # share of a panel's front that has to lie too low before it comes up
 SPREAD, KEEP = .5, .93  # how much of a shift goes over to the cloth round it in one round, and what is left of it
 BLUR = .13              # metres over which a push spreads along the cloth
@@ -342,7 +343,7 @@ class Cloth:
         return open_.astype('i4')
 
     def solve(self, worlds, boxes, loop, start, lies):
-        """worlds: list of (frames, joints, 4, 4), start: shifts to begin with. Returns the shift of every cell, (frames, cells, 3) for each clip."""
+        """worlds: list of (frames, joints, 4, 4), start: shifts to begin with. lies: 1 for somebody who lies, 2 for a stoop, or 0. Returns the shift of every cell, (frames, cells, 3) for each clip."""
         many, long, count, layers = len(worlds), max(len(w) for w in worlds), self.count, len(self.ranks)
         arr = lambda a, t: wp.array(np.ascontiguousarray(a), dtype=t)
         fv, fi, fw = arr(self.v[self.few].astype('f4'), v3), arr(self.ids[self.few].astype('i4'), wp.vec4i), arr(self.w[self.few].astype('f4'), v4)
@@ -395,15 +396,17 @@ class Cloth:
         beneath = [arr(np.array([k.id for k in row], 'u8'), wp.uint64) for row in (legs or mesh)]
 
         out, before, hips = np.zeros((long, many, count, 3), 'f4'), None, self.person.rig.ids['pelvis']
-        thighs = [self.person.rig.ids[f'thigh_{t}'] for t in 'lr']
+        legs_ = [self.person.rig.ids[f'{k}_{t}'] for k in ('thigh', 'calf') for t in 'lr']
+        lies, stoops = np.array(lies), np.array(lies) > 1.
         for lap in range(2 if any(loop) else 1):
             for f in range(long):
                 pose = np.stack([w[min(f, len(w) - 1)][:, :3] for w in worlds])
                 m = arr(pose.astype('f4'), v4)
                 level = np.clip((.5 - pose[:, hips, 2, 2]) / .4, 0., 1.)
                 if self.person.i in PLEATED:
-                    level = np.maximum(level, np.clip((.6 - pose[:, thighs, 2, 2].max(axis=1)) / .4, 0., 1.))
-                fall = arr((FALL * level * np.array(lies)).astype('f4'), wp.float32)                 # on hips or thighs that lie level
+                    level = np.maximum(level, np.clip((.6 - pose[:, legs_, 2, 2].max(axis=1)) / .4, 0., 1.))      # not over shins that hang from a seat
+                bent = np.clip((.75 - pose[:, legs_[:2], 2, 2].max(axis=1)) / .5, 0., 1.)
+                fall = arr((FALL * np.where(stoops, bent, level * lies)).astype('f4'), wp.float32)      # on hips or thighs that lie level
                 turn = pose[:, self.lead, :, :3]
                 if before is not None:                      # a shift goes along with the body
                     shift = arr(np.einsum('cjab,cjb->cja', turn @ np.swapaxes(before, -1, -2), shift.numpy()).astype('f4'), v3)
@@ -506,7 +509,7 @@ def run(i, moves=None, watch=False):
         worlds = [check.worlds_from(person, body / f'{n}.npz') for n in names]
         loops = [bool(told[n].get('loop')) for n in names]
         found = cloth.solve(worlds, [boxes_of(c, len(w)) for c, w in zip(clips, worlds)], loops, [last.get(AFTER.get(n), np.zeros((cloth.count, 3))) for n in names],
-                            [float(n in LYING) for n in names])
+                            [1. if n in LYING else 2. if n in STOOPS.get(i, ()) else 0. for n in names])
         if watch:
             deep = [np.array(k).reshape(-1, len(cloth.ranks), len(names), len(cloth.few)) for k in cloth.watch]
             for k, (n, w) in enumerate(zip(names, worlds)):
@@ -515,10 +518,11 @@ def run(i, moves=None, watch=False):
         for n, w, d, loop in zip(names, worlds, found, loops):
             last[n] = d[-1]
             near = lambda f: np.abs(w[f, :first] - stance[:first]).max() < .004
-            for _ in range(2 if n in LYING else 0):        # panels that lie side by side sink alike, or their seams would gape
+            sinks = n in LYING or n in STOOPS.get(i, ())
+            for _ in range(2 if sinks else 0):        # panels that lie side by side sink alike, or their seams would gape
                 d = .3 * d + .7 * np.einsum('jk,fka->fja', cloth.spread, d)
             lead = w[:, cloth.lead, :3, :3]
-            d = np.einsum('fjab,fjb->fja', lead, eased(np.einsum('fjba,fjb->fja', lead, d), near(0), near(-1), loop, SLOWER if n in LYING else SLOW))
+            d = np.einsum('fjab,fjb->fja', lead, eased(np.einsum('fjba,fjb->fja', lead, d), near(0), near(-1), loop, SLOWER if sinks else SLOW))
             moved_ = np.einsum('fjba,fjb->fja', w[:, parents, :3, :3], d[:, person.cell])            # along the axes of the joint that each hangs on
             with np.load(body / f'{n}.npz') as data:
                 q, s = data['turns'][:, :first], data['moves'][:, :first]

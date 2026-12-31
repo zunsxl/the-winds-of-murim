@@ -8,6 +8,7 @@ from body import Reach
 from cast.p01 import detour
 from cast.p02 import nodding
 from cast.p03 import stout
+from cast.p07 import drawn_out
 from keys import Clip, Track, ease
 
 KNEE = {t: replace(m.ON_KNEE, at=(.03, .14, .18)) for t in 'lr'}
@@ -38,7 +39,7 @@ PickUp = astride(PickUp)
 
 def TakeOff(b, S):
     """Both hands keep clear of the belly, and the right one takes the basket by its rope."""
-    return detour(b, m.TakeOff(b, S), l=[(.49, .60, .66, .735, (.10, .12, .08)), (.80, .86, .93, .995, (.10, 0., 0.))],
+    return detour(b, drawn_out(m.TakeOff(b, S), 'l', 80), l=[(.49, .60, .66, .735, (.10, .12, .08)), (.80, .86, .93, .995, (.10, 0., 0.))],
                   r=[(.037, .10, .13, .185, (.14, .08, -.04)), (.135, .185, .21, .29, (.14, .03, 0.)), (.21, .305, .33, .445, (.12, 0., -.06))])
 
 

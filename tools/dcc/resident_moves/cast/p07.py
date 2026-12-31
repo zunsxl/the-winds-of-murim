@@ -114,6 +114,55 @@ def laid(b):
     return np.outer(ahead, long) + np.outer(up, thin) + np.outer(np.cross(up, ahead), np.cross(thin, long))
 
 
+def by_the_loop(b, c, side='l', hold=(28., 44., 57., 71.), near=(20., 40., 48., 57.), elbow=(.9, -.6, .1)):
+    """The hand takes the load by its highest loop and goes down with it. In frames: hold, when the hand comes onto the loop, has it, lets go
+    and is off; near, when the load is drawn to the hand, until it stands.
+    """
+    points, rest = m.own_points(b, 'Load')[0], c.things(b, .5)['ik_hand_gun']
+    loop = points[(points @ rest[2, :3]).argmax()]                  # the top of the sling once it stands
+    held, close = (lambda k, r=r: float(m.ease((k - r[0]) / (r[1] - r[0])) * m.ease((r[3] - k) / (r[3] - r[2]))) for r in (hold, near))
+
+    def pose(t):
+        out = c.pose(t)
+        s = held(t * c.frames)
+        if s > 1e-6:
+            b.solve(out)
+            load = c.things(b, t)['ik_hand_gun']
+            out_, back, up = load[:3, :3] @ loop + load[:3, 3] - b.centre
+            hand = Reach(at=(SIDES[side] * out_, -back, up), fingers=(.15, 1., -.25), palm=(0., 0., -1.), elbow=elbow, space='floor', grip='rest')
+            out.hands[side] = blend(out.hands[side], hand, s)
+        return out
+
+    def things(b, t):
+        all_ = c.things(b, t)
+        load = all_['ik_hand_gun'].copy()
+        load[:3, 3] += close(t * c.frames) * (b.palm_at(side) - load[:3, :3] @ loop - load[:3, 3])
+        return {**all_, 'ik_hand_gun': load}
+    return replace(c, pose=pose, things=things)
+
+
+def drawn_out(c, side, first=0, by=(.17, 0., -.012), wait=5.):
+    """A thing lies on the open palm, so the hand draws out from under it before it drops. first: frames before the tools go down, wait: frames that takes."""
+    n, joint = c.frames, 'ik_hand_' + side
+    down, pose = first + .46 * (n - first), c.pose
+
+    def out(t):
+        now, f = pose(t), t * n
+        if f > down:                                        # the hand comes up that much later
+            now.hands[side] = pose(max(down, f - wait * float(m.ease((n - f) / (.35 * (n - down))))) / n).hands[side]
+        s = float(m.ease((f - down) / wait) * m.ease((n - f) / (.35 * (n - down))))
+        rows = [(1., now.hands[side])] if isinstance(now.hands[side], Reach) else now.hands[side]
+        now.hands[side] = [*rows, (s, Reach(space='floor', shift=by)), (-s, Reach(space='floor'))] if s > 0. else rows
+        return now
+
+    def things(b, t):
+        got = c.things(b, t)
+        if joint in got and t * n >= down:
+            got[joint] = c.things(b, max(down, t * n - wait) / n)[joint]
+        return got
+    return replace(c, pose=out, things=things)
+
+
 def lowered(make, down, up):
     """A shared move of the left hand, during which the right one takes the skein down between `down` and `up`."""
     def Move(b, S):
@@ -130,7 +179,14 @@ def lowered(make, down, up):
 DoorPush, DoorPull, DoorSlide = (lowered(k, .28, .74) for k in (m.DoorPush, m.DoorPull, m.DoorSlide))
 # Out here no elbow bends the wrong way in the crouch: the left one with its hand on the knee, the right one over the skein.
 OUT = replace(m.ON_KNEE, elbow=(1., .2, .3))
-TakeOff = swapped(m.TakeOff, lambda t, r: OUT if t == 'l' and r is m.ON_KNEE else replace(r, elbow=(1., 0., .4)) if t == 'r' and r.fixed is not None else r)
+_down = swapped(m.TakeOff, lambda t, r: OUT if t == 'l' and r is m.ON_KNEE else replace(r, elbow=(1., 0., .4)) if t == 'r' and r.fixed is not None else r)
+
+
+def TakeOff(b, S):
+    """The dyed skeins go down by their loop, in her hand all the way."""
+    return by_the_loop(b, _down(b, S), hold=(34., 46., 57., 71.), near=(41., 49., 51., 58.))
+
+
 GestureOut = lowered(m.GestureOut, .20, .80)
 
 

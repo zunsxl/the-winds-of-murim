@@ -5,6 +5,7 @@ import numpy as np
 
 import moves as m
 from body import HOLD, HOLD_HIPS, SIDES, SPINE, Reach, euler
+from cast.p19 import reaching
 from keys import Clip, Track, ease
 
 PALM = {t: replace(m.ON_KNEE, at=(.02, .145, .19)) for t in 'lr'}           # her sleeves and skirt are thick
@@ -180,3 +181,11 @@ def _level(name, free=False, both=False, slower=1.):
 globals().update({n: _level(n) for n in ('Loaded', 'Frail', 'Snow', 'SitDown', 'Sit', 'Salute')}, StandUp=_level('StandUp', slower=1.12),
                  **{n: _level(n, free=True) for n in ('DoorPush', 'DoorPull', 'DoorSlide', 'GestureOut')},
                  **{n: _level(n, both=True) for n in ('StumbleF', 'StumbleB', 'StumbleL', 'StumbleR')})
+
+
+def _farther(make):
+    """The open hand passes farther from the chest. Folded that tightly the cuff would come out through the back of the sleeve."""
+    return lambda b, S: reaching(make(b, S), 'l', 1.25)
+
+
+GestureOut = _farther(globals()['GestureOut'])

@@ -34,7 +34,7 @@ Assets: `/Game/Characters/Residents/<Key>/A_SJ2_<NN>_<Key>_<Move>`, 30 frames a 
 | `Work` | Loop, standing | The trade of each person with their own tool |
 | `PickUp` `PutDown` | Once | A bundle from and to the ground |
 | `Sweep` | Loop | Broom on `ik_hand_gun` |
-| `DoorPush` `DoorPull` `DoorSlide` | Once | The right or left hand reaches the leaf at 1.05 m. The game aims the hand at the real leaf |
+| `DoorPush` `DoorPull` `DoorSlide` | Once | The right or left hand reaches the leaf at 1.05 m. The game aims the hand at the real leaf, and turns the person as far as the thing in the other hand asks for |
 | `GestureOut` | Loop with a way in and out | An open hand shows the way out, the other stays with its load |
 | `Salute` | Once | By kind, see below |
 | `StumbleF` `StumbleB` `StumbleL` `StumbleR` | Once | Upper body only: thrown towards front, back, left, right. The feet catch the body in the game |
@@ -101,6 +101,16 @@ The game reads the same facts from `Content/Data/ResidentMoves.json` (at most 64
 | `carry` | Spare joint to thing. Left out when empty | `carry` |
 
 Whether a clip loops follows from its name. `Walk` needs no row: the game measures the delivered clip. The game ignores the plants of `Stumble…`, since it steps by itself there. A field that cannot be read leaves out that person, and a value out of range that one clip.
+
+## Cures that several people share
+
+| Fault | Cure |
+|---|---|
+| One looks up into a long robe while the legs swing onto the bed | `moves.swept`: the legs go round nearly straight, just over the mattress |
+| One looks into a cape or under a coat in a deep bend | A deeper squat with a straighter back in `S['squat']` (02) |
+| The load goes down with no hand on it | `p07.by_the_loop`: the hand holds its highest loop |
+| A thing falls through the open palm | `p07.drawn_out`: the hand draws out from under it first |
+| A hand comes up through skirt or coat | `p01.detour`, `p07.curved` or `p19.round_by` lead it round |
 
 ## Tools
 
