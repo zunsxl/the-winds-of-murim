@@ -33,7 +33,9 @@ ROUNDS, CALM = 20, 11    # per frame and layer, and how many of them only push
 STEP = 1.1              # share of a push that is taken in one round
 FALL = .012             # metres a round that cloth sinks on somebody who lies: what stood off the legs comes down on them
 QUICK = .02             # metres that a push may move a cell in one round
-WAIST, HEM, DEEP = .025, .11, .26                     # and in all: where the cloth is held, where it hangs, and down onto the legs of somebody who lies
+WAIST, HEM, DEEP = .025, .11, .38                     # and in all: where the cloth is held, where it hangs, and down onto the legs of somebody who lies
+LEG = .16               # metres. How thick a leg is: cloth that far below its upper side has slipped past it
+SLIPPED = .06            # share of a panel's front
 SPREAD, KEEP = .5, .93  # how much of a shift goes over to the cloth round it in one round, and what is left of it
 BLUR = .13              # metres over which a push spreads along the cloth
 RAMP = 7                # frames from the stance into the solution and back
@@ -125,19 +127,29 @@ def push(mesh: wp.array(dtype=wp.uint64), rim: wp.array(dtype=wp.int32), x: wp.a
 
 
 @wp.kernel
-def drape(mesh: wp.array(dtype=wp.uint64), fall: wp.array(dtype=wp.float32), front: wp.array(dtype=wp.float32), alive: wp.array(dtype=wp.int32), x: wp.array2d(dtype=wp.vec3f),
-          hit: wp.array2d(dtype=wp.float32)):
-    """On somebody who lies, the front of a skirt stays above legs and belly. Falling cloth could otherwise slip past a thin shin."""
+def slipped(mesh: wp.array(dtype=wp.uint64), fall: wp.array(dtype=wp.float32), front: wp.array(dtype=wp.float32), alive: wp.array(dtype=wp.int32), x: wp.array2d(dtype=wp.vec3f),
+            cell: wp.array2d(dtype=wp.int32), up: wp.array2d(dtype=wp.float32), part: wp.array2d(dtype=wp.float32), every: wp.array2d(dtype=wp.float32)):
+    """How far the front of a skirt lies under the upper side of legs and belly, on somebody who lies."""
     c, i = wp.tid()
+    up[c, i] = 0.
     if alive[i] == 0 or fall[c] <= 0. or front[i] <= 0.:
         return
-    p = x[c, i]
-    q = wp.mesh_query_ray(mesh[c], p + wp.vec3f(0., 0., .30), wp.vec3f(0., 0., -1.), .304)
-    if q.result and q.sign > 0.:
-        up = .304 - q.t
-        if up > 0.:
-            x[c, i] = p + wp.vec3f(0., 0., up * front[i] * wp.min(1., fall[c] / FALL))
-            hit[c, i] = 1.
+    wp.atomic_add(every, c, cell[i, 0], front[i])
+    q = wp.mesh_query_ray(mesh[c], x[c, i] + wp.vec3f(0., 0., LEG), wp.vec3f(0., 0., -1.), LEG + .004)
+    if q.result and q.sign > 0. and q.t < LEG + .004:
+        up[c, i] = wp.min(LEG + .004 - q.t, QUICK) * front[i] * wp.min(1., fall[c] / FALL)
+        wp.atomic_add(part, c, cell[i, 0], front[i])
+
+
+@wp.kernel
+def drape(cell: wp.array2d(dtype=wp.int32), up: wp.array2d(dtype=wp.float32), part: wp.array2d(dtype=wp.float32), every: wp.array2d(dtype=wp.float32), x: wp.array2d(dtype=wp.vec3f),
+          hit: wp.array2d(dtype=wp.float32)):
+    """Falling cloth could slip past a thin shin. What mostly did comes up again. A few low points beside the legs do not lift the whole panel."""
+    c, i = wp.tid()
+    k = cell[i, 0]
+    if up[c, i] > 0. and part[c, k] > SLIPPED * every[c, k]:
+        x[c, i] = x[c, i] + wp.vec3f(0., 0., up[c, i])
+        hit[c, i] = 1.
 
 
 @wp.kernel
@@ -170,7 +182,7 @@ def moved(fall: wp.array(dtype=wp.float32), loose: wp.array(dtype=wp.float32), t
         e = shift[c, j]
         sunk = 0.
         if fall[c] > 0. and e[2] < 0.:                      # down onto the legs as far as it takes
-            sunk = wp.max(e[2], -DEEP * loose[j])
+            sunk = wp.max(e[2], -DEEP * wp.min(1., 2. * loose[j]))
             e = wp.vec3f(e[0], e[1], e[2] - sunk)
         most = WAIST + (HEM - WAIST) * loose[j]
         far = wp.length(e)
@@ -188,7 +200,12 @@ def spread_out(fall: wp.array(dtype=wp.float32), loose: wp.array(dtype=wp.float3
     for k in range(near.shape[1]):
         if near[j, k] > 0.:
             d += near[j, k] * old[c, k]
-    shift[c, j] = keep * ((1. - share) * old[c, j] + share * d) - wp.vec3f(0., 0., fall[c] * loose[j])
+    d = (1. - share) * old[c, j] + share * d
+    if fall[c] > 0. and d[2] < 0.:                          # what has sunk stays down
+        down = wp.max(d[2] - fall[c] * loose[j], -DEEP * wp.min(1., 2. * loose[j]))
+        shift[c, j] = wp.vec3f(keep * d[0], keep * d[1], down)
+    else:
+        shift[c, j] = keep * d - wp.vec3f(0., 0., fall[c] * loose[j])
 
 
 class Cloth:
@@ -298,7 +315,7 @@ class Cloth:
         near *= np.clip(way @ way.T + .3, 0., 1.)          # the front does not follow the back
         np.fill_diagonal(near, 1.)
         self.spread = near / near.sum(axis=1, keepdims=True)
-        self.front = np.clip((-n[:, 1] - .05) / .3, 0., 1.) * np.clip((rig.posed('thigh_l')[2] - .03 - x[:, 2]) / .15, 0., 1.)
+        self.front = np.clip((-n[:, 1] - .4) / .3, 0., 1.) * np.clip((rig.posed('thigh_l')[2] - .03 - x[:, 2]) / .15, 0., 1.)
 
     def rim(self, tri, body):
         """1 for triangles at an open edge, and for their neighbours."""
@@ -330,6 +347,8 @@ class Cloth:
         total, sums = wp.zeros((many, count), dtype=wp.float32), wp.zeros((many, count), dtype=v3)
         shift, aside = arr(np.stack(start).astype('f4'), v3), wp.zeros((many, count), dtype=v3)
         group, near = arr(self.group.astype('i4'), wp.int32), arr(self.spread.astype('f4'), wp.float32)
+        part, every, up = (wp.zeros((many, n), dtype=wp.float32) for n in (count, count, ns))
+        fm = arr(np.take_along_axis(self.cell[self.few], self.share[self.few].argmax(axis=1)[:, None], 1).astype('i4'), wp.int32)      # the cell that carries most of a point
         loose, front = arr(self.loose.astype('f4'), wp.float32), arr(self.front[self.few].astype('f4'), wp.float32)
         top = max((len(k) for k in boxes), default=0) or 1
         corner = np.zeros((many, 2 * top, 3), 'f4')
@@ -394,7 +413,9 @@ class Cloth:
                         hit.zero_()
                         wp.launch(push, dim=(many, ns), inputs=[handles[g], rims[g], x, keep[g], alive[g], corner, held, .004, hit])
                         if legs:
-                            wp.launch(drape, dim=(many, ns), inputs=[beneath[g], fall, front, alive[g], x, hit])
+                            part.zero_(), every.zero_()
+                            wp.launch(slipped, dim=(many, ns), inputs=[beneath[g], fall, front, alive[g], x, fm, up, part, every])
+                            wp.launch(drape, dim=(many, ns), inputs=[fm, up, part, every, x, hit])
                         total.zero_(), sums.zero_()
                         wp.launch(pushes, dim=(many, ns), inputs=[x, now, hit, fc, fs, alive[g], total, sums])
                         wp.launch(moved, dim=(many, count), inputs=[fall, loose, total, sums, group, g, STEP, shift])
@@ -422,6 +443,8 @@ def boxes_of(clip, frames):
 def eased(shift, begins, ends, loop, slow):
     """Steady over time, seen from the joint that the cloth goes along with, and nothing at all where a clip begins or ends in the stance."""
     out, n, r = shift.astype('d'), len(shift), int(np.ceil(3. * slow))
+    if loop and n > 4:                                      # the solver comes round a little elsewhere. Lead the end back over the whole loop
+        out += (out[0] - out[-1]) * (np.arange(n) / (n - 1.))[:, None, None] ** 2
     if n > 4:
         edge = lambda a, m: np.concatenate((a[-1 - m:-1], a, a[1:1 + m])) if loop and n > m + 1 else np.concatenate((a[:1].repeat(m, 0), a, a[-1:].repeat(m, 0)))
         pad = edge(out, 2)
