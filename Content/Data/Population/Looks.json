@@ -63,7 +63,7 @@
 {"id": 62, "model": 5, "main": "343d3a", "layer": "6f4b68", "trim": "345e46", "hair": 3, "weather": 0, "wear": 0, "carry": 1, "height": 97},
 {"id": 63, "model": 8, "main": "657655", "layer": "20273c", "trim": "173d5e", "hair": 3, "weather": 0, "wear": 0, "carry": 0, "height": 100},
 {"id": 64, "model": 13, "main": "323b4e", "layer": "776e69", "trim": "9a7f68", "hair": 1, "weather": -1, "wear": 0, "carry": 1, "height": 103},
-{"id": 65, "model": 4, "main": "776e69", "layer": "a2917b", "trim": "182a22", "hair": 1, "weather": 0, "wear": 1, "carry": 1, "height": 100},
+{"id": 65, "model": 4, "main": "317988", "layer": "ad9e8b", "trim": "182a22", "hair": 1, "weather": 0, "wear": 1, "carry": 1, "height": 100},
 {"id": 66, "model": 10, "main": "53748b", "layer": "808b90", "trim": "20273c", "hair": 2, "weather": 0, "wear": 3, "carry": 1, "height": 98},
 {"id": 67, "model": 16, "main": "794847", "layer": "25282d", "trim": "20273c", "hair": 1, "weather": 2, "wear": 1, "carry": 0, "height": 103},
 {"id": 68, "model": 10, "main": "415660", "layer": "463152", "trim": "808b90", "hair": 1, "weather": -1, "wear": 0, "carry": 1, "height": 99},

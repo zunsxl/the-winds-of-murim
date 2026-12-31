@@ -56,7 +56,7 @@ SEDGE, FENNEL, YEW = "657655", "1a462e", "364e45"
 KELP, SPRUCE, PATINA = "04463a", "2f634f", "527a70"
 DEEP_TEAL, TIDE = "03454d", "44787b"
 SLOE, ROSEWOOD = "50313b", "6d4b5c"
-STORM = "365a6b"
+STORM, KINGFISHER = "365a6b", "317988"
 
 # Constable quilting, paired tones from the chest to the hem.
 RED_EARTH, BURNT_UMBER = "5b3027", "391d17"
@@ -115,7 +115,7 @@ OUTFITS = {
     4: (  # Runner. Short cowls over the split tunic. Less wear indoors.
         (33, MADDER, FAWN, ASH, BROWN, 1, DUST, 98),  # tea runner
         (34, PATINA, KELP, STONE, BLACK, -1, KEPT, 102),  # night runner, scarf
-        (65, STONE, FLAX, CYPRESS, BLACK, 0, DUST, 100),  # letter courier
+        (65, KINGFISHER, OAT, CYPRESS, BLACK, 0, DUST, 100),  # letter courier
         (77, PETROL, CLOUD, NIGHT, BROWN, 1, FADED, 103),  # east lane courier
         (104, KELP, CYPRESS, NIGHT, BLACK, -2, KEPT, 97),  # brass tokens, copper clasp
         (120, SAGE, BARK, FLAX, BLACK, 0, KEPT, 99),  # tea room messenger
