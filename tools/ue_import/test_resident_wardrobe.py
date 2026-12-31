@@ -156,7 +156,7 @@ class Wardrobe(unittest.TestCase):
                              "&& inspector(3,.62,.097,.036,.7).g < inspector(3,.62,.097,.036).g",
             "inspector_cards": "inspector(1,.91,.075,.019).r < .02 && inspector(3,.91,.075,.019).g > .09 "
                                "&& inspector(3,.91,.075,.019).g < inspector(3,.62,.097,.036).g",
-            "weaver_cards": "locks(3,.91,1,.5,18,.08,.05).g > .12",
+            "weaver_cards": "locks(3,.91,1,.5,18,.08,.05).g > .32 && locks(3,.91,1,.5,18,.08,.05).g < .44",
             "brows": "all(locks(0,.91,1,.1)==.07) && all(locks(1,.91,1,.1)==.07) "
                      "&& locks(2,.91,1,.1).r > .07 && locks(2,.91,1,.1).g < .07 && locks(3,.91,1,.1).g > .07",
             "old_brows": "locks(1,.91,1,.1,19).g < .05 && locks(0,.91,1,.1,19).g == .07",
@@ -175,6 +175,12 @@ class Wardrobe(unittest.TestCase):
                          "float3(.9815,0,0),float3(.9843,.6617,0)).g < .08",
             "tip3_lod2": "sampleRoot(3,1,float3(5.9,18.1505,157.857),float3(.4518,.2855,.2216),"
                          "float3(.9922,0,0),float3(.9524,.5827,0)).g < .10",
+            "stroke3": "sampleRoot(3,1,float3(3.75,18.6839,157.007),float3(.9878,.5755,.4213),"
+                       "float3(1,0,0),float3(.9608,.6427,0)).g < .29",
+            "stroke3_chestnut": "sampleRoot(3,2,float3(4.30,18.6008,157.182),float3(.6659,.3931,.2897),"
+                                "float3(1,0,0),float3(.937,.5722,0)).g < .26",
+            "stroke3_skin": "sampleRoot(3,1,float3(3.75,18.6839,157.007),float3(.77,.345,.212),"
+                            "float3(1,0,0),float3(.9608,.6427,0)).r == .77",
             "tip3_skin": "sampleRoot(3,1,float3(5.9,18.21,157.86),float3(.45,.23,.17),"
                          "float3(.99,0,0),float3(.96,.56,0)).r == .45",
             "tip3_band": "sampleRoot(3,1,float3(6.37,17.78,158.25),float3(.037,.0485,.0617),"
@@ -183,7 +189,9 @@ class Wardrobe(unittest.TestCase):
             "temple9": "sampleRoot(9,3,float3(-7.9,3.0647,168),float3(.0144,.0098,.007),"
                        "float3(0,0,1),float3(.4118,.9804,0)).g > .055",
             "arch18": "sampleRoot(18,3,float3(-2.6,9.9495,147.3552),float3(.0276,.0092,.004),"
-                      "float3(.9576,0,.0153),float3(.949,.5586,0)).g > .03",
+                      "float3(.9576,0,.0153),float3(.949,.5586,0)).g > .08",
+            "arch18_right": "sampleRoot(18,3,float3(3.4,9.342,147.8052),float3(.0783,.0246,.0143),"
+                            "float3(.085,0,.915),float3(.9412,.6477,0)).g > .10",
             "arch9_lid": "sampleRoot(9,3,float3(-3.9,9.8236,168.625),float3(.028,.0102,.006),"
                          "float3(.085,0,.915),float3(.9569,.6161,0)).r == .028",
             "arch9_eye": "sampleRoot(9,3,float3(-4.325,10.27,170),float3(.0174,.0071,.0029),"

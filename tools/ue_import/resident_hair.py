@@ -44,7 +44,8 @@ LOCK = PIGMENT + '''
                 // 09's fitted TipTone is .34. Normalise it here as on the
                 // beard, retaining the depth and the ratio of root to tip.
                 if (Model == 9) shade /= max(.45, Tip);
-                if (Mode == 3) dye = .34 * silverTone;
+                // 18's sparse cards sit in deep socket shade beneath the fringe.
+                if (Mode == 3) dye = (Model == 18 ? .87 : .34) * silverTone;
                 c = lerp(c, dye * grain, Model == 9 || Model == 18 ? .92 : .63);
             }
             else if (Mode == 2 || Mode == 3)
@@ -160,7 +161,7 @@ BROWS = '''
             // 03's +X tip carries nearly full skin red, including the silver
             // above its cards. Follow the rising rim in bind cm and require
             // cool pigment at both scales. Exclude the blue hemp band above.
-            if (Mode != 3 && Model == 3 && clean > 0 && Rest.z > 156.8 && Rest.z < 158.43) {
+            if (Mode != 3 && Model == 3 && clean > 0 && Rest.z > 156.42 && Rest.z < 158.43) {
                 float x = Rest.x;
                 float right = smoothstep(-4.12,-3.72,x) * (1-smoothstep(-3.02,-2.50,x))
                             * smoothstep(157.36,157.62,Rest.z) * smoothstep(.05,.18,DetailMSK.b);
@@ -171,7 +172,15 @@ BROWS = '''
                            * smoothstep(156.8,157.03,Rest.z) * (1-smoothstep(158.28,158.43,Rest.z));
                 float silver = smoothstep(.53,.625,gr0) * smoothstep(.391,.494,br0)
                              * smoothstep(.46,.55,gr) * smoothstep(.315,.415,br);
-                float amount = zone * silver * clean * smoothstep(.027,.059,dot(DetailD,float3(.21,.72,.07)))
+                // A thin brighter stroke continues towards the nose on +X.
+                // Its warm edge crosses full skin red. Only take the pale
+                // fibres along the ridge, clear of the lid and its crease.
+                float stroke = smoothstep(2.78,3.42,x) * (1-smoothstep(4.63,5.13,x))
+                             * smoothstep(-.23,-.03,rise) * (1-smoothstep(.35,.56,rise))
+                             * smoothstep(156.42,156.66,Rest.z) * smoothstep(18.1,18.36,Rest.y)
+                             * smoothstep(.50,.59,gr0) * smoothstep(.342,.425,br0)
+                             * smoothstep(.42,.49,gr) * smoothstep(.26,.33,br) * smoothstep(.43,.74,DetailD.r);
+                float amount = max(zone * silver,.84 * stroke) * clean * smoothstep(.027,.059,dot(DetailD,float3(.21,.72,.07)))
                              * (1-smoothstep(.70,.78,DetailORM.g)) * (1-smoothstep(.73,.86,br0));
                 float3 glaze = Mode == 2 ? float3(.49,.27,.17) : float3(.32,.225,.175);
                 if (amount > 0) return float4(C * lerp(1,glaze,.96 * amount),0);
@@ -192,7 +201,8 @@ BROWS = '''
                 float dark = 1-smoothstep(.044,.098,max(dot(DetailD,L),dot(Source,L)));
                 float amount = zone * clean * dark * (1-smoothstep(.65,.74,DetailORM.g));
                 float y = dot(C,L);
-                float3 hair = Mode == 1 ? y * float3(.75,.67,.62) : (.033+.61*y) * float3(.98,1,1.01);
+                float grey = Model == 18 ? .094+.90*y : .033+.61*y;
+                float3 hair = Mode == 1 ? y * float3(.75,.67,.62) : grey * float3(.98,1,1.01);
                 if (amount > 0) return float4(lerp(C,hair,.90*amount),0);
             }
 '''

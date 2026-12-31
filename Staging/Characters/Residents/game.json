@@ -16,7 +16,7 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 10110,
+   "instructions": 10143,
    "samplers": 3,
    "wet": true
   },
@@ -28,7 +28,7 @@
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1533,
+   "instructions": 1534,
    "samplers": 3,
    "wet": true
   },
@@ -105,9 +105,9 @@
    "25": "LookModel"
   },
   "parents": {
-   "Body": "5ed199a34dd76a41ce722b64ff1e5333fb39e4f6e487bdbc1b5fbcf5e13815d0",
+   "Body": "da85b9105ea4f7c5a06f8c13f26225db57beb03d99cbde4721226474dd8a5551",
    "Tile": "9e25adbcdeb4e7d5c9dc758af9d165ce152c5a8429c6caa35317dec07b7c3f50",
-   "Lock": "7ae59d05791da14901029974262397ade72fad3ab77a1a5ae7ec9f2c0ae2ce1a",
+   "Lock": "640f7eaefad3567ed6284d3e178c77a52f7b6632f8b7ab2758217cd41272cc96",
    "Card": "f53dcc43e76d5a3e5d26628a84ea7e2c1582a2d8c7b6b7e355ea6037f0a8f954"
   },
   "charts": "9897dff96fb2ace722eb5a1ded2b13eb58ce0f6f778b2eb20fdcdf50cb04ecd6",
