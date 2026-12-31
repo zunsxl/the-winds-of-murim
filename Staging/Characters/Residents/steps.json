@@ -2,8 +2,8 @@
  "schemaVersion": 1,
  "about": "Written by tools/dcc/resident_moves/steps.py",
  "asset": "/Game/Characters/Residents/Textures/T_SJ2_Steps",
- "assetSha256": "7311a7c449491d0dde423df3b4c793823ef65d7a46dd653f80a064ffea90e4be",
- "pictureSha256": "2cf29f60e846516d82d12a648bf0464b3bb593ef6cf442c6f66cd242980d2a08",
+ "assetSha256": "13c42a81e62ca8e4f1c7c63359f9f361998dcd24b194ca1d12d4c2454bc11d58",
+ "pictureSha256": "92a14b7bfa198f65efd3f69941aeb055956381c7da6ad512c8accef16c8cf225",
  "stepCm": 4.5,
  "residents": [
   {
@@ -296,13 +296,13 @@
      "points": 73426,
      "offUm": 0.28,
      "missed": 0,
-     "shared": 10
+     "shared": 8
     },
     {
      "points": 27961,
      "offUm": 0.28,
      "missed": 0,
-     "shared": 23
+     "shared": 30
     }
    ]
   },
@@ -546,13 +546,13 @@
      "points": 72502,
      "offUm": 0.3,
      "missed": 0,
-     "shared": 8
+     "shared": 5
     },
     {
      "points": 27360,
      "offUm": 0.3,
      "missed": 0,
-     "shared": 27
+     "shared": 22
     }
    ]
   },

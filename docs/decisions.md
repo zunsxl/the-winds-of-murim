@@ -112,6 +112,8 @@ The guide sits on an unmerged branch and calls this decision DEC-167. That numbe
 
 The entry names no new current baseline and changes no pinned reference. It releases nothing and does not mark PR #131 ready. Later changes to a resident, and the other [open questions](specs/v0.4.0.md#open-questions) of v0.4.0, stay under the usual rules.
 
+**Change to the models · 30 December 2026.** For the [everyday movements](specs/v0.4.0-technical-spec.md#9-everyday-movements) the owner allowed the 24 approved models to change ("Change the models and fix the high findings"). Each rig gained [joints that only shift hanging cloth](../tools/dcc/resident_moves/CLOTH.md). The shape, stance, `Idle` and `Walk` approved in DEC-180 are kept. The owner has not yet judged the look of the other movements.
+
 ## Visual production contract
 
 **DEC-167 · 25 December 2026.** The owner adopted the visual outcomes and review requirements identified in the [proposal](proposals/phantom-blade-zero.md#what-is-binding) for future work across Yunchuan. The [art guide](art-direction.md#production-requirements) governs identity, composition and movement. The [fidelity standard](visual-fidelity.md#required-visual-checks) governs light, shadow, surfaces, atmosphere and proof in motion. The [city contract](city-life-contract.md#ordinary-routes-and-working-edges) also governs inhabited districts, including their least flattering approaches. Preserve the original Courts under DEC-166 and the sourcing rules above.

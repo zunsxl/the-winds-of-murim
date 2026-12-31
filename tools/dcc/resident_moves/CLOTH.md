@@ -30,4 +30,4 @@ $v = "Saved/ResidentMoves/venv/Scripts/python.exe"
 & $v -B tools/dcc/resident_moves/cloth_solve.py --ids 5 --watch        # tells how deep cloth lies in the body before and after
 ```
 
-`cloth_build.py` brings rigs, clips and tables into Unreal in one go.
+`cloth_build.py` brings rigs, clips and tables into Unreal in one go and then runs the checks and pictures. It does not run `under.py`. After a change to the ranks run `under.py` and `steps.py` first.
