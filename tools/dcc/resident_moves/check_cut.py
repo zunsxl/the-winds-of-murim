@@ -168,8 +168,9 @@ def lines(posed, who, view, middle, which, worth=None):
 SEEN = 40.                                                 # mm of plainly visible line, the same as check_solids.EXIT: at 2 m that is 1.1 degrees, half a thumb at arm's length
 CUT_OFF = 15.                                              # mm where a limb lies too deep in something as well: the width of a finger that ends at a knee
 BLOTCH = 100.                                              # mm of plain border between layers that a seat or bed presses to one height, 2.5 times SEEN: they flicker through each other
+FLECK = 300.                                               # mm2: a smaller patch of a layer between others that lie as low is a fleck, if one of them goes all round it
 DYE = 5.                                                   # and dE between the dyes alone, without light and shade: two panels of one coat stay one coat
-FAR, FAR_DYE, FAR_LONG = 15., 10., 60.                     # the same for what one finds in the whole figure at 6 m, and mm of such a line
+FAR, FAR_DYE, FAR_LONG = 20., 15., 100.                    # the same for what one finds in the whole figure at 6 m, and mm of such a line: SEEN under nearly the same angle
 FAR_PATCH, FAR_HOLE, FAR_DEEP = 2000., 5000., 30.          # mm2 of something that ought to be hidden, mm2 of the hollow body, mm that a limb is gone in something
 DIFFERS = 8.                                               # CIE dE between the drawn colours on both sides from which a player tells them apart. A crease in one dye has less
 ISLAND = 1.55                                              # times as long as it is wide: a ragged line, or one that comes back to where it began, runs round a patch
@@ -436,7 +437,8 @@ def holes(card, views):
 
 
 def blotches(scene, view, middle):
-    """(mm of border, names, place) where settle.py has pressed several layers onto one plane. Which of them one sees changes from pixel to pixel."""
+    """(mm of border, names, place) where a seat or bed presses several layers onto one height and the lower comes through the upper in flecks. The edge of a
+    layer that lies on the others in good order is no blotch, however plain."""
     top, t = scene.clip.top, scene.things
     if getattr(scene, 'pressed', (None,))[0] != id(scene.world):
         flat = (scene.raw < top.z) & (np.abs(scene.points[:, 2] - top.z - gpu.GAP) < 1e-3)
@@ -448,10 +450,21 @@ def blotches(scene, view, middle):
     _, right, up, eye = gpu.camera(view, middle)
     c0, c1, r0, r1 = (int(np.clip(k, 0, SIZE)) for a in (right, up) for v in [(x - middle) @ a / PIXEL + SIZE / 2] for k in (v.min() - 2, v.max() + 3))
     ids = front(scene, view)[r0:r1, c0:c1].astype('i8') - 1
-    code = np.where((ids >= 0) & flat[ids], t.who[ids].astype('i8') * 2 + t.inner[ids], -1)
+    whole = np.where(ids >= 0, t.who[ids].astype('i8') * 2 + t.inner[ids], -1)
+    code = np.where((ids >= 0) & flat[ids], whole, -1)
+    # Pixels of one layer that hang together, and which of these patches are flecks: small, with one and the same patch all round.
+    at = np.arange(code.size).reshape(code.shape)
+    i, j = (np.concatenate(k) for k in zip(*((at[a].ravel(), at[b].ravel()) for a, b in ((np.s_[:, 1:], np.s_[:, :-1]), (np.s_[1:], np.s_[:-1])))))
+    same = whole.flat[i] == whole.flat[j]
+    away, i, j = (i[~same], j[~same]), i[same], j[same]
+    _, patch = connected_components(coo_matrix((np.ones(len(i), bool), (i, j)), shape=(code.size, code.size)), directed=False)
+    a, b = (patch[k].astype('i8') for k in away)
+    round_it = np.unique(np.r_[a, b] * len(patch) + np.r_[b, a]) // len(patch)
+    size = np.bincount(patch)
+    fleck = ((size * (PIXEL * 1000.) ** 2 < FLECK) & (np.bincount(round_it, minlength=len(size)) == 1))[patch].reshape(code.shape)
     rows, cols, one, two = [], [], [], []
     for a, b, way in ((np.s_[:, 1:], np.s_[:, :-1], (0, 1)), (np.s_[1:], np.s_[:-1], (1, 0))):
-        r, c = np.nonzero((code[a] != code[b]) & (code[a] >= 0) & (code[b] >= 0))
+        r, c = np.nonzero((code[a] != code[b]) & (code[a] >= 0) & (code[b] >= 0) & (fleck[a] | fleck[b]))
         rows.append(r), cols.append(c), one.append(ids[a][r, c]), two.append(ids[b][r, c])
     r, c, one, two = (np.concatenate(k) for k in (rows, cols, one, two))
     r, c = r + r0, c + c0
@@ -553,15 +566,16 @@ def beside_it(part, found, names):
     return same and aside(part['place'], found['place'], part['view']) < AROUND
 
 
-def far(f, shown):
-    """Whether one finds a fault in the whole figure, as from the usual 6 m: a strong patch by itself, a large piece of something that ought to be hidden,
-    a limb that is gone in something, or a wide look into the body. shown: the patches of look_seen() in the same frames."""
+def far(f):
+    """Whether one finds a fault in the whole figure, as from the usual 6 m: a patch of strong contrast by itself, a large piece of something that ought to
+    be hidden, a hand that is gone in something, a line of 30 cm, or a wide look into the body. It only ranks: seen close up the others are faults too."""
     if f['check'] == 'hole':
         return f['size'] > FAR_HOLE
     if f['check'] != 'cut':
         return False
-    large = any(p['size'] > FAR_PATCH and p['frame'] in f['frames'] and set(p['pieces']) == set(f['pieces']) for p in shown)
-    return f['patch_mm'] > FAR_LONG or f['strong_mm'] > FAR_LONG and (large or f['gone_mm'] > FAR_DEEP and f['strong_mm'] > 1.5 * FAR_LONG)
+    large = f.get('patch_mm2', 0.) > FAR_PATCH                   # of what ought to be hidden, by look_seen() in the same frames
+    hand = f['gone_mm'] > FAR_DEEP and any(str(n).startswith(('Body hand', 'Body arm')) for n in f['pieces'])
+    return f['size'] > 3. * FAR_LONG or f['patch_mm'] > FAR_LONG or f['strong_mm'] > FAR_LONG and (large or hand)
 
 
 def verdict(found, faults):

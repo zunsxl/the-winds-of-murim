@@ -248,13 +248,61 @@ class Sight(unittest.TestCase):
         self.assertTrue(check_cut.beside_it(part, deep(10.), names))
         self.assertTrue(check_cut.beside_it(part, deep(55.), ('Body arm_l', 'Hide apron')))
 
-    def test_layers_pressed_to_one_height_are_blotches(self):
+    def test_two_panels_of_one_dye_draw_a_crease_and_no_cut(self):
+        p = person(5)
+        world = self.shin_back(p, 70.)
+        ready, seen = check.ready(p), []
+        for plain in (False, True):
+            scene = check.Scene(ready, Clip('Test', world[None]), False)
+            scene.pose(world, 0)
+            if plain:
+                scene.things.rgb = np.full_like(scene.things.rgb, .4)
+            watch, middle = check_cut.Watch(scene), scene.middle()
+            for view in check_gpu.VIEWS:
+                scene.card.look(view, middle)
+                watch.gather(view, middle)
+            seen.append(max([r[0] for rows in watch.totals().values() for r in rows], default=0.))
+        self.assertGreater(seen[0], check_cut.SEEN)
+        self.assertEqual(seen[1], 0.)                                         # shading alone still differs by more than DIFFERS
+
+    def test_an_arm_that_touches_the_end_of_its_sleeve_is_an_opening(self):
+        p = person(3)
+        scene = check.Scene(check.ready(p), Clip('Test', p.start().world()[None]), False)
+        t = scene.things
+        self.assertTrue(t.end.any() and not t.end.all())
+        self.assertTrue((t.group[t.who[t.end]] == 'cloth').all())
+        for a, b in np.argwhere(t.sleeve):
+            self.assertEqual(sorted((t.group[a], t.group[b])), ['Body', 'cloth'])
+
+    def test_what_one_finds_in_the_whole_figure(self):
+        cut = lambda **more: check_cut.far({'check': 'cut', 'pieces': ('Body hand_l', 'Coat'), 'size': 150., 'patch_mm': 0, 'strong_mm': 0, 'gone_mm': 0, 'patch_mm2': 0., **more})
+        self.assertFalse(cut())
+        self.assertTrue(cut(patch_mm=120))
+        self.assertTrue(cut(size=400.))
+        self.assertFalse(cut(strong_mm=140))                                  # an edge between two layers, however plain
+        self.assertTrue(cut(strong_mm=140, patch_mm2=3000.))
+        self.assertTrue(cut(strong_mm=140, gone_mm=50))
+        self.assertFalse(cut(strong_mm=140, gone_mm=50, pieces=('Body trunk', 'Coat')))
+        rows = [{'id': 1, 'key': '1', 'move': 'Sit', 'findings': [{'check': 'cut', 'size': s, 'limit': 40., 'shown_s': 1., 'far': far} for s, far in ((300., False), (60., True))]}]
+        self.assertEqual([f['size'] for f in check_all.ranked(rows)], [60., 300.])
+
+    def test_flecks_of_a_lower_layer_are_a_blotch_and_layers_in_order_none(self):
         p = person(5)                                                         # her skirt spread over a table that reaches up to her knees
         hip = p.start().posed('thigh_l')
-        top = Top(hip[0], hip[1], .60, 1., 1.)
-        flat = self.report(p, p.start().world().copy(), top=top)
-        self.assertIn('blotch', kinds(flat))
-        self.assertNotIn('blotch', kinds(self.report(p, p.start().world().copy(), top=Top(hip[0], hip[1], -.01, 1., 1.))))
+        clip = Clip('Test', p.start().world()[None], top=Top(hip[0], hip[1], .60, 1., 1.))
+        self.assertNotIn('blotch', kinds(check.check_clip(p, clip, checks=('seen', 'inside', 'seat'))))
+        scene = check.Scene(check.ready(p), clip, False)
+        scene.pose(clip.worlds[0], 0)
+        view, middle = (0, 35.), scene.middle()
+        scene.card.look(view, middle)
+        size = lambda: (check_cut.blotches(scene, view, middle) or (0.,))[0]
+        self.assertLess(size(), .5 * check_cut.BLOTCH)
+        shown = np.unique(check_cut.front(scene, view).astype('i8')) - 1
+        shown = shown[(shown >= 0) & scene.pressed[1][np.maximum(shown, 0)]]
+        self.assertGreater(len(shown), 200)
+        scene.things.who[shown[::12]] = scene.things.names.index('Silk jacket')
+        scene.things.rgb[shown[::12]] = 1., 0., 0.
+        self.assertGreater(size(), check_cut.BLOTCH)
 
     def test_a_small_cut_that_flashes_up_is_a_view_and_a_large_one_not(self):
         p = person(5)
@@ -262,6 +310,7 @@ class Sight(unittest.TestCase):
         worlds = np.repeat(still[None], 24, axis=0)
         worlds[12] = bad
         cut = lambda: [f for f in check.check_clip(p, Clip('Test', worlds), checks=('seen',))['findings'] if f['check'] == 'cut']
+        least = lambda f: max(f['limit'], check_cut.LONG)
         kept = check_cut.BRIEF
         try:
             self.assertEqual({f['frames'][0] for f in cut()} | {12}, {12})
@@ -269,8 +318,8 @@ class Sight(unittest.TestCase):
             every = cut()
         finally:
             check_cut.BRIEF = kept
-        self.assertTrue(any(f['size'] < 2. * f['limit'] for f in every))
-        self.assertTrue(all(f['size'] >= 2. * f['limit'] for f in cut()))
+        self.assertTrue(any(f['size'] < least(f) for f in every))
+        self.assertTrue(all(f['size'] >= least(f) for f in cut()))
 
     def test_cloth_that_pops(self):
         p = person(1)

@@ -20,8 +20,11 @@ Feet and joints always use every frame, because they cost nothing.
 | grasp | A thing moves and no hand is within 30 mm of it. Broom and bundle need both hands |
 | joint | An elbow or knee bent the wrong way, a neck beyond its range, a jump between frames |
 
-Only these decide whether a clip passes. A cut, hole or blotch that is gone within 0.15 s counts only from twice its limit. The measures below find places, and each says "fault" or "view": a fault is one that a cut, hole or blotch in the
-same frame and spot of the screen shows. They stay in the report as warnings.
+Only these decide whether a clip passes. "passed" judges by the close view of 2 m. "far" at a finding says that one also finds it in the whole figure, as from
+the usual 6 m, and "passed_far" is a clip without any of those. "Plain" line is line whose two sides differ in what the picture shows and in their dyes, so
+that a crease between two panels of one coat counts nothing. A cut, hole or blotch that is gone within 0.2 s ("shown_s") counts only from 120 mm.
+The measures below find places, and each says "fault" or "view": a fault is one that a cut, hole or blotch in the same frame and spot of the screen shows.
+They stay in the report as warnings.
 
 | Raw measure | What it finds |
 |---|---|
@@ -34,9 +37,9 @@ Limits, with the reasons, are in LIMITS, check_cut.py and check_solids.py. check
 or a sleeve one of the two surfaces ends, where they cut each other both go on. "seen" keeps the rule of check_seen.py: cloth up to 12 mm behind, 9 mm from
 the edge of the cloth, and all of the patch that hangs together with it. What the delivered stance and walk already show of the same two layers is allowed.
 
-How far to trust it. Judged by eye without knowing the answer, on 155 places that also served to make the rules: 36 of 38 faults found, 57 of 78 harmless
-places called so, 39 left open. On 28 fresh ones: every fault that lasts (5), none of three that show for 0.1 s, 8 of 12 harmless places called so. Look at
---pictures before curing one.
+How far to trust it. Judged by eye at 2 m on 124 places that also served to make the rules: 26 of 33 faults found, 53 of 63 harmless places called so. The
+seven missed are layers of one dye and patches under 5 cm2 (two over 15 cm2 of one dye). "far" only ranks: of 45 kinds of far cuts and holes in the clips of 30 December 14 are plain in
+the whole figure, 7 perhaps, 24 only close up, and of the 16 worst others 4 are plain too. It overlooks a leg through a skirt of like colour. Look at --pictures before curing one.
 
 Weak points. The inside of a cloth is sometimes taken for its outer side (the edge of the hide apron of 03), and a hem band that dips into its own sleeve
 draws a line. Lines between two things that already cut each other in the delivered walk count only when they are half as long again, so an old fault can
@@ -548,7 +551,9 @@ def check_clip(person, clip, every=3, pictures=None, checks=('feet', 'seen', 'in
     until = dict(zip(frames, [*frames[1:], count if clip.loop else count - 1]))      # a frame stands for the time to the next one that was measured
     for f in rows:
         f['shown_s'] = round(sum(max(until.get(k, k + 1) - k, 1) for k in f['frames']) / 30., 2)
-        f['far'] = check_cut.far(f, [g for g in raw if g['check'] == 'seen'])
+        if f['check'] == 'cut':
+            f['patch_mm2'] = max((g['size'] for g in raw if g['check'] == 'seen' and g['frame'] in f['frames'] and set(g['pieces']) == set(f['pieces'])), default=0.)
+        f['far'] = check_cut.far(f)
     flash = [f for f in rows if f['check'] in check_cut.SHOWN and f['shown_s'] < check_cut.BRIEF and f['size'] < max(check_cut.LONG, f['limit']) and count > 1]
     rows = [f for f in rows if not any(f is g for g in flash)]
     warnings += [{**f, 'verdict': 'view'} for f in flash]

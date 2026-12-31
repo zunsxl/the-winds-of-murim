@@ -61,8 +61,8 @@ def grave(f):
 
 
 def ranked(rows):
-    """Every fault with its person and move, the worst first."""
-    return sorted(({'id': r['id'], 'key': r['key'], 'move': r['move'], 'grave': grave(f), **f} for r in rows for f in r['findings']), key=lambda f: -f['grave'])
+    """Every fault with its person and move: first those that one finds in the whole figure (check_cut.far), then the others, the worst first."""
+    return sorted(({'id': r['id'], 'key': r['key'], 'move': r['move'], 'grave': grave(f), **f} for r in rows for f in r['findings']), key=lambda f: (not f.get('far'), -f['grave']))
 
 
 def table(rows):
