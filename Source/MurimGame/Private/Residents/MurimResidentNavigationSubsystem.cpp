@@ -603,15 +603,30 @@ void UMurimResidentNavigationSubsystem::Wait(AMurimResidentActor& Walker, FWalk&
 	{
 		return;
 	}
-	ReleaseDoor(Walker, Walk);
-	if (Walk.bStopWhenClear || !Detour(Walker, Walk, Footing))
+	if (Walk.bStopWhenClear || !ContinueAfterWait(Walker, Walk, Footing))
 	{
 		Finish(Walker, Walk, Walk.bStopWhenClear ? EMurimWalkState::Idle : EMurimWalkState::Blocked);
 	}
 }
 
-bool UMurimResidentNavigationSubsystem::Detour(const AMurimResidentActor& Walker, FWalk& Walk,
-                                               const FMurimFooting& Footing) const
+bool UMurimResidentNavigationSubsystem::AnotherWalkerIsLeaving(const AMurimResidentActor& Walker,
+                                                               const FMurimFooting& Footing,
+                                                               const FVector& Landing) const
+{
+	for (const auto& Pair : Walks)
+	{
+		const auto* Other = Pair.Key.Get();
+		if (Other && Other != &Walker && Pair.Value.State == EMurimWalkState::Walking &&
+		    Footing.ForPassingPlan(*Other).CanStand(Landing))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UMurimResidentNavigationSubsystem::ContinueAfterWait(AMurimResidentActor& Walker, FWalk& Walk,
+                                                          const FMurimFooting& Footing)
 {
 	using namespace MurimNavigation;
 	const FLeg& Leg = Walk.Legs[Walk.Next];
@@ -620,11 +635,20 @@ bool UMurimResidentNavigationSubsystem::Detour(const AMurimResidentActor& Walker
 	{
 		return false;
 	}
+	const auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
+	const bool bOccupied = Lane && Lane->CurrentOrder(Walker.GetPopulationId()) && !Footing.CanStand(Leg.To);
+	// Allow a second interval for the person coming through to turn off the landing. Keep testing
+	// the way every frame and never extend a door hold. At D5-23 this avoids a trip around the table.
+	if (bOccupied && !Walk.Door.IsValid() && Walk.WaitSec < 2 * WaitLimitSec &&
+	    AnotherWalkerIsLeaving(Walker, Footing, Leg.To))
+	{
+		return true;
+	}
+	ReleaseDoor(Walker, Walk);
 	Walk.Blocked.Add(Link);
 	// A different approach to the very same occupied landing would send a worker around in circles.
 	// Rule it out for this trip only. The lane will try the stop again once the obstruction clears.
-	const auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
-	if (Lane && Lane->CurrentOrder(Walker.GetPopulationId()) && !Footing.CanStand(Leg.To))
+	if (bOccupied)
 	{
 		const auto& Edge = Footpaths.GetLinks()[Link];
 		const int32 Point = AtPoint(Leg.To, Footpaths.GetPoints()[Edge.A]) ? Edge.A : Edge.B;

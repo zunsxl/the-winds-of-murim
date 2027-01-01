@@ -127,7 +127,9 @@ private:
 	void TakeStep(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, const FPace& Frame);
 	void ReachWaypoint(AMurimResidentActor& Walker, FWalk& Walk);
 	void Wait(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, double Seconds);
-	bool Detour(const AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
+	bool AnotherWalkerIsLeaving(const AMurimResidentActor& Walker, const FMurimFooting& Footing,
+	                            const FVector& Landing) const;
+	bool ContinueAfterWait(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing);
 	void Finish(AMurimResidentActor& Walker, FWalk& Walk, EMurimWalkState State);
 	void ReleaseDoor(AMurimResidentActor& Walker, FWalk& Walk);
 
