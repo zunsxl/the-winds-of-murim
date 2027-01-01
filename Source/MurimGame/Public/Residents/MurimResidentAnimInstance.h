@@ -10,8 +10,23 @@ class AMurimHeroCharacter;
 class FMurimResidentPlayer;
 class UAnimSequence;
 enum class EMurimResidentMove : uint8;
+enum class EMurimResidentThing : uint8;
 struct FMurimResidentClipSpec;
 struct FMurimResidentReach;
+
+/** Adjust the seated reach for a particular setting. Grip offsets are cm towards the dishes,
+ * to the diner's right and up. The resting hand adjustment is in mesh space. */
+struct FMurimMealReach
+{
+	double LeanDeg = 0.0;
+	double TurnDeg = 0.0;
+	double WristDeg = 0.0;
+	double ChinDeg = 0.0;
+	FVector Bowl = FVector(-5.5, 0, 4.5);
+	FVector Sticks = FVector(-2.0, 1.0, 3.2);
+	FVector RestLeft = FVector::ZeroVector;
+	double Arc = 12.0;
+};
 
 /** Plays the body, keeps the soles where they stand and turns head, eyes and lids on top. No Blueprint graph. */
 UCLASS(Transient)
@@ -75,6 +90,15 @@ public:
 	void SetWayAhead(double StopInCm, double YawLeftDeg);
 	void SetStepSeconds(double Seconds);
 	void SetSeatLift(double Cm);
+	/** While sitting sideways on a drum, turn the shoulders towards the table. */
+	void SetMealTurn(double YawDeg);
+	void FitMeal(const FMurimMealReach& Reach);
+	/** Position of the grasp joint while its dish or broom rests in the house. */
+	void ReachFrom(EMurimResidentThing Thing, const FTransform& Place, const FTransform& InGrip);
+	void SetHandoffTime(double SecondsFromEdge);
+	/** Reach forward to clear the face, sliding each grip along the shaft in centimetres. */
+	void FitBroom(const FQuat& InGrip, double Forward, double Upper, double Lower);
+	void FitCrate(const FTransform& InGrip);
 	void SetSway(const FVector& GoalCm, double Seconds);
 	FVector GetSway() const;
 	void SetReach(const FMurimResidentReach& Reach);
@@ -128,6 +152,7 @@ private:
 	double UnposedSec = 0.0;
 	int32 UnposedFrames = 0;
 	double SeatLiftCm = 0.0;
+	double MealTurnDeg = 0.0;
 	double Asleep01 = 0.0;
 	double Slim01 = 0.0;
 	FMurimResidentGazeModel Model;

@@ -47,6 +47,14 @@ struct MURIMGAME_API FMurimResidentRig
 	FVector Lacks(const FCompactPose& Pose, int32 Side, const FMurimResidentFootPose& Goal, const FTransform& Component,
 	              const FVector& ShiftCm) const;
 	void SolveArm(FCompactPose& Pose, const FMurimResidentReach& Reach) const;
+	void TakeRope(FCompactPose& Pose, const FVector& Loop, double Frame) const;
+	struct FElbowHint
+	{
+		FVector Direction;
+		double Weight;
+	};
+	void FollowGrip(FCompactPose& Pose, int32 Side, const FTransform& Motion, double Share,
+	                FElbowHint Hint = {FVector::ZeroVector, 0.0}) const;
 
 	const FMurimResidentShoe& GetShoe(int32 Side) const
 	{

@@ -11,6 +11,7 @@
 #include "Residents/MurimResidentDev.h"
 #include "Residents/MurimResidentMaterial.h"
 #include "Residents/MurimResidentMoveData.h"
+#include "Residents/MurimResidentRig.h"
 
 /** What a resident does with their body, and the things that a clip carries apart from it. */
 namespace MurimResidentActorMoves
@@ -299,9 +300,18 @@ void AMurimResidentActor::StepMoves(double DeltaSeconds)
 	}
 }
 
+void AMurimResidentActor::SetContinuousPose(bool bContinuous)
+{
+	Mesh->VisibilityBasedAnimTickOption = bContinuous ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones
+	                                                  : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Mesh->bEnableUpdateRateOptimizations = !bContinuous;
+}
+
 void AMurimResidentActor::ResetMoves()
 {
 	Moves.Reset();
+	Mesh->bEnableUpdateRateOptimizations =
+	    Mesh->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	PlayedSerial = Moves.GetSerial();
 	WantedGait = EMurimResidentMove::Walk;
 	bLeavesThings = false;
@@ -423,8 +433,10 @@ void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
 		Do(EMurimResidentMove::Idle);
 	}
 	Anim->SetWalkingSpeed(Speed);
-	Mesh->bEnableUpdateRateOptimizations = Speed == 0.0; // A foot between two poses would leave its place
-	RefreshSoleContact();                                // Also after a turn or a move back to the starting place
+	// A stationary actor may be taking hold of gear. A skipped pose there attaches it to the previous hand pose.
+	Mesh->bEnableUpdateRateOptimizations =
+	    Speed == 0.0 && Mesh->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	RefreshSoleContact(); // Also after a turn or a move back to the starting place
 }
 
 // --- Things --------------------------------------------------------------------------------------------------------
@@ -544,6 +556,11 @@ void AMurimResidentActor::HoldThing(EMurimResidentThing Thing, EMurimResidentCar
 	const FTransform Unbind = MurimResidentActorMoves::BindOf(*Shape, Joint).Inverse();
 	Piece->AttachToComponent(Mesh, FAttachmentTransformRules::KeepRelativeTransform, Joint);
 	Piece->SetRelativeTransform(Thing >= EMurimResidentThing::Left ? Unbind : FTransform(Unbind.GetRotation()));
+	if (const FTransform* Place = Stations.Find(Thing))
+	{
+		GetAnim()->ReachFrom(Thing, *Place, Piece->GetRelativeTransform());
+	}
+	Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure < 0.0f ? 1.0f : Exposure);
 	Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, SurfaceHelp01);
 	Piece->SetVisibility(true);
 }
@@ -579,6 +596,16 @@ bool AMurimResidentActor::IsInHand(EMurimResidentThing Thing) const
 	return Thing != EMurimResidentThing::None && (!bHandsOnTheWay || (Known && Known->IsVisible()));
 }
 
+void AMurimResidentActor::KeepThingAt(EMurimResidentThing Thing, const FTransform& Place)
+{
+	if (auto* Piece = FetchThing(Thing))
+	{
+		Stations.Add(Thing, Place);
+		Piece->SetVisibility(true);
+		LetGo(Thing);
+	}
+}
+
 /** What a hand has set down stays there: own things until they are taken up, a bundle until the next one. */
 void AMurimResidentActor::LetGo(EMurimResidentThing Thing)
 {
@@ -587,6 +614,18 @@ void AMurimResidentActor::LetGo(EMurimResidentThing Thing)
 	const bool bBundle = Thing == EMurimResidentThing::Bundle;
 	if (!Piece || !Piece->IsVisible())
 	{
+		return;
+	}
+	if (const FTransform* Place = Stations.Find(Thing))
+	{
+		if (Piece->GetAttachParent())
+		{
+			Piece->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		}
+		Piece->SetWorldTransform(*Place);
+		// The three household items stay under a roof while the owner is outdoors.
+		Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, 0.0f);
+		Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, 0.0f);
 		return;
 	}
 	// Towards the end of putting them on the body draws them again, and nothing of them stays on the ground.

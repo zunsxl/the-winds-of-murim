@@ -6,6 +6,7 @@
 #include "Residents/MurimFooting.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentLaneSubsystem.h"
 #include "Residents/MurimResidentNavigationSubsystem.h"
 #include "Residents/MurimResidentPlayer.h"
 #include "Residents/MurimResidentSubsystem.h"
@@ -113,6 +114,10 @@ void UMurimResidentMoveSubsystem::OnPreActorTick(UWorld* InWorld, ELevelTick Typ
 		return;
 	}
 	bSteppedAhead = true;
+	if (auto* Lane = InWorld->GetSubsystem<UMurimResidentLaneSubsystem>())
+	{
+		Lane->Step(DeltaSeconds);
+	}
 	Step(DeltaSeconds);
 	if (auto* Navigation = InWorld->GetSubsystem<UMurimResidentNavigationSubsystem>())
 	{
@@ -144,11 +149,7 @@ void UMurimResidentMoveSubsystem::Step(double DeltaSeconds)
 		{
 			continue;
 		}
-		Person->StepMoves(Seconds);
-		if (FErrand* Errand = Errands.Find(Person))
-		{
-			StepPerson(*Person, *Errand, Seconds);
-		}
+		StepOne(*Person, Seconds);
 	}
 	for (auto It = Errands.CreateIterator(); It; ++It)
 	{
@@ -157,6 +158,21 @@ void UMurimResidentMoveSubsystem::Step(double DeltaSeconds)
 			It.RemoveCurrent();
 		}
 	}
+}
+
+void UMurimResidentMoveSubsystem::StepOne(AMurimResidentActor& Person, double Seconds)
+{
+	Person.StepMoves(Seconds);
+	if (FErrand* Errand = Errands.Find(&Person))
+	{
+		StepPerson(Person, *Errand, Seconds);
+	}
+}
+
+void UMurimResidentMoveSubsystem::Forget(AMurimResidentActor& Person)
+{
+	Errands.Remove(&Person);
+	Person.ResetMoves();
 }
 
 // --- Requests ------------------------------------------------------------------------------------------------------
@@ -284,6 +300,11 @@ bool UMurimResidentMoveSubsystem::Stumble(AMurimResidentActor* Person, EMurimRes
 	return true;
 }
 
+void UMurimResidentMoveSubsystem::FSeat::IgnoreSupport(FMurimFooting& Footing) const
+{
+	Footing.IgnoreFurniture(MiddleCm + FVector(0.0, 0.0, HullCm - TopCm), HalfCm, YawDeg, HullCm);
+}
+
 bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FSettle& Settle)
 {
 	using namespace MurimResidentErrands;
@@ -300,7 +321,9 @@ bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FS
 	}
 	const FVector Top = Middle + FVector(0.0, 0.0, Settle.TopCm);
 	FMurimFooting Footing(*Person.GetWorld(), &Person);
-	Footing.IgnoreFurniture(Top, Settle.HalfCm, Facing.Yaw, Settle.TopCm);
+	const FSeat Seat{Top,          Settle.HalfCm, Facing.Yaw,
+	                 Settle.TopCm, Here,          Settle.HullCm > 0.0 ? Settle.HullCm : Settle.TopCm};
+	Seat.IgnoreSupport(Footing);
 	Feet.Z = Middle.Z;
 	if (!Footing.FloorAt(Feet, Feet.Z) || !Footing.CanStand(Feet))
 	{
@@ -317,7 +340,7 @@ bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FS
 	Errand.FaceYawDeg = Facing.Yaw;
 	Errand.PaceCmPerSec = 70.0;
 	Errand.Then = Settle.Then;
-	Errand.Seat = FSeat{Top, Settle.HalfCm, Facing.Yaw, Settle.TopCm, Here};
+	Errand.Seat = Seat;
 	return true;
 }
 
@@ -342,16 +365,20 @@ bool UMurimResidentMoveSubsystem::SitAt(AMurimResidentActor* Person, const FTran
 	                          TopCm, EMurimResidentMove::Sit});
 }
 
-bool UMurimResidentMoveSubsystem::LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm)
+bool UMurimResidentMoveSubsystem::LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm,
+                                       double HullCm, double FootwardCm)
 {
-	if (!CanAct(Person) || !Person->CanDo(EMurimResidentMove::Sleep) || !(TopCm >= 5.0 && TopCm <= 60.0))
+	const double MaxTopCm = HullCm > 0.0 ? 65.0 : 60.0;
+	if (!CanAct(Person) || !Person->CanDo(EMurimResidentMove::Sleep) || !(TopCm >= 5.0 && TopCm <= MaxTopCm) ||
+	    !(FootwardCm >= 0.0 && FootwardCm <= 10.0) ||
+	    !(HullCm == 0.0 || (HullCm >= 5.0 && HullCm <= 60.0 && HullCm <= TopCm && TopCm - HullCm <= 15.0)))
 	{
 		return false;
 	}
 	const FMurimResidentMoves& Facts = Person->GetMoveFacts();
 	const FVector Middle(Facts.FeetCm[0] + Facts.BedAheadCm, Facts.FeetCm[1] + Facts.BedRightCm, 0.0);
-	return SettleAt(*Person, {Bed, Middle * MurimResidentErrands::HeightOf(*Person), MurimResidentErrands::BedHalfCm,
-	                          TopCm, EMurimResidentMove::Sleep});
+	const FVector Fit = Middle * MurimResidentErrands::HeightOf(*Person) + FVector(0.0, FootwardCm, 0.0);
+	return SettleAt(*Person, {Bed, Fit, MurimResidentErrands::BedHalfCm, TopCm, EMurimResidentMove::Sleep, HullCm});
 }
 
 bool UMurimResidentMoveSubsystem::Eat(AMurimResidentActor* Person)
@@ -799,6 +826,41 @@ double March(const FMurimFooting& Footing, const FVector& Way, double Cm, FVecto
 	}
 	return Gone;
 }
+
+/** A carrier leans ahead of the feet to pull. On a paired door the free edges cross the
+ * landing as they swing apart. Choose a clear step back between them, away from the closer hinge. */
+FVector BackFromPair(const AMurimResidentActor& Person, const AMurimDoorActor& Door)
+{
+	const auto* Lane = Person.GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
+	if (Door.GetDoorVariant() != EMurimDoorVariant::DoubleHinged || !Lane ||
+	    !Lane->CurrentOrder(Person.GetPopulationId()))
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector Feet = Person.GetActorLocation();
+	const auto& Frame = Door.GetActorTransform();
+	const FVector From = Frame.InverseTransformPosition(Feet);
+	const double Half = 0.5 * Door.GetClearOpeningCm();
+	const FVector Away = Door.GetActorRightVector() * FMath::Sign(From.Y);
+	const FVector Across = Door.GetActorForwardVector() * FMath::Sign(Half - From.X);
+	const auto Footing = FMurimFooting(*Person.GetWorld(), &Person).ForPassingPlan(Door);
+	FVector Step = FVector::ZeroVector;
+	double Best = 0.0;
+	for (const double Side : {0.45, 0.0, 0.75, -0.45})
+	{
+		const FVector Way = (Away + Across * Side).GetSafeNormal2D();
+		FVector To = Feet;
+		const double Cm = March(Footing, Way, 40.0, To);
+		const double SideCm = FMath::Abs(Frame.InverseTransformPosition(To).X - Half);
+		const double Score = (To - Feet) | Away;
+		if (Score - SideCm * 0.5 > Best)
+		{
+			Best = Score - SideCm * 0.5;
+			Step = Way * Cm;
+		}
+	}
+	return Step;
+}
 } // namespace MurimResidentErrands
 
 bool UMurimResidentMoveSubsystem::FitStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door,
@@ -893,6 +955,21 @@ double StepSecFor(const AMurimResidentActor& Person, bool bSideways)
 }
 } // namespace MurimResidentErrands
 
+/** A new obstacle may change which way a carrier must turn while waiting at the door. */
+bool UMurimResidentMoveSubsystem::CheckDoorTurn(AMurimResidentActor& Person, const AMurimDoorActor& Door,
+                                                const FVector* ThroughCm, MurimResidentErrands::FHandPlan& Plan)
+{
+	constexpr double SameTurnDeg = 1.0;
+	TOptional<FStand> Stood;
+	if (FErrand* Waiting = Errands.Find(&Person))
+	{
+		Swap(Stood, Waiting->Stand);
+	}
+	Plan.TurnDeg = DoorTurnDeg(Person, Door, ThroughCm);
+	return !Stood.IsSet() || Stood->Door != &Door || !Stood->FeetCm.Equals(Person.GetActorLocation(), 0.5) ||
+	       FMath::Abs(Stood->TurnDeg - Plan.TurnDeg) <= SameTurnDeg;
+}
+
 double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door,
                                             const FVector* ThroughCm)
 {
@@ -912,16 +989,7 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	const FVector Feet = Person->GetActorLocation();
 	FHandPlan Plan;
 	Plan.Move = MoveFor(*Door, Door->OpensTowards(Feet));
-	// The turn may be as old as the wait before the door. If another one is right by now, they turn first.
-	constexpr double SameTurnDeg = 1.0;
-	TOptional<FStand> Stood;
-	if (FErrand* Waiting = Errands.Find(Person))
-	{
-		Swap(Stood, Waiting->Stand);
-	}
-	Plan.TurnDeg = DoorTurnDeg(*Person, *Door, ThroughCm);
-	if (Stood.IsSet() && Stood->Door == Door && Stood->FeetCm.Equals(Feet, 0.5) &&
-	    FMath::Abs(Stood->TurnDeg - Plan.TurnDeg) > SameTurnDeg)
+	if (!CheckDoorTurn(*Person, *Door, ThroughCm, Plan))
 	{
 		return 0.0;
 	}
@@ -933,9 +1001,17 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	{
 		return 0.0;
 	}
+	return StartReach(Person, Door, Plan, bSideways);
+}
+
+double UMurimResidentMoveSubsystem::StartReach(AMurimResidentActor* Person, AMurimDoorActor* Door,
+                                               const MurimResidentErrands::FHandPlan& Plan, bool bSideways)
+{
+	using namespace MurimResidentErrands;
 	FErrand& Errand = Errands.FindOrAdd(Person);
 	Errand.Door = Door;
 	Errand.bPulls = Door->OpensTowards(Person->GetActorLocation());
+	Errand.PullBackCm = Errand.bPulls ? BackFromPair(*Person, *Door) : FVector::ZeroVector;
 	Errand.DoorSec = 0.0;
 	Errand.HandWeight = 0.0;
 	Errand.LeanCm = 0.0;

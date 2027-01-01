@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Residents/MurimFooting.h"
 #include "Tests/Runtime/MurimResidentTestFeet.h"
 #include "World/MurimDoorActor.h"
 

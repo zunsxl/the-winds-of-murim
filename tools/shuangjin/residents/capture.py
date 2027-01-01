@@ -757,7 +757,7 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True, *, rea
     extra = [f"-ExecCmds={','.join(commands)}"] if commands else []
     print(f"{preset} {lens}: {len(shots)} pictures of {sorted({s['id'] for s in shots})}", flush=True)
     code = city_capture.launch(
-        [city_capture.MAP, "-game", source, "-ForceSeed=20260101",
+        [city_capture.MAP, "-game", source, "-ForceSeed=20260101", "-MurimNoLane",
          f"-MurimPlaytestIni=Saved/Playtest/residents_{preset}.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
          "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
          "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",

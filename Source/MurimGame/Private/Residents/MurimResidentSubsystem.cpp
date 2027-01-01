@@ -16,6 +16,7 @@
 #include "Hero/MurimHeroCharacter.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "MurimResidentValidator.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentData.h"
@@ -27,6 +28,7 @@ namespace
 constexpr double LooksEverySec = 0.125; // How often people take notice. Eyes follow her every frame
 constexpr double LatestSummonSec = 5.0; // Without a hero on the title, as with the inspection camera
 constexpr int32 ArrivalsAFrame = 1;
+constexpr int32 LastResidentId = 250; // Looks 251 to 310 are reserved for visitors
 constexpr double SolidGapCm = 3.0;
 constexpr uint64 AttentionSeed = 0x5A11'0424ULL;
 constexpr double HeroEyeHeightCm = 157.0;
@@ -242,30 +244,79 @@ void UMurimResidentSubsystem::StepArrival(int32 Most)
 	}
 }
 
-void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
+AMurimResidentActor* UMurimResidentSubsystem::AddResident(int32 PopulationId, const FVector& FeetCm, double YawDeg)
 {
-	USkeletalMesh* Shape = Cast<USkeletalMesh>(FindLoaded(FMurimResidentData::MeshPath(Resident)));
+	if (!IsCastReady() || PopulationId <= FMurimResidentsConfig::CastSize || PopulationId > LastResidentId ||
+	    FindResident(PopulationId))
+	{
+		return nullptr;
+	}
+	const FMurimResidentLook* Look = LookCatalogue.Find(PopulationId);
+	const AMurimResidentActor* Original = Look ? FindResident(Look->Model) : nullptr;
+	if (!Original || Original->GetWalkCycleCm() <= 0.0)
+	{
+		return nullptr;
+	}
+
+	// Both walking and movement reset to these coordinates. Never send a copy back to the original's post.
+	FMurimResidentSpec Resident = Original->GetResident();
+	Resident.FeetCm = {FeetCm.X, FeetCm.Y, FeetCm.Z};
+	Resident.YawDeg = YawDeg;
+	FString Fault;
+	if (!MurimResidentValidator::IsValidResident(Resident, Fault))
+	{
+		return nullptr;
+	}
+	AMurimResidentActor* Person = Stand(Resident, Look);
+	if (Person)
+	{
+#if !UE_BUILD_SHIPPING
+		// A forced detail level may already have been applied to the originals.
+		Person->GetMesh()->SetForcedLOD(AppliedLod + 1);
+#endif
+		Attention.Reset(Residents.Num(), AttentionSeed);
+		StepBodies(GetWorld()->GetAuthGameMode<AMurimGameMode>());
+	}
+	return Person;
+}
+
+AMurimResidentActor* UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident,
+                                                    const FMurimResidentLook* PermanentLook)
+{
+	// Additional residents share assets held by the original. Do not start a new load for a missing model.
+	const auto Asset = [PermanentLook](const FString& Path)
+	{ return PermanentLook ? FSoftObjectPath(Path).ResolveObject() : FindLoaded(Path); };
+	USkeletalMesh* Shape = Cast<USkeletalMesh>(Asset(FMurimResidentData::MeshPath(Resident)));
 #if !UE_BUILD_SHIPPING
 	Shape = Resident.Id == HiddenId ? nullptr : Shape;
 #endif
-	UAnimSequence* Stance = Cast<UAnimSequence>(FindLoaded(FMurimResidentData::StancePath(Resident)));
+	UAnimSequence* Stance = Cast<UAnimSequence>(Asset(FMurimResidentData::StancePath(Resident)));
 	if (!Shape || !Stance || Stance->GetSkeleton() != Shape->GetSkeleton())
 	{
-		const TCHAR* const What = !Shape ? TEXT(" (model)") : TEXT(" (stance)");
-		Missing.Add(FMurimResidentsConfig::NameOf(Resident.Id) + What);
-		return;
+		if (!PermanentLook)
+		{
+			const TCHAR* const What = !Shape ? TEXT(" (model)") : TEXT(" (stance)");
+			Missing.Add(FMurimResidentsConfig::NameOf(Resident.Id) + What);
+		}
+		return nullptr;
 	}
+	const int32 PopulationId = PermanentLook ? PermanentLook->Id : Resident.Id;
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Spawn.ObjectFlags |= RF_Transient;
-	Spawn.Name = FName(*FString::Printf(TEXT("Resident_%02d_%s"), Resident.Id, *Resident.Key));
+	Spawn.Name = FName(*FString::Printf(TEXT("Resident_%02d_%s"), PopulationId, *Resident.Key));
 	Spawn.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Requested;
 	const FVector Feet(Resident.FeetCm.X, Resident.FeetCm.Y, Resident.FeetCm.Z);
 	if (AMurimResidentActor* Person =
 	        GetWorld()->SpawnActor<AMurimResidentActor>(Feet, FRotator(0.0, Resident.YawDeg, 0.0), Spawn))
 	{
-		UAnimSequence* Walk = Cast<UAnimSequence>(FindLoaded(FMurimResidentData::WalkPath(Resident)));
-		Person->Become(Resident, Shape, Stance, Walk);
+		UAnimSequence* Walk = Cast<UAnimSequence>(Asset(FMurimResidentData::WalkPath(Resident)));
+		Person->Become(Resident, Shape, Stance, Walk, PermanentLook);
+		if (PermanentLook && (Person->GetLookId() != PopulationId || Person->GetWalkCycleCm() <= 0.0))
+		{
+			Person->Destroy();
+			return nullptr;
+		}
 		if (Person->GetWalkCycleCm() <= 0.0)
 		{
 			UE_LOG(LogMurimGame, Warning, TEXT("%s has no usable walk clip and stays in place."),
@@ -280,7 +331,9 @@ void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
 		Person->SetSolid(false); // Until StepBodies has seen that nobody stands here
 		Residents.Add(Person);
 		NotYetSolid.Add(Person);
+		return Person;
 	}
+	return nullptr;
 }
 
 void UMurimResidentSubsystem::ReportMissing()
@@ -316,11 +369,11 @@ FString UMurimResidentSubsystem::DescribeAbsent() const
 	return FString::Join(Absent, TEXT(", "));
 }
 
-AMurimResidentActor* UMurimResidentSubsystem::FindResident(int32 Id) const
+AMurimResidentActor* UMurimResidentSubsystem::FindResident(int32 PopulationId) const
 {
 	for (AMurimResidentActor* Person : Residents)
 	{
-		if (IsValid(Person) && Person->GetResident().Id == Id)
+		if (IsValid(Person) && Person->GetPopulationId() == PopulationId)
 		{
 			return Person;
 		}
@@ -345,7 +398,7 @@ void UMurimResidentSubsystem::ResetLooks()
 {
 	for (AMurimResidentActor* Person : Residents)
 	{
-		if (IsValid(Person) && Person->GetLookId() != Person->GetResident().Id)
+		if (IsValid(Person) && Person->GetLookId() != Person->GetPopulationId())
 		{
 			const int32 Model = Person->GetResident().Id;
 			Person->ApplyLook({Model, Model});

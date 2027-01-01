@@ -89,7 +89,7 @@ bool UMurimResidentMoveSubsystem::FindExit(const AMurimResidentActor& Person, co
 	constexpr double PartCm = 5.0;
 	const FMurimFooting Open(*Person.GetWorld(), &Person);
 	FMurimFooting Leaving(Open);
-	Leaving.IgnoreFurniture(Seat.MiddleCm, Seat.HalfCm, Seat.YawDeg, Seat.TopCm);
+	Seat.IgnoreSupport(Leaving);
 	for (const double Cm : {60.0, 90.0, 120.0})
 	{
 		for (int32 Way = 0; Way < 8; ++Way)
@@ -157,7 +157,7 @@ bool UMurimResidentMoveSubsystem::StepWay(AMurimResidentActor& Person, FErrand& 
 	FMurimFooting Footing(*Person.GetWorld(), &Person);
 	if (Errand.Seat.IsSet())
 	{
-		Footing.IgnoreFurniture(Errand.Seat->MiddleCm, Errand.Seat->HalfCm, Errand.Seat->YawDeg, Errand.Seat->TopCm);
+		Errand.Seat->IgnoreSupport(Footing);
 	}
 	Next.Z = Here.Z;
 	if (!Footing.FloorAt(Next, Next.Z) || !Footing.Clear(Here, Next))
@@ -289,8 +289,26 @@ bool UMurimResidentMoveSubsystem::Holds(const AMurimResidentActor& Person, const
 	const FVector Shoulder = Person.GetActorLocation() + Person.GetAnim()->GetSway() +
 	                         FVector(0.0, 0.0, Errand.HandUpCm + ShoulderOverHandCm) +
 	                         Person.GetActorRightVector() * (Errand.bLeftHand ? -18.0 : 18.0);
-	return Turned < LetGoTurned && Errand.DoorSec < Errand.ReachSec + MostLateSec + 1.2 &&
+	const double Release = Errand.PullBackCm.IsZero() ? LetGoTurned : 0.27;
+	return Turned < Release && Errand.DoorSec < Errand.ReachSec + MostLateSec + 1.2 &&
 	       (!bMoves || FVector::Dist(Palm, Shoulder) < MostReachCm);
+}
+
+/** Get the trailing foot out of the swing before a pair of leaves gathers speed. */
+void UMurimResidentMoveSubsystem::DrawBack(AMurimResidentActor& Person, FErrand& Errand)
+{
+	using namespace MurimResidentErrandSteps;
+	if (Errand.SwayCm == Errand.PullBackCm)
+	{
+		return;
+	}
+	const bool bStepBack = !Errand.PullBackCm.IsZero();
+	if (bStepBack)
+	{
+		Person.GetAnim()->SetStepSeconds(0.17);
+	}
+	Person.GetAnim()->SetSway(Errand.PullBackCm, bStepBack ? 0.26 : DoorBackSec);
+	Errand.SwayCm = Errand.PullBackCm;
 }
 
 /** The palm comes to the leaf, goes along with it and lets go before the arm is stretched out. */
@@ -323,17 +341,17 @@ void UMurimResidentMoveSubsystem::StepHand(AMurimResidentActor& Person, FErrand&
 	{
 		LeanIn(Person, Errand, Palm, -Away);
 	}
-	else if (!Errand.SwayCm.IsZero())
+	else
 	{
-		Person.GetAnim()->SetSway(FVector::ZeroVector, DoorBackSec);
-		Errand.SwayCm = FVector::ZeroVector;
+		DrawBack(Person, Errand);
 	}
 	const bool bHolds = Holds(Person, Errand, Palm, Turned, bMoves);
 	Errand.HandWeight = bHolds ? FMath::Min(1.0, Errand.HandWeight + DeltaSeconds / FMath::Max(0.05, Errand.ReachSec))
-	                           : Errand.HandWeight - DeltaSeconds / HandFadeSec;
+	                           : FMath::Max(0.0, Errand.HandWeight - DeltaSeconds / HandFadeSec);
 	FMurimResidentReach Reach;
 	Reach.bLeft = Errand.bLeftHand;
-	if (Errand.HandWeight <= 0.0)
+	// Let go before the elbow is carried round, then keep both feet clear until the leaf passes.
+	if (Errand.HandWeight <= 0.0 && Errand.ClearOfSwing(Turned, bMoves))
 	{
 		LeaveDoor(Person, Errand);
 	}

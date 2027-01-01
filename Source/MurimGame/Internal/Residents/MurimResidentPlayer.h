@@ -59,10 +59,16 @@ public:
 		FLayers Layers;
 		FMurimResidentFootPose Feet[2];
 		FVector ShiftCm = FVector::ZeroVector; // Of the whole body, world axes
+		double PackPhase = -1.0;               // From the floor to the shoulders, reversed when unloading
+		double AtStool = 0.0;                  // Adjust the resting hand as the hips settle onto the seat
 		bool bFeet = false;
 	};
 
 	void Configure(const FMurimResidentRig& InRig, const UAnimSequence* Stance, double StanceSec);
+	void FitCrate()
+	{
+		bWoodenCrate = true;
+	}
 	void SetClip(const FMurimResidentClipSpec& Spec, const UAnimSequence* Sequence);
 	void ForgetClip(EMurimResidentMove Move)
 	{
@@ -153,6 +159,7 @@ private:
 	double ShareOf(const FPlay& Layer, const FMurimResidentClip& Clip) const;
 	double PhaseToStart(const FMurimResidentClip& Gait) const;
 	void AdvanceLayers(double DeltaSec);
+	void SampleLayers();
 	void AdvanceSway(double DeltaSec);
 	/** Where the lean will be, as long as nothing else is asked. */
 	FVector SwayAfter(double Sec) const;
@@ -178,4 +185,5 @@ private:
 	double Phase01 = 0.0;
 	double SeatLiftNow = 0.0;
 	bool bSeat = true; // The feet have to be put down anew
+	bool bWoodenCrate = false;
 };

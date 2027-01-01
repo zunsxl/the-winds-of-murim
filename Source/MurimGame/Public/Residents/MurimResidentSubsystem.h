@@ -35,6 +35,13 @@ public:
 	void SummonCast(const FString& OverrideDataPath = FString(), const FString& OverrideLooksPath = FString());
 	/** Waits for whatever SummonCast still has under way. For captures and tests, which cannot use half a cast. */
 	void FinishCast();
+	/** All original arrivals have been attempted. A missing model or catalogue still blocks its variants. */
+	bool IsCastReady() const
+	{
+		return Stage == EStage::Standing;
+	}
+	/** During setup, add a settled resident (25 to 250) once. Returns null for an existing ID or unavailable model. */
+	AMurimResidentActor* AddResident(int32 PopulationId, const FVector& FeetCm, double YawDeg);
 #if !UE_BUILD_SHIPPING
 	/** Lets the next SummonCast find no model for this person. */
 	void HideAssetsForTest(int32 Id)
@@ -51,10 +58,11 @@ public:
 	int32 CountResidents() const;
 	/** Everybody of the 24 who does not stand, by name. Empty when the cast is whole. */
 	FString DescribeAbsent() const;
-	AMurimResidentActor* FindResident(int32 Id) const;
+	/** IDs 1 to 24 always address the original actors, even during a look preview. */
+	AMurimResidentActor* FindResident(int32 PopulationId) const;
 	/** Applies the named look to the standing actor for its model. Does not spawn or move anybody. */
 	bool ApplyLook(int32 LookId);
-	/** Restore all standing models at a session boundary, including those that never walked. */
+	/** Clear previews at a session boundary. Additional residents keep their permanent looks. */
 	void ResetLooks();
 	const TArray<TObjectPtr<AMurimResidentActor>>& GetResidents() const
 	{
@@ -79,7 +87,7 @@ private:
 	bool IsHome() const;
 	bool IsTimeToSummon(const AMurimGameMode* Mode) const;
 	void StepArrival(int32 Most);
-	void Stand(const FMurimResidentSpec& Resident);
+	AMurimResidentActor* Stand(const FMurimResidentSpec& Resident, const FMurimResidentLook* PermanentLook = nullptr);
 	void ReportMissing();
 	/** Somebody who arrives where the hero stands lets her walk out before they become solid. */
 	void StepBodies(const AMurimGameMode* Mode);

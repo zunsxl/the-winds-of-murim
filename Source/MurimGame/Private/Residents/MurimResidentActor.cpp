@@ -77,17 +77,18 @@ AMurimResidentActor::AMurimResidentActor()
 }
 
 void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance,
-                                 UAnimSequence* Walk)
+                                 UAnimSequence* Walk, const FMurimResidentLook* PermanentLook)
 {
 	Resident = InResident;
+	PopulationId = PermanentLook ? PermanentLook->Id : Resident.Id;
 	Mesh->SetCastContactShadow(Resident.bContactShadow);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, 1.0f);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::PersonSlot, static_cast<float>(Resident.Id));
 	Mesh->SetSkeletalMeshAsset(Shape);
-	ApplyLook({Resident.Id, Resident.Id});
+	SetAppearance(PermanentLook ? *PermanentLook : FMurimResidentLook{Resident.Id, Resident.Id});
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
-		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance, Walk);
+		Anim->Configure(Resident.Eyes, SeedOf(PopulationId), Stance, Walk);
 		LearnMoves(FMurimResidentMoves{});
 		// Seen for the first time, they already stand in their stance.
 		// After a tick of no length the engine hands on the face before the pose exists, so this one has a length.
@@ -101,6 +102,11 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 }
 
 bool AMurimResidentActor::ApplyLook(const FMurimResidentLook& Look)
+{
+	return PopulationId == Resident.Id && SetAppearance(Look);
+}
+
+bool AMurimResidentActor::SetAppearance(const FMurimResidentLook& Look)
 {
 	if (Look.Model != Resident.Id || !Look.IsValid() || !Mesh->GetSkeletalMeshAsset())
 	{
@@ -249,7 +255,7 @@ void AMurimResidentActor::ReadShelter(const UMurimTimeWeatherSubsystem* Weather)
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
 	for (UStaticMeshComponent* Thing : Things)
 	{
-		if (Thing)
+		if (Thing && (Stations.IsEmpty() || Thing->GetAttachParent()))
 		{
 			Thing->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
 		}

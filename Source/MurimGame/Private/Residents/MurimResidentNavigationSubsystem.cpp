@@ -8,6 +8,7 @@
 #include "Residents/MurimFootpathData.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentLaneSubsystem.h"
 #include "Residents/MurimResidentMoveSubsystem.h"
 #include "Residents/MurimResidentPlayer.h"
 #include "Residents/MurimResidentSubsystem.h"
@@ -374,8 +375,22 @@ void UMurimResidentNavigationSubsystem::Finish(AMurimResidentActor& Walker, FWal
 	Walker.ReadShelter(GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>());
 }
 
+void UMurimResidentNavigationSubsystem::ForgetWalk(AMurimResidentActor& Walker)
+{
+	if (FWalk* Walk = Walks.Find(&Walker))
+	{
+		ReleaseDoor(Walker, *Walk);
+		Walker.SetWalkingSpeed(0.0);
+		Walks.Remove(&Walker);
+	}
+}
+
 void UMurimResidentNavigationSubsystem::ResetWalks()
 {
+	if (auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>())
+	{
+		Lane->Reset();
+	}
 	for (auto& Pair : Walks)
 	{
 		if (AMurimResidentActor* Walker = Pair.Key.Get())

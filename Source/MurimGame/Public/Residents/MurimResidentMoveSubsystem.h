@@ -7,6 +7,7 @@
 
 class AMurimDoorActor;
 class AMurimResidentActor;
+struct FMurimFooting;
 
 /** Which way somebody is thrown or makes room, seen from themselves. */
 enum class EMurimResidentSide : uint8
@@ -42,6 +43,9 @@ public:
 
 	/** One frame for bodies, turns and short ways. Navigation runs right after it. Tests call it themselves. */
 	void Step(double DeltaSeconds);
+	/** Settle one person under the pass-time fade without advancing other people's moves. */
+	void StepOne(AMurimResidentActor& Person, double Seconds);
+	void Forget(AMurimResidentActor& Person);
 
 	bool SetGait(AMurimResidentActor* Person, EMurimResidentMove Gait) const;
 	/** Turns on the spot, on stepping feet. */
@@ -59,9 +63,12 @@ public:
 	/**
 	 * Bed is the floor below the middle of a bed of 200 by 95 cm. +X points out over the long edge where the person
 	 * gets in. The head comes to lie to the right of that, so +X is the local -Y of the city's beds with the bolster at
-	 * -X. TopCm is 47.5 for planks and 9 for a pallet.
+	 * -X. TopCm is the surface under the sleeper. If the quilt rises above the collision hull, specify the
+	 * height of that hull separately so only the furniture being used is ignored for the final steps. Move the
+	 * sleeper a few cm towards the foot if the head would cross the rail. The support stays where it is.
 	 */
-	bool LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm = 47.5);
+	bool LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm = 47.5, double HullCm = 0.0,
+	           double FootwardCm = 0.0);
 	/** Off a seat or out of bed. */
 	bool GetUp(AMurimResidentActor* Person);
 	bool Work(AMurimResidentActor* Person);
@@ -128,6 +135,9 @@ private:
 		double YawDeg = 0.0;
 		double TopCm = 47.0; // Over the floor
 		FVector CameFromCm = FVector::ZeroVector;
+		double HullCm = 47.0;
+
+		void IgnoreSupport(FMurimFooting& Footing) const;
 	};
 
 	/** How somebody with a thing in the other hand stands to one leaf from one place. */
@@ -146,6 +156,7 @@ private:
 		TOptional<EMurimResidentMove> Then; // Once there and turned
 		TOptional<FSeat> Seat;
 		FVector SwayCm = FVector::ZeroVector;
+		FVector PullBackCm = FVector::ZeroVector;
 		TWeakObjectPtr<AMurimDoorActor> Door;
 		double PaceCmPerSec = 70.0;
 		double SpeedCmPerSec = 0.0;
@@ -172,6 +183,11 @@ private:
 		bool bFetchesThings = false; // After getting up
 		bool bTriedToFetch = false;
 		bool bOtherExit = false; // Off the seat by another way, as the first was blocked
+
+		bool ClearOfSwing(double Turned, bool bMoves) const
+		{
+			return PullBackCm.IsZero() || Turned >= 0.72 || !bMoves;
+		}
 	};
 
 	bool CanAct(const AMurimResidentActor* Person) const;
@@ -184,6 +200,7 @@ private:
 		FVector2D HalfCm;
 		double TopCm = 47.0;
 		EMurimResidentMove Then;
+		double HullCm = 0.0;
 	};
 	bool SettleAt(AMurimResidentActor& Person, const FSettle& Settle);
 	/** How far the body can go that way over clear floor, and where that is. */
@@ -196,8 +213,12 @@ private:
 	                    double ShortCm, MurimResidentErrands::FHandPlan& Plan);
 	/** The least turn that keeps the thing in the other hand off this leaf and still brings the hand to it. */
 	double ThingTurnDeg(AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector* ThroughCm);
+	bool CheckDoorTurn(AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector* ThroughCm,
+	                   MurimResidentErrands::FHandPlan& Plan);
 	static bool PlanStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& ThroughCm,
 	                     MurimResidentErrands::FHandPlan& Plan);
+	double StartReach(AMurimResidentActor* Person, AMurimDoorActor* Door,
+	                  const MurimResidentErrands::FHandPlan& Plan, bool bSideways);
 	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);
 	void StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const;
 	/** Straight to load and tools that stand further off than a hand reaches. */
@@ -217,6 +238,7 @@ private:
 	static void FadeHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static void LeaveDoor(AMurimResidentActor& Person, FErrand& Errand);
 	static void LeanIn(const AMurimResidentActor& Person, FErrand& Errand, const FVector& Palm, const FVector& Ahead);
+	static void DrawBack(AMurimResidentActor& Person, FErrand& Errand);
 	static bool Holds(const AMurimResidentActor& Person, const FErrand& Errand, const FVector& Palm, double Turned,
 	                  bool bMoves);
 	static void StepHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);

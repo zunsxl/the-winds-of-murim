@@ -306,7 +306,8 @@ def run(takes, args):
                           for name, (joint, at) in both.items()} for one in takes}
     write(JOB, dict(raw=str(RAW), points=points, signals=[str(city.HOOK_OUT / signal(k)) for k in range(len(parts))], segments=parts))
     me = Path(__file__).resolve().as_posix()       # a relative one is looked for beside the editor
-    command = [MAP, '-game', source, '-ForceSeed=20260101', '-MurimPlaytestIni=Saved/Playtest/film.ini', '-RenderOffscreen',
+    command = [MAP, '-game', source, '-ForceSeed=20260101', '-MurimNoLane',
+               '-MurimPlaytestIni=Saved/Playtest/film.ini', '-RenderOffscreen',
                '-MurimNoCursorWarp', '-Windowed', f'-ResX={SIZE[0]}', f'-ResY={SIZE[1]}', '-ForceRes', '-nosound', '-nosplash',
                '-unattended', '-usefixedtimestep', f'-fps={FPS}', '-Deterministic', '-devlog', '-stdout', '-FullStdOutLogOutput',
                f'-PlaytestRunId={uuid.uuid4().hex}', f'-ExecCmds=py {me}']

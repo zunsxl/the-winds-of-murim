@@ -46,6 +46,8 @@ public:
 	const FMurimFootpaths* GetFootpaths();
 	/** The world keeps its people between sessions. Return them to their authored positions. */
 	void ResetWalks();
+	/** Only for a covered time jump. Release any door held by this walker. */
+	void ForgetWalk(AMurimResidentActor& Walker);
 
 private:
 	struct FLeg

@@ -19,10 +19,15 @@
 #include "Residents/MurimResidentSubsystem.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 
+class AMurimDoorActor;
+
 /** Reads finished poses. What a sole does is measured on the bones that will be drawn, not taken from the step model.
  */
 namespace MurimResidentFeet
 {
+double LeafToBody(const AMurimDoorActor& Door, const AMurimResidentActor& Person);
+int32 InLeaf(const AMurimDoorActor& Door, const TArray<FVector>& Points);
+
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
                                        EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 constexpr double MostSlideCm = 0.2;

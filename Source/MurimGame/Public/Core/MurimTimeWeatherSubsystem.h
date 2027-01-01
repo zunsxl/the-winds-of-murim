@@ -199,6 +199,10 @@ public:
 	{
 		return ClockModel;
 	}
+	uint64 GetWorldSeed() const
+	{
+		return ActiveWorldSeed;
+	}
 	const FMurimWeatherSeasonModel& GetWeatherModel() const
 	{
 		return WeatherModel;

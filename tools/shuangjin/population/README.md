@@ -1,9 +1,10 @@
 # The residents of Shuangjin
 
-The 250 records describe who lives in Shuangjin, where they sleep and work and how they spend the day. `MurimCore` works out where they are from `day`, the seed and the clock ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). Walks still start on request. The separate [look catalogue](../../../docs/specs/v0.4.0-technical-spec.md#10-permanent-looks) gives every resident and visitor slot a fixed appearance.
+The 250 records describe who lives in Shuangjin, where they sleep and work and how they spend the day. `MurimCore` works out where they are from `day`, the seed and the clock ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). The [east terrace](../../../docs/specs/v0.4.0.md#one-live-lane) uses the result to send five people on their daily trips. Walks elsewhere still start on request. The separate [look catalogue](../../../docs/specs/v0.4.0-technical-spec.md#10-permanent-looks) gives every resident and visitor slot a fixed appearance.
 
 ```
 python -B -m tools.shuangjin.population.check                      every rule, then the beds
+python -B -m tools.shuangjin.population.lane_furniture --check     five beds, seats and approaches
 python -B -m tools.shuangjin.population.looks --check --coverage    outfits, model counts and colour separation
 python -B -m tools.shuangjin.population.looks --night-review       all same-model pairs by lamp contrast
 python -B -m tools.shuangjin.population.days --near 26             what lies near resident 26, and when they can go there

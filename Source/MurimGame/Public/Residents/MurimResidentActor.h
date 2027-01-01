@@ -25,15 +25,21 @@ class MURIMGAME_API AMurimResidentActor : public AActor
 public:
 	AMurimResidentActor();
 
-	/** Gives the actor its person. Call it once, right after spawning. */
+	/** Gives the actor its person and, for an additional resident, their permanent look before the first pose. */
 	void Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance,
-	            UAnimSequence* Walk = nullptr);
+	            UAnimSequence* Walk = nullptr, const FMurimResidentLook* PermanentLook = nullptr);
 
+	/** The model (1 to 24) with this actor's own starting position and heading. */
 	const FMurimResidentSpec& GetResident() const
 	{
 		return Resident;
 	}
-	/** Changes the appearance only. A look for another model leaves this actor untouched. */
+	/** The person in Population, independent of the model and any preview on the original cast. */
+	int32 GetPopulationId() const
+	{
+		return PopulationId;
+	}
+	/** Only the original cast accepts previews, each on its own model. */
 	bool ApplyLook(const FMurimResidentLook& Look);
 	int32 GetLookId() const
 	{
@@ -103,6 +109,8 @@ public:
 	/** The time that clips and postures go by. Frame by frame while no menu is open. */
 	void StepMoves(double DeltaSeconds);
 	bool IsHeld() const;
+	/** Keep hands and any gear attached to them current even on the first frame back in view. */
+	void SetContinuousPose(bool bContinuous);
 	/** Back to the stance at once with everything on the body. */
 	void ResetMoves();
 	/** Where the body stops, or below 0, and how much of a turn is left. The feet land accordingly. */
@@ -126,6 +134,8 @@ public:
 	void ShowSurfaceHelp(float Share01);
 	/** Shows or clears the thing that a clip carries apart from the body. */
 	UStaticMeshComponent* GetThing(EMurimResidentThing Thing) const;
+	/** A tool or dish at a permanent station. It stays there when no clip holds it. */
+	void KeepThingAt(EMurimResidentThing Thing, const FTransform& Place);
 
 	/** Ground covered by two steps. Zero if the resident has no usable walk. */
 	double GetWalkCycleCm() const;
@@ -145,6 +155,7 @@ public:
 	}
 
 private:
+	bool SetAppearance(const FMurimResidentLook& Look);
 	bool IsCovered(const FVector& HeadCm, const UMurimTimeWeatherSubsystem* Weather) const;
 	void SyncMove();
 	bool CarriesOnTheWayTo(EMurimResidentMove Move, bool bLeaveThings) const;
@@ -175,8 +186,10 @@ private:
 	/** By thing. Made when a clip first needs them. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Things;
+	TMap<EMurimResidentThing, FTransform> Stations;
 
 	FMurimResidentSpec Resident;
+	int32 PopulationId = 0;
 	int32 LookId = 0;
 	FMurimResidentMoves Facts;
 	FMurimResidentMoveModel Moves;

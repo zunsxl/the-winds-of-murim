@@ -296,6 +296,44 @@ FVector FMurimResidentRig::Lacks(const FCompactPose& Pose, int32 Side, const FMu
 	return Over > 0.0 ? Way.GetSafeNormal() * Over : FVector::ZeroVector;
 }
 
+void FMurimResidentRig::FollowGrip(FCompactPose& Pose, int32 Side, const FTransform& Motion, double Share,
+                                   FElbowHint Hint) const
+{
+	FCompactPoseBoneIndex Bones[3] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	if (Share <= 0.0 || !Find(Pose, Arms[Side], Bones))
+	{
+		return;
+	}
+	const FVector Shoulder = ComponentOf(Pose, Bones[0]).GetLocation();
+	const FVector Elbow = ComponentOf(Pose, Bones[1]).GetLocation();
+	const FTransform Hand = ComponentOf(Pose, Bones[2]);
+	const FTransform Target = Hand * Motion;
+	FLimbGoal Limb;
+	Limb.EndCm = FMath::Lerp(Hand.GetLocation(), Target.GetLocation(), Share);
+	Limb.EndTurn = FQuat::Slerp(Hand.GetRotation(), Target.GetRotation(), Share);
+	Limb.Hint = Elbow - 0.5 * (Shoulder + Hand.GetLocation());
+	if (Hint.Weight > 0.0)
+	{
+		Limb.Hint = FMath::Lerp(Limb.Hint.GetSafeNormal(), Hint.Direction.GetSafeNormal(), Hint.Weight);
+	}
+	SolveLimb(Pose, Bones, Limb);
+}
+
+void FMurimResidentRig::TakeRope(FCompactPose& Pose, const FVector& Loop, double Frame) const
+{
+	// Open the elbow as the box comes around the hip. Release the strap before it meets the chest.
+	const double Share = FMath::SmoothStep(8.0, 22.0, Frame) * (1.0 - FMath::SmoothStep(46.0, 54.0, Frame));
+	const double Out = FMath::SmoothStep(35.0, 43.0, Frame) * (1.0 - FMath::SmoothStep(47.0, 54.0, Frame));
+	FCompactPoseBoneIndex Finger[2] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	if (Share <= 0.0 || !Find(Pose, Knuckles[0], Finger))
+	{
+		return;
+	}
+	const FVector Hold =
+	    FMath::Lerp(ComponentOf(Pose, Finger[0]).GetLocation(), ComponentOf(Pose, Finger[1]).GetLocation(), 0.8);
+	FollowGrip(Pose, 0, FTransform(Loop - Hold), Share, {FVector(1.0, 0.3, 0), Out});
+}
+
 void FMurimResidentRig::SolveArm(FCompactPose& Pose, const FMurimResidentReach& Reach) const
 {
 	const int32 Side = Reach.bLeft ? 0 : 1;

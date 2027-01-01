@@ -269,7 +269,19 @@ bool FMurimResidentPlayer::IsStanding() const
 
 double FMurimResidentPlayer::ShareOf(const FPlay& Layer, const FMurimResidentClip& Clip) const
 {
-	return Clip.Spec.CycleCm > 0.0 ? Phase01 : (Clip.LengthSec > 0.0 ? Layer.Sec / Clip.LengthSec : 0.0);
+	const double Share = Clip.Spec.CycleCm > 0.0 ? Phase01 : (Clip.LengthSec > 0.0 ? Layer.Sec / Clip.LengthSec : 0.0);
+	const bool bRises = Layer.Move == EMurimResidentMove::PutOn;
+	if (!bWoodenCrate || (!bRises && Layer.Move != EMurimResidentMove::TakeOff))
+	{
+		return Share;
+	}
+	// Spend eleven of the 80 frames of the low crouch guiding the crate past the hip instead. Keep
+	// the feet planted and the switch to the worn pack at 76%. The slowest part runs at half speed.
+	const double Rise = bRises ? Share : 1.0 - Share;
+	const double Frame = Rise * 80.0;
+	const double Retimed =
+	    Rise + 11.0 / 80.0 * (FMath::SmoothStep(19.0, 23.0, Frame) - FMath::SmoothStep(23.0, 56.0, Frame));
+	return bRises ? Retimed : 1.0 - Retimed;
 }
 
 void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
@@ -401,9 +413,41 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 		Height += 0.5 * Ask.HipCm.Z; // SeatShare compares heights in the original clips
 		Ask.HipCm *= HeightScale;
 	}
+	const auto Move = GetMove();
+	if (Move == EMurimResidentMove::SitDownBare || Move == EMurimResidentMove::StandUpBare)
+	{
+		Outcome.AtStool = SeatShare(Height);
+	}
 	SeatLiftNow = Place.SeatLiftCm == 0.0 ? 0.0 : Place.SeatLiftCm * SeatShare(Height);
 	Out.Feet[0].HipCm.Z += SeatLiftNow;
 	Out.Feet[1].HipCm.Z += SeatLiftNow;
+}
+
+void FMurimResidentPlayer::SampleLayers()
+{
+	Outcome.Layers.Reset();
+	Outcome.PackPhase = -1.0;
+	Outcome.AtStool = 0.0;
+	for (int32 Index = 0; Index < Layers.Num(); ++Index)
+	{
+		const FPlay& Layer = Layers[Index];
+		const FMurimResidentClip* Clip = Clips.Find(Layer.Move);
+		if (!Clip)
+		{
+			continue;
+		}
+		const double Weight = Index == 0 ? 1.0 : FMath::SmoothStep(0.0, 1.0, Layer.Blend01);
+		const double Share = ShareOf(Layer, *Clip);
+		Outcome.Layers.Add({Clip->Sequence, Share * Clip->LengthSec, Weight});
+		// Only the seated layer has an empty hand on the lap. Fade that adjustment with the layer.
+		const double Sitting = Layer.Move == EMurimResidentMove::SitBare ? 1.0 : 0.0;
+		Outcome.AtStool = FMath::Lerp(Outcome.AtStool, Sitting, Weight);
+		if (bWoodenCrate && Index == Layers.Num() - 1 &&
+		    (Layer.Move == EMurimResidentMove::PutOn || Layer.Move == EMurimResidentMove::TakeOff))
+		{
+			Outcome.PackPhase = Layer.Move == EMurimResidentMove::PutOn ? Share : 1.0 - Share;
+		}
+	}
 }
 
 void FMurimResidentPlayer::Update(double DeltaSec, const FMurimResidentPlace& Place, const IMurimResidentGround& Ground)
@@ -432,15 +476,7 @@ void FMurimResidentPlayer::Update(double DeltaSec, const FMurimResidentPlace& Pl
 	bSeat |= WasMoved(DeltaSec, Place);
 	AdvanceLayers(DeltaSec);
 	AdvanceSway(DeltaSec);
-	Outcome.Layers.Reset();
-	for (int32 Index = 0; Index < Layers.Num(); ++Index)
-	{
-		if (const FMurimResidentClip* Clip = Clips.Find(Layers[Index].Move))
-		{
-			const double Weight = Index == 0 ? 1.0 : FMath::SmoothStep(0.0, 1.0, Layers[Index].Blend01);
-			Outcome.Layers.Add({Clip->Sequence, ShareOf(Layers[Index], *Clip) * Clip->LengthSec, Weight});
-		}
-	}
+	SampleLayers();
 	Outcome.bFeet = Rig.IsReady() && Clips.Contains(EMurimResidentMove::Idle);
 	if (!Outcome.bFeet)
 	{

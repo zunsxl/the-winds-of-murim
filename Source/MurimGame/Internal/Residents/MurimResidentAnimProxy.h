@@ -2,6 +2,7 @@
 
 #include "Animation/AnimInstanceProxy.h"
 #include "CoreMinimal.h"
+#include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentFace.h"
 #include "Residents/MurimResidentPlayer.h"
 
@@ -22,6 +23,16 @@ struct MURIMGAME_API FMurimResidentAnimProxy : public FAnimInstanceProxy
 	FMurimResidentPlayer::FOutcome Body;
 	FMurimResidentRig Rig;
 	FMurimResidentReach Reach;
+	double MealTurnDeg = 0.0;
+	FMurimMealReach Serving;
+	FQuat ToJoint[2] = {FQuat::Identity, FQuat::Identity};
+	EMurimResidentMove Handoff = EMurimResidentMove::Idle;
+	double EdgeSec = 0.0;
+	FTransform CrateInGrip = FTransform::Identity;
+	FQuat BroomInGrip = FQuat::Identity;
+	double BrushForward = 0.0;
+	double BrushRise[2] = {};
+	FTransform Stored[2]; // Left and right grasp joints at the table, or the upper hand on the broom
 	FTransform Component = FTransform::Identity; // As the game thread saw it when it set the feet
 
 	const FMurimResidentFace& GetFace() const
@@ -44,12 +55,19 @@ private:
 	void PoseBody(FPoseContext& Output) const;
 	void TakeSpares(FCompactPose& Pose, const FCompactPose& Top) const;
 	void PlaceFeet(FCompactPose& Pose) const;
+	void TurnToTable(FCompactPose& Pose) const;
+	double SweepFloor(FTransform& Stroke, const FTransform& Parked) const;
+	void HandleBroom(FCompactPose& Pose) const;
+	void ServeMeal(FCompactPose& Pose) const;
+	void TakeDishes(FCompactPose& Pose, const FTransform& Bend, const FVector& Ahead, double Grip, double Lift) const;
+	void LiftCrate(FCompactPose& Pose) const;
 	void ReadStance(const FTransform& Head);
 	void TurnHead(FCompactPose& Pose) const;
 	void AimEyes(const FTransform& Head);
 
 	static constexpr int32 SpareCount = 5;
 	int32 Spares[SpareCount] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};
+	int32 Spine[5] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};
 	int32 Chain[ChainLength] = {INDEX_NONE, INDEX_NONE, INDEX_NONE}; // Mesh joints, from the neck up
 	FTransform HeadUnbind = FTransform::Identity;
 	FVector LeftBindCm = FVector::ZeroVector;
