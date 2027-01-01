@@ -21,9 +21,31 @@ The walkthrough and timing use the editor game in the saved Shuangjin map. The a
 - **Continuity** · Each step checks actor identity, visibility, horizontal and vertical motion, separation, trip progress, clip lengths, a single visible load and still gear on the ground. For each appointment the test checks the requested action actually started. The horizontal limit is 140 cm/s, or 7 cm per step at 20 Hz. The stationary interval on a walk includes turns and door use. It excludes waiting for the right of way before the walk starts, breaks, meals and sleep.
 - **Session** · T-ENG-90 checks that a copy and its original coexist and keep independent looks and collision. T-ENG-92 pauses during door use, passes time, checks the sleeping and eating poses and the sweep in each house, then restarts the session. The five use the same pose update rule off camera as in the game.
 
+### Watching from the silk shop landing
+
+The first rendered run exposed a loop that the calendar test missed. The inspection camera's collision sphere occupied the landing at the coordinates in the walkthrough. Bai tried other paths to the same blocked point and missed both deliveries. Jin missed her evening stop at the orchard house. Resident sweeps now ignore the lens. A person on the landing still blocks it. A detour excludes all paths into that occupied point for the attempt.
+
+The [session test](../../../Source/MurimGameTests/Private/Tests/Runtime/MurimResidentLaneJumpTests.cpp) uses that view with a delivery in progress. With a real body on the landing, Bai previously walked 9.31 m in 30 seconds. She now takes the 70 cm approach once, waits and finishes the trip when it clears. This test also passes time through the mender and drier exchanging porches, the buyer taking the carrier's place, a blocked handover, and a paused jump from bed to lunch. It checks the first live frame as the ink lifts. Each sleeper and diner keeps their posture, belongings and exit when someone occupies the approach, then reaches the next stop on foot.
+
+A separate offscreen editor game on Low at 1920 × 1080 kept the view fixed on that junction from spring day 3 at 04:50 to day 4 at 06:10. A read-only callback sampled all five actors on 68,400 successive frames at a fixed 30 Hz, including those behind walls. It also checked the other 22 positions every 300 frames. The simulation rate controls how the clock advances. The timed runs below measure wall time separately.
+
+- All 342,000 actor samples retained their identities and mesh visibility flags. The largest horizontal step was 3.17 cm. The closest pair with overlapping heights had 65.03 cm between centres.
+- All 88 appointment positions matched the independent 20 Hz trace within 4 cm. Each resident's total horizontal distance matched within 10 cm. The five covered 1,081.9 m in all. The bowl and chopsticks moved together for 20 meals.
+- The local run `818ccd46fd82` keeps the script, observer, frame log and comparison under `Saved/Residents/lane`. Visibility here means the mesh remained enabled. The camera could see only part of the street.
+
+Start at the resident’s home at either dawn. The times below mark when each person left or came within 4 cm of the recorded sleeping or dining position on seed `20260101`. These are game minutes. Times vary from day to day.
+
+| Resident | Home | Left bed | Reached supper table | Back at bed | Left bed next morning | Walked |
+|---|---|---:|---:|---:|---:|---:|
+| Bai Shuying | D5-21 | 05:07 | 20:26 | 23:18 | 05:21 | 130.9 m |
+| Meng Shunfa | D5-23 | 05:07 | 22:10 | 23:34 | 05:10 | 271.1 m |
+| Jin Baorong | D5-19 | 05:13 | 22:02 | 23:34 | 05:19 | 250.5 m |
+| Duan Wanshun | D5-21 | 05:14 | 20:08 | 23:12 | 05:14 | 200.2 m |
+| Qiu Xiue | D5-22 | 05:10 | 20:16 | 23:16 | 05:18 | 229.2 m |
+
 ### Calendar results
 
-Across the 120 follows on the calendar seed, the five covered 24.01 km horizontally, including 7.98 km in the loaded gait. The counters recorded 615 door interactions, 663 starts of work, 1,170 times putting gear aside and 480 meals. The fourth meal in each follow is the next morning’s breakfast. These are totals over overlapping windows.
+Across the 120 follows on the calendar seed, the five covered 24.00 km horizontally, including 7.98 km in the loaded gait. The counters recorded 615 door interactions, 663 starts of work, 1,170 times putting gear aside and 480 meals. The fourth meal in each follow is the next morning’s breakfast. These are totals over overlapping windows.
 
 | Resident | Distance per follow | Door uses per follow | Longest stop on a walk |
 |---|---:|---:|---:|
@@ -31,11 +53,11 @@ Across the 120 follows on the calendar seed, the five covered 24.01 km horizonta
 | Duan Wanshun | 200–222 m | 4 | 2.50 s |
 | Jin Baorong | 166–251 m | 4–8 | 1.95 s |
 | Meng Shunfa | 198–271 m | 3–4 | 2.60 s |
-| Qiu Xiue | 227–236 m | 8 | 2.55 s |
+| Qiu Xiue | 227–232 m | 8 | 2.75 s |
 
-The close departures in snow exposed missed work and meals even when the actors never stopped walking. The mender now takes a pot home for the last repair before lunch. He and the drier pack up at their posts, then put down their things on their own porches before supper. The silk buyer allows time for the shop door on the way home. Each broom stays at its own house. The orchard pair have time to share the stair.
+The close departures in snow exposed missed work and meals even when the actors never stopped walking. The mender now takes a pot home for the last repair before lunch. He and the drier pack up at their posts, then put down their things on their own porches before supper. The silk buyer allows time for the shop door on the way home. Each broom stays at its own house. The orchard pair have time to share the stair. On day 12 the drier lets the mender finish turning off the landing at D5-23. This takes 2.75 seconds and saves a 6.4 m detour around the table.
 
-The 68 extra winter runs recorded another 68.66 km and 1,360 meals. No scheduled activity was missed. The separate live-world day covered 1.06 km across the five over 158,400 world frames. Its longest stationary interval on an active walk was 3.27 seconds. Each run included the same elapsed 45,600 game ticks. These checks track world state and poses. They cannot certify the rendering of every frame from every angle.
+The 68 extra winter runs recorded another 68.65 km and 1,360 meals. No scheduled activity was missed. The separate live-world day covered 1.06 km across the five over 158,400 world frames. Its longest stationary interval on an active walk was 3.27 seconds. Each run included the same elapsed 45,600 game ticks. These checks track world state and poses. They cannot certify the rendering of every frame from every angle.
 
 ### Picking up the load
 
@@ -82,36 +104,36 @@ These are editor observations. They confer no new art approval and do not extend
 
 ## Cost of the lane
 
-These are wall times from the offscreen editor game on Windows 11 26H2, UE 5.8.4 (58902052), D3D12 SM6, Ryzen 7 7800X3D and GeForce RTX 3080 (10 GB, 617.14). The [per-run data](timings.json) includes the source revision `981997c463aa0ca97f3b001c82c95ea85d6809e9`, asset and module hashes, view positions, frame counts, elapsed times, median and 95th percentile intervals, and digests of the raw telemetry and viewport images. Logs and captures stay in the local Saved directory.
+These are wall times from the offscreen editor game on Windows 11 26H2, UE 5.8.4 (58902052), D3D12 SM6, Ryzen 7 7800X3D and GeForce RTX 3080 (10 GB, 617.14). The [per-run data](timings.json) includes the source revision `92d7c93bbe3f9459bbc6c740fbdae6d3418209c6`, asset and module hashes, view positions, frame counts, elapsed times, median and 95th percentile intervals, and digests of the raw telemetry and viewport images. Logs and captures stay in the local Saved directory.
 
 - The **terrace** view faces the outdoor workers at 10:00. The **doorway** view is in the shared house at D5-21 as the carrier gets his pack through the entrance. Both start from the same spring day 3, clear skies and seed `20260101`.
 - The two modes use the same executable. The control uses `-MurimNoLane` and the original 24 standing residents. Switching on the lane adds the three copies, bedding and five complete routines, including animation behind walls. This measures the whole change in what the city draws and simulates. The comparison cannot separate scheduling, animation and rendering costs.
 - Each row averages four matched pairs, alternating which mode runs first. Every process starts fresh, waits for the scene to load, resets the clock and settles for 360 frames. The doorway view advances another 435 frames to catch the walk. Both use native TSR at 100%, Epic at 2560 × 1440 and Low at 1920 × 1080. VSync and the frame cap are off. The simulation steps at 60 Hz so the views cover the same game time.
-- Each process measures 720 wall intervals, 12 simulated seconds. Across 32 processes that gives 23,040 intervals. Screenshots follow the window. FPS for a run is 720 divided by elapsed wall seconds. Each arrow shows the mean of the four standing runs and the mean of the four live runs. The last column averages the per-run 95th percentiles. Deltas subtract the paired standing value from the live one. The range gives the smallest and largest differences in mean frame time among the four pairs.
+- Each process measures 720 wall intervals, 12 simulated seconds. Across 32 processes that gives 23,040 intervals. Screenshots follow the window. FPS for a run is 720 divided by elapsed wall seconds. Each arrow shows the mean of the four standing runs and the mean of the four live runs. The last column averages the per-run 95th percentiles. Deltas subtract the paired standing value from the live one before rounding. The range gives the smallest and largest differences in mean frame time among the four pairs.
 
 | View | Preset | FPS | Δ FPS | Mean ms | Δ ms | Pair range in ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Terrace | Epic 1440p | 94.1 → 86.2 | −7.8 | 10.63 → 11.60 | +0.97 | +0.91 to +1.00 | 11.26 → 12.23 |
-| Terrace | Low 1080p | 158.1 → 145.0 | −13.1 | 6.33 → 6.90 | +0.57 | +0.56 to +0.58 | 6.78 → 7.39 |
-| Doorway | Epic 1440p | 104.7 → 93.6 | −11.1 | 9.55 → 10.68 | +1.14 | +1.12 to +1.16 | 10.07 → 11.69 |
-| Doorway | Low 1080p | 179.9 → 154.9 | −25.0 | 5.56 → 6.45 | +0.90 | +0.88 to +0.91 | 6.03 → 7.22 |
+| Terrace | Epic 1440p | 93.3 → 85.7 | −7.6 | 10.72 → 11.67 | +0.95 | +0.93 to +0.97 | 11.28 → 12.25 |
+| Terrace | Low 1080p | 157.7 → 144.8 | −12.8 | 6.34 → 6.90 | +0.56 | +0.55 to +0.58 | 6.75 → 7.37 |
+| Doorway | Epic 1440p | 104.3 → 93.4 | −10.9 | 9.59 → 10.71 | +1.12 | +1.10 to +1.14 | 10.08 → 11.69 |
+| Doorway | Low 1080p | 179.4 → 154.9 | −24.5 | 5.57 → 6.46 | +0.88 | +0.88 to +0.89 | 6.02 → 7.19 |
 
-Terrace FPS fell by 8.3% on both presets. The doorway cost 10.6% on Epic and 13.9% on Low. The standing cast ran faster on Low, which explains why Low lost more FPS even though it added less time per frame. Every pair was slower with the lane running. The longest wall interval was 14.31 ms over all 32 runs. None crossed the hook's 33 ms hitch threshold.
+On the terrace, FPS fell by 8.2% on Epic and 8.1% on Low. At the doorway it fell by 10.5% on Epic and 13.7% on Low. The standing cast ran faster on Low, which explains why Low lost more FPS even though it added less time per frame. Every pair was slower with the lane running. The longest wall interval was 14.52 ms over all 32 runs. None crossed the hook's 33 ms hitch threshold.
 
 | View | Preset | Δ game thread ms | Δ render thread ms | Δ GPU ms | Peak draw calls |
 |---|---|---:|---:|---:|---:|
-| Terrace | Epic 1440p | +0.11 | +0.10 | +0.97 | 528 → 593 |
-| Terrace | Low 1080p | +0.13 | +0.15 | +0.59 | 417 → 476 |
-| Doorway | Epic 1440p | +0.33 | +0.11 | +1.13 | 461 → 566 |
-| Doorway | Low 1080p | +0.34 | +0.12 | +0.89 | 383 → 494 |
+| Terrace | Epic 1440p | +0.13 | −0.01 | +0.96 | 528 → 593 |
+| Terrace | Low 1080p | +0.14 | +0.00 | +0.57 | 417 → 476 |
+| Doorway | Epic 1440p | +0.34 | +0.40 | +1.11 | 461 → 566 |
+| Doorway | Low 1080p | +0.33 | +0.21 | +0.88 | 383 → 494 |
 
-These are differences between the engine's four-run means. The engine samples 721 frames per run, counting the first frame which provides the starting time for the 720 wall intervals. The CPU and GPU overlap, so their times cannot be added. The change in GPU time was within 0.02 ms of the change in wall time in all four comparisons. That makes the extra drawing worth investigating first on this machine. Two short, fixed views in clear weather cannot predict a full day's frame rate or the cost of a crowded city.
+Thread and GPU values are differences between the engine's four-run means. Draw counts are the highest seen in each mode. The engine counts 721 frames per run, including the first frame that provides the starting time for the 720 wall intervals. The CPU and GPU overlap, so their times cannot be added. The change in GPU time was within 0.01 ms of the change in wall time in all four comparisons. That makes the extra drawing worth investigating first on this machine. Two short, fixed views in clear weather cannot predict a full day's frame rate or the cost of a crowded city.
 
 ## Verification
 
-The editor build passed 479 automated tests without rendering and both additional tests that need a renderer. The Python run passed 124 population tests, 129 resident tests and 11 navigation tests. The city data check validated all 250 residents. The regenerated furniture matched the checked-in table and the look check covered the full catalogue.
+The editor build passed 480 automated tests without rendering and both additional tests that need a renderer. The Python run passed 124 population tests, 129 resident tests and 11 navigation tests. The city data check validated all 250 residents. The regenerated furniture matched the checked-in table and the look check covered the full catalogue.
 
-A separate local recording of the editor game (`8e73483b05de`) shows breakfast, the lift, the doorway, three work stops and a bed. Each of the seven shots is continuous. There are cuts between them. The first shot starts at tick 9,690 after running from before dawn. The pack and doorway shots start at ticks 13,085 and 13,375. Each has its own frame count starting at zero. The hook supplied 2,000 frames in total at 2560 × 1440 and 60 Hz, with consecutive frame IDs within each shot. The receipts, viewport times and encoded frame count agreed. Neither the video nor the timing windows cover a whole day. The follows above do.
+A separate local recording of the editor game on the initial lane build `981997c46` (`8e73483b05de`) shows breakfast, the lift, the doorway, three work stops and a bed. Each of the seven shots is continuous. There are cuts between them. The first shot starts at tick 9,690 after running from before dawn. The pack and doorway shots start at ticks 13,085 and 13,375. Each has its own frame count starting at zero. The hook supplied 2,000 frames in total at 2560 × 1440 and 60 Hz, with consecutive frame IDs within each shot. The receipts, viewport times and encoded frame count agreed. Neither the video nor the timing windows cover a whole day. The follows above do.
 
 ## Reproduce
 
