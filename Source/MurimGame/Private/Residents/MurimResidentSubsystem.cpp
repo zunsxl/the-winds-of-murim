@@ -78,7 +78,7 @@ bool NeedsSoleContact(int32 Id)
 /** A translucent volume uses opaque scene depth to limit occlusion to the floor near each planted sole. */
 void AddSoleContact(AMurimResidentActor& Person)
 {
-	const int32 Id = Person.GetResident().Id;
+	const int32 Id = Person.GetPopulationId();
 	if (!NeedsSoleContact(Id))
 	{
 		return;

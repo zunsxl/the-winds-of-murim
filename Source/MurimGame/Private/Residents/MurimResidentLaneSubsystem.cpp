@@ -196,6 +196,10 @@ void UMurimResidentLaneSubsystem::Reset()
 	{
 		if (Row.Person.IsValid())
 		{
+			// A standing appointment reached under cover may have neither a walk nor a furniture errand.
+			const auto& Start = Row.Person->GetResident();
+			Row.Person->SetActorLocationAndRotation(FVector(Start.FeetCm.X, Start.FeetCm.Y, Start.FeetCm.Z),
+			                                        FRotator(0, Start.YawDeg, 0));
 			Row.Person->SetContinuousPose(false);
 		}
 	}
@@ -259,7 +263,8 @@ const UInstancedStaticMeshComponent* UMurimResidentLaneSubsystem::LinenForTest()
 
 void UMurimResidentLaneSubsystem::Run(const FMurimClockModel& Clock, uint64 Seed, double DeltaSeconds)
 {
-	if (Clock.IsPaused() || !(DeltaSeconds > 0.0) || !FMath::IsFinite(DeltaSeconds))
+	// Pass Time restores the previous pause state. The cut must still finish under the fade.
+	if ((Clock.IsPaused() && !bPlace) || !(DeltaSeconds > 0.0) || !FMath::IsFinite(DeltaSeconds))
 	{
 		return;
 	}
@@ -303,16 +308,16 @@ void UMurimResidentLaneSubsystem::RunStreet(FStreet& Street, const FMurimClockMo
 		}
 		Row.SecondsLeft = (double(Row.NextTick - Clock.GetTotalTicks()) - Clock.GetSubTickAlpha()) *
 		                  Clock.GetConfig().BaseTickSeconds;
-		if (bPlace)
-		{
-			Place(Street, Row);
-		}
-		else
+		if (!bPlace)
 		{
 			StepResident(Street, Row, FMath::Min(DeltaSeconds, 0.25));
 		}
 	}
-	bPlace = false;
+	if (bPlace)
+	{
+		PlaceStreet(Street);
+		bPlace = false;
+	}
 }
 
 void UMurimResidentLaneSubsystem::Open(FStreet& Street, const FMurimClockModel& Clock)
@@ -474,27 +479,73 @@ void UMurimResidentLaneSubsystem::SetOrder(FResident& Row, const FMurimClockMode
 	Row.Order = Next;
 }
 
-void UMurimResidentLaneSubsystem::Place(FStreet& Street, FResident& Row)
+void UMurimResidentLaneSubsystem::PlaceStreet(FStreet& Street)
+{
+	// Settle a swap together. Nobody gives up a seat, a load or a way out until their new place is clear.
+	constexpr int32 Count = UE_ARRAY_COUNT(MurimEastTerrace::Homes);
+	TArray<FResident*, TInlineAllocator<Count>> Moving;
+	for (FResident& Row : Residents)
+	{
+		if (Row.Person.IsValid())
+		{
+			Street.Travel.ForgetWalk(*Row.Person);
+			Row.Passage = 0;
+			if (Row.Stage == EStage::Walking)
+			{
+				Row.Stage = EStage::Leaving;
+			}
+			Moving.Add(&Row);
+		}
+	}
+	// A blocked person stays put. Count their body again, including anyone that blocks in turn.
+	int32 Previous = 0;
+	while (Moving.Num() != Previous)
+	{
+		Previous = Moving.Num();
+		FMurimFooting Space(*GetWorld());
+		for (const FResident* Row : Moving)
+		{
+			Space.IgnoreVacating(*Row->Person);
+		}
+		TArray<FVector, TInlineAllocator<Count>> Reserved;
+		Moving.RemoveAll(
+		    [&](const FResident* Row)
+		    {
+			    const FVector& Feet = Row->Goal().Feet;
+			    const auto Overlaps = [&Feet](const FVector& Other)
+			    {
+				    return FMath::Abs(Feet.Z - Other.Z) < 2 * FMurimFooting::HalfHeightCm &&
+				           FVector::DistSquared2D(Feet, Other) < FMath::Square(2 * FMurimFooting::RadiusCm);
+			    };
+			    if (Reserved.ContainsByPredicate(Overlaps) || !Space.CanStand(Feet))
+			    {
+				    return true;
+			    }
+			    Reserved.Add(Feet);
+			    return false;
+		    });
+	}
+	for (FResident* Row : Moving)
+	{
+		const FStop& Goal = Row->Goal();
+		Street.Moves.Forget(*Row->Person);
+		Row->Person->SetActorLocationAndRotation(Goal.Feet, FRotator(0.0, Goal.Yaw, 0.0), false, nullptr,
+		                                         ETeleportType::TeleportPhysics);
+		Row->Person->ReadShelter(&Street.Time);
+	}
+	for (FResident* Row : Moving)
+	{
+		Settle(Street, *Row);
+	}
+}
+
+void UMurimResidentLaneSubsystem::Settle(FStreet& Street, FResident& Row)
 {
 	AMurimResidentActor& Person = *Row.Person;
-	Street.Travel.ForgetWalk(Person);
-	Row.Passage = 0;
-	Street.Moves.Forget(Person);
 	Row.Delay = 0.0;
 	Row.Batch = 0;
 	Row.bPlaying = false;
 	Row.bWarned = false;
-	const FStop& Goal = Row.Goal();
-	const FMurimFooting Footing(*GetWorld(), &Person);
-	if (!Footing.CanStand(Goal.Feet))
-	{
-		// Someone (including the parked hero) is standing there. Approach on foot when clear.
-		Row.Stage = EStage::Leaving;
-		return;
-	}
-	Person.SetActorLocationAndRotation(Goal.Feet, FRotator(0.0, Goal.Yaw, 0.0), false, nullptr,
-	                                   ETeleportType::TeleportPhysics);
-	Person.ReadShelter(&Street.Time);
 	Row.Stage = EStage::Arranging;
 	// Pass only the local arrival clips, never a walk, door or another person's time. A blocked seat waits in
 	// the ordinary state machine. In particular the person waking at dawn was already asleep under the fade.

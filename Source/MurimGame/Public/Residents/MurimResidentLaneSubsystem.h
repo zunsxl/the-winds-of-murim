@@ -95,7 +95,8 @@ private:
 	static bool BindStops(FResident& Row, UMurimResidentSubsystem& Cast, const FMurimFootpaths& Paths);
 	static void FinishSeat(FStreet& Street, FResident& Row);
 	void MakeBeds();
-	void Place(FStreet& Street, FResident& Row);
+	void PlaceStreet(FStreet& Street);
+	void Settle(FStreet& Street, FResident& Row);
 	void StepResident(FStreet& Street, FResident& Row, double DeltaSeconds);
 	void Leave(FStreet& Street, FResident& Row);
 	void Arrive(FStreet& Street, FResident& Row);

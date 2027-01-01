@@ -613,6 +613,19 @@ void UMurimResidentNavigationSubsystem::Wait(AMurimResidentActor& Walker, FWalk&
 		return;
 	}
 	Walk.Blocked.Add(Link);
+	// A different approach to the very same occupied landing would send a worker around in circles.
+	// Rule it out for this trip only. The lane will try the stop again once the obstruction clears.
+	const FVector& Landing = Walk.Legs[Walk.Next].To;
+	const auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
+	if (Lane && Lane->CurrentOrder(Walker.GetPopulationId()) && !Footing.CanStand(Landing))
+	{
+		const auto& Edge = Footpaths.GetLinks()[Link];
+		const int32 Point = AtPoint(Landing, Footpaths.GetPoints()[Edge.A]) ? Edge.A : Edge.B;
+		for (int32 Approach : Footpaths.LinksAt(Point))
+		{
+			Walk.Blocked.Add(Approach);
+		}
+	}
 	if (!Plan(Footing, Walker.GetActorLocation(), Walk) || Walk.Legs.IsEmpty())
 	{
 		Finish(Walker, Walk, EMurimWalkState::Blocked);

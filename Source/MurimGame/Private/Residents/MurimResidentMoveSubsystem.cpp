@@ -1,5 +1,6 @@
 #include "Residents/MurimResidentMoveSubsystem.h"
 #include "../Core/MurimStartupWorldGuard.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"

@@ -40,6 +40,8 @@ struct MURIMGAME_API FMurimFooting
 	void IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg, double OverFloorCm);
 	/** Test a proposed pair of paths before either person moves. Actual steps always see both bodies. */
 	FMurimFooting ForPassingPlan(const AActor& Companion) const;
+	/** For a covered change of places, leave out the old bodies of the people moving together. */
+	void IgnoreVacating(const AActor& Person);
 
 private:
 	bool Contact(const FVector& At, double& Height) const;

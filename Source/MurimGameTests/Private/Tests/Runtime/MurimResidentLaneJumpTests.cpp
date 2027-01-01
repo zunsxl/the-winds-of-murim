@@ -1,0 +1,334 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
+#include "Camera/MurimGhostCamera.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Residents/MurimResidentLaneSubsystem.h"
+#include "Residents/MurimResidentMoveSubsystem.h"
+#include "Tests/Runtime/MurimResidentTestWalk.h"
+
+namespace MurimLaneJump
+{
+using EPlace = EMurimLanePlace;
+
+struct FStreet : MurimResidentTravel::FCityWalk
+{
+	UMurimResidentLaneSubsystem* Lane = nullptr;
+	UMurimResidentMoveSubsystem* Moves = nullptr;
+	UMurimTimeWeatherSubsystem* Time = nullptr;
+
+	bool Open()
+	{
+		if (!Start())
+		{
+			return false;
+		}
+		Lane = World->GetSubsystem<UMurimResidentLaneSubsystem>();
+		Moves = World->GetSubsystem<UMurimResidentMoveSubsystem>();
+		Time = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+		Mode->SetPlayMode(EMurimPlayMode::Inspection);
+		if (!Lane || !Moves || !Time || !Mode->GetGhostCamera())
+		{
+			return false;
+		}
+		Lane->EnableForTest();
+		Time->SetForcedSeed(20260101);
+		At(3, 1800);
+		for (int32 Id : {1, 2, 3, 4, 5, 12, 17, 19, 170, 173, 174})
+		{
+			if (!Cast->FindResident(Id) || (Id >= 17 && !Lane->CurrentOrder(Id)))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void Frames(int32 Count)
+	{
+		for (int32 I = 0; I < Count; ++I)
+		{
+			++GFrameCounter;
+			World->Tick(LEVELTICK_All, 0.05f);
+		}
+	}
+
+	void At(int32 Day, int32 Tick)
+	{
+		Time->ForceClockState(1, EMurimSeason::Spring, Day, Tick);
+		Frames(2);
+	}
+
+	void Pass(int32 Hours)
+	{
+		Mode->OpenPassTimeModal();
+		Frames(2);
+		Mode->CommitPassTimeJump(EMurimPassTimePreset::CustomHours, Hours);
+		Frames(2); // First release the menu hold, then take the first live step.
+	}
+
+	bool AtStop(int32 Id, EPlace Place, const TCHAR* Point) const
+	{
+		const auto* Order = Lane->CurrentOrder(Id);
+		return Order && Order->Place == Place && Lane->IsAtAppointment(Id) &&
+		       FVector::Dist(Cast->FindResident(Id)->GetActorLocation(), Target(Point)) < 3;
+	}
+
+	bool WalkToShop(FAutomationTestBase& Test, int32 FramesLeft)
+	{
+		auto* Grower = Cast->FindResident(17);
+		while (FramesLeft-- > 0)
+		{
+			const FVector Was = Grower->GetActorLocation();
+			Frames(1);
+			const FVector Here = Grower->GetActorLocation();
+			if (FVector::Dist2D(Was, Here) > 7.01 || FMath::Abs(Was.Z - Here.Z) > 38.5)
+			{
+				Test.AddError(TEXT("Skipped a step on the way to the shop"));
+				return false;
+			}
+			if (AtStop(17, EPlace::Stock, TEXT("D5-19_R1")))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+};
+
+void CheckSwaps(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(6, 15 * 1800);
+	Test.TestTrue(TEXT("Mender and drier at one another's porch"),
+	              City.AtStop(19, EPlace::Stock, TEXT("D5-22_R1")) && City.AtStop(174, EPlace::Post, TEXT("D5-23_R1")));
+	City.Pass(4);
+	for (int32 Frame : {0, 60})
+	{
+		City.Frames(Frame);
+		Test.TestTrue(TEXT("Mender and drier both home and unloaded"),
+		              City.AtStop(19, EPlace::Porch, TEXT("D5-23_R1")) &&
+		                  City.AtStop(174, EPlace::Porch, TEXT("D5-22_R1")) &&
+		                  City.Cast->FindResident(19)->GetMoves().HasThingsOff() &&
+		                  City.Cast->FindResident(174)->GetMoves().HasThingsOff());
+	}
+
+	City.At(3, 15 * 1800);
+	Test.TestTrue(TEXT("Carrier on the orchard porch"), City.AtStop(173, EPlace::Stock, TEXT("D5-21_R1")));
+	City.Pass(5);
+	Test.TestTrue(TEXT("Buyer takes the carrier's place under cover"),
+	              City.AtStop(170, EPlace::Visit, TEXT("D5-21_R1")));
+}
+
+void CheckBlockedSwap(FAutomationTestBase& Test, FStreet& City)
+{
+	// The carrier cannot leave the porch until the way to his stool is free. The buyer cannot take it yet.
+	City.At(3, 20 * 1800);
+	auto* Carrier = City.Cast->FindResident(173);
+	auto* Buyer = City.Cast->FindResident(170);
+	const FVector Exit = City.Moves->ClearPlace(*Carrier);
+	const FVector Was = City.Person->GetActorLocation();
+	City.At(3, 15 * 1800);
+	const FVector Porch = Carrier->GetActorLocation();
+	const FVector Shop = Buyer->GetActorLocation();
+	City.Person->SetActorLocation(Exit);
+	City.Pass(5);
+	Test.TestTrue(TEXT("A blocked carrier still occupies the porch"),
+	              Carrier->GetActorLocation().Equals(Porch, 0.1) && Buyer->GetActorLocation().Equals(Shop, 0.1) &&
+	                  !City.Lane->IsAtAppointment(173) && !City.Lane->IsAtAppointment(170));
+	City.Person->SetActorLocation(Was);
+	for (int32 Frame = 0; Frame < 1600 && !City.AtStop(170, EPlace::Visit, TEXT("D5-21_R1")); ++Frame)
+	{
+		City.Frames(1);
+	}
+	Test.TestTrue(TEXT("Both finish the trip once the stool is free"),
+	              City.AtStop(170, EPlace::Visit, TEXT("D5-21_R1")) && City.Lane->IsAtAppointment(173) &&
+	                  City.Lane->CurrentOrder(173)->Place == EPlace::Table);
+}
+
+void CheckFurniture(FAutomationTestBase& Test, FStreet& City, int32 Tick)
+{
+	City.At(3, Tick);
+	struct FSeat
+	{
+		AMurimResidentActor* Person;
+		FVector Body;
+		FVector Exit;
+		AMurimResidentActor* Blocker;
+		FVector Original;
+	};
+	TArray<FSeat> Seats;
+	for (int32 Id : {17, 19, 170, 173, 174})
+	{
+		auto* Person = City.Cast->FindResident(Id);
+		auto* Blocker = City.Cast->FindResident(Seats.Num() + 1);
+		const FVector Body = Person->GetActorLocation();
+		const FVector Exit = City.Moves->ClearPlace(*Person);
+		Seats.Add({Person, Body, Exit, Blocker, Blocker->GetActorLocation()});
+		Blocker->SetActorLocation(Exit + 46 * (Exit - Body).GetSafeNormal2D());
+		Test.TestTrue(*FString::Printf(TEXT("Occupied approach for %d at tick %d, body gap %.1f cm"), Id, Tick,
+		                               FVector::Dist2D(Blocker->GetActorLocation(), Body)),
+		              Person->GetMoves().GetPosture() != EMurimResidentPosture::Standing &&
+		                  FVector::Dist2D(Blocker->GetActorLocation(), Body) > 60 &&
+		                  !FMurimFooting(*City.World, Person).CanStand(Exit));
+	}
+	City.Pass(1);
+	for (const FSeat& Seat : Seats)
+	{
+		const auto& Person = *Seat.Person;
+		Test.TestTrue(
+		    *FString::Printf(TEXT("%d keeps the seat, load and exit at tick %d"), Person.GetPopulationId(), Tick),
+		    Person.GetMoves().GetPosture() != EMurimResidentPosture::Standing && Person.GetMoves().HasThingsOff() &&
+		        Person.GetActorLocation().Equals(Seat.Body, 0.1) &&
+		        City.Moves->ClearPlace(Person).Equals(Seat.Exit, 0.1) &&
+		        City.Lane->IsAtAppointment(Person.GetPopulationId()));
+		Seat.Blocker->SetActorLocation(Seat.Original);
+	}
+	const auto Before = City.Lane->CurrentOrder(17)->Place;
+	for (int32 Frame = 0; Frame < 3600 && !Seats.IsEmpty(); ++Frame)
+	{
+		City.Frames(1);
+		Seats.RemoveAll(
+		    [&](const FSeat& Seat)
+		    {
+			    const int32 Id = Seat.Person->GetPopulationId();
+			    return City.Lane->CurrentOrder(Id)->Place != Before && City.Lane->IsAtAppointment(Id) &&
+			           FVector::Dist2D(Seat.Person->GetActorLocation(), Seat.Body) > 80;
+		    });
+	}
+	for (const FSeat& Seat : Seats)
+	{
+		Test.AddError(FString::Printf(TEXT("%d did not reach the next stop after the approach cleared at tick %d"),
+		                              Seat.Person->GetPopulationId(), Tick));
+	}
+}
+
+void CheckBlockedTrip(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(3, 1800);
+	auto* Grower = City.Cast->FindResident(17);
+	const FVector Exit = City.Moves->ClearPlace(*Grower);
+	const FVector Was = City.Person->GetActorLocation();
+	City.Person->SetActorLocation(City.Target(TEXT("D5-19_R1")));
+	City.Pass(6);
+	Test.TestTrue(TEXT("Blocked shop leaves the sleeper a way out"),
+	              Grower->GetMoves().GetMove() == EMurimResidentMove::Sleep &&
+	                  City.Moves->ClearPlace(*Grower).Equals(Exit, 0.1));
+	City.Frames(240);
+	Test.TestTrue(TEXT("The obstruction still holds the shop"),
+	              !City.Lane->IsAtAppointment(17) &&
+	                  City.Person->GetActorLocation().Equals(City.Target(TEXT("D5-19_R1")), 0.1));
+	City.Person->SetActorLocation(Was);
+	Test.TestTrue(TEXT("Gets off the bed and reaches the cleared shop"), City.WalkToShop(Test, 1500));
+}
+
+void CheckPause(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(3, 1800);
+	City.Time->SetPaused(true);
+	City.Pass(11);
+	Test.TestTrue(TEXT("Pass Time restores a paused noon"),
+	              City.Time->GetClockModel().IsPaused() && City.Time->GetClockModel().GetTickInDay() / 1800 == 12);
+	TArray<FVector> Lunch;
+	for (int32 Id : {17, 19, 170, 173, 174})
+	{
+		Lunch.Add(City.Cast->FindResident(Id)->GetActorLocation());
+		Test.TestTrue(TEXT("At the table while the clock is still paused"),
+		              City.Lane->IsAtAppointment(Id) && City.Lane->CurrentOrder(Id)->Place == EPlace::Table);
+	}
+	City.Time->SetPaused(false);
+	City.Frames(2);
+	int32 Index = 0;
+	for (int32 Id : {17, 19, 170, 173, 174})
+	{
+		Test.TestTrue(TEXT("Resuming the clock cannot place anyone in view"),
+		              City.Cast->FindResident(Id)->GetActorLocation().Equals(Lunch[Index++], 0.1));
+	}
+}
+
+void CheckOccupiedJunction(FAutomationTestBase& Test, FStreet& City)
+{
+	// The stair to D5-19 has one landing reached by several paths. Changing paths cannot clear the landing.
+	City.At(3, 26750);
+	const FVector Junction(18040, -15290, 2917.16);
+	const FVector Original = City.Person->GetActorLocation();
+	City.Person->SetActorLocation(Junction);
+	const auto* Grower = City.Cast->FindResident(17);
+	Test.TestFalse(TEXT("A real body still occupies the landing"),
+	               FMurimFooting(*City.World, Grower).CanStand(Junction));
+	double Distance = 0;
+	for (int32 Index = 0; Index < 600; ++Index)
+	{
+		const FVector Before = Grower->GetActorLocation();
+		City.Frames(1);
+		Distance += FVector::Dist2D(Before, Grower->GetActorLocation());
+	}
+	// From her post to the approach is 70 cm. Even the shortest detour to another approach is over 2 m.
+	Test.TestTrue(*FString::Printf(TEXT("Waits at the approach without circling the landing (%.1f cm)"), Distance),
+	              Distance > 60 && Distance < 90 && City.Person->GetActorLocation().Equals(Junction, 0.1));
+	City.Person->SetActorLocation(Original);
+	Test.TestTrue(TEXT("Continues through the cleared landing"), City.WalkToShop(Test, 600));
+}
+
+void CheckCamera(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(3, 26750);
+	auto* Camera = City.Mode->GetGhostCamera();
+	Camera->SetCameraPoseForPlaytest(18030, -15320, 3077, -120, -13);
+	// This is the camera and junction from the rendered day. The lens has a query sphere for its own sweeps.
+	const FVector Junction(18040, -15290, 2917.16);
+	Test.TestTrue(TEXT("The active inspection lens covers the junction"),
+	              Camera->GetActorEnableCollision() &&
+	                  City.World->OverlapBlockingTestByChannel(Junction + FVector(0, 0, 97), FQuat::Identity, ECC_Pawn,
+	                                                           FCollisionShape::MakeCapsule(30, 75)));
+	Test.TestTrue(TEXT("The lens leaves the junction walkable"),
+	              FMurimFooting(*City.World, City.Cast->FindResident(17)).CanStand(Junction));
+	Test.TestTrue(TEXT("The grower delivers through the camera's position"), City.WalkToShop(Test, 740));
+}
+
+bool HasContact(AMurimResidentActor& Person)
+{
+	const TInlineComponentArray<UStaticMeshComponent*> Meshes(&Person);
+	return Meshes.ContainsByPredicate([](const auto* Mesh) { return Mesh->GetFName() == TEXT("SoleContact"); });
+}
+
+void CheckTitle(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(3, 15 * 1800);
+	Test.TestTrue(TEXT("Only the original broker has the workroom lamp contact"),
+	              HasContact(*City.Cast->FindResident(12)) && !HasContact(*City.Cast->FindResident(170)));
+	City.Mode->ReturnToTitle();
+	City.Frames(2);
+	for (int32 Id : {17, 19, 170, 173, 174})
+	{
+		const auto* Person = City.Cast->FindResident(Id);
+		const auto& Spec = Person->GetResident();
+		Test.TestTrue(
+		    *FString::Printf(TEXT("Restored %d even when placed without a walk"), Id),
+		    Person->GetActorLocation().Equals(FVector(Spec.FeetCm.X, Spec.FeetCm.Y, Spec.FeetCm.Z), 0.1) &&
+		        FMath::Abs(FMath::FindDeltaAngleDegrees(double(Spec.YawDeg), Person->GetActorRotation().Yaw)) < 0.1);
+	}
+}
+} // namespace MurimLaneJump
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLaneJumpTest, "MurimGame.Runtime.Residents.T_ENG_92_LaneJumps",
+                                 MurimResidentTravel::Flags)
+bool FMurimLaneJumpTest::RunTest(const FString&)
+{
+	using namespace MurimLaneJump;
+	FStreet City;
+	if (!TestTrue(TEXT("East terrace under the live clock"), City.Open()))
+	{
+		return false;
+	}
+	CheckSwaps(*this, City);
+	CheckBlockedSwap(*this, City);
+	CheckFurniture(*this, City, 6900);
+	CheckFurniture(*this, City, 20100);
+	CheckBlockedTrip(*this, City);
+	CheckPause(*this, City);
+	CheckOccupiedJunction(*this, City);
+	CheckCamera(*this, City);
+	CheckTitle(*this, City);
+	return !HasAnyErrors();
+}
+#endif

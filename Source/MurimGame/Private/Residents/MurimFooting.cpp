@@ -49,6 +49,8 @@ bool SupportsFeet(const UPrimitiveComponent* Surface)
 FMurimFooting::FMurimFooting(const UWorld& InWorld, const AActor* Walker, bool bSurvey)
     : World(InWorld), Query(SCENE_QUERY_STAT(MurimFooting), false, Walker)
 {
+	// The inspection lens sweeps for its own movement. It cannot occupy a stair or a resident's stop.
+	Response.CollisionResponse.SetResponse(ECC_MurimGhostCamera, ECR_Ignore);
 	if (bSurvey)
 	{
 		Response.CollisionResponse.SetResponse(ECC_MurimDoorLeaf, ECR_Ignore);
@@ -76,8 +78,13 @@ FMurimFooting::FMurimFooting(const AActor& Walker, const FMurimFootpaths& InPath
 FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
 {
 	FMurimFooting Plan(*this);
-	Plan.Query.AddIgnoredActor(&Companion);
+	Plan.IgnoreVacating(Companion);
 	return Plan;
+}
+
+void FMurimFooting::IgnoreVacating(const AActor& Person)
+{
+	Query.AddIgnoredActor(&Person);
 }
 
 void FMurimFooting::IgnoreInstances(const UInstancedStaticMeshComponent& Batch, const TSet<int32>& Seats,
