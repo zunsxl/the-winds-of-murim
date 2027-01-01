@@ -290,11 +290,16 @@ void UMurimResidentLaneSubsystem::RunStreet(FStreet& Street, const FMurimClockMo
 		Open(Street, Clock);
 		UE_LOG(LogMurimGame, Log, TEXT("[Lane] active=%d"), Street.Cast.CountResidents());
 	}
-	// The menu may hold the bodies for one more frame after the clock resumes.
-	if (bPlace && Residents.ContainsByPredicate([](const FResident& Row)
-	                                            { return Row.Person.IsValid() && Row.Person->IsHeld(); }))
+	// The ink starts lifting on the first live frame. Release the menu hold before poses, even when
+	// the cast last ticked before the menu committed the jump.
+	if (bPlace && !Residents.IsEmpty())
 	{
-		return;
+		Street.Cast.ResumeAfterPassTime();
+		if (Residents.ContainsByPredicate([](const FResident& Row)
+		                                  { return Row.Person.IsValid() && Row.Person->IsHeld(); }))
+		{
+			return;
+		}
 	}
 	for (FResident& Row : Residents)
 	{

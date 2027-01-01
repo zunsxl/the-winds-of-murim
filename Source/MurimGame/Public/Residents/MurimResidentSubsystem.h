@@ -64,6 +64,11 @@ public:
 	bool ApplyLook(int32 LookId);
 	/** Clear previews at a session boundary. Additional residents keep their permanent looks. */
 	void ResetLooks();
+	/** A covered time jump can finish between the cast tick and the next pose update. */
+	void ResumeAfterPassTime()
+	{
+		HoldWhile(false);
+	}
 	const TArray<TObjectPtr<AMurimResidentActor>>& GetResidents() const
 	{
 		return Residents;

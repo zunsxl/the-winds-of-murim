@@ -604,32 +604,36 @@ void UMurimResidentNavigationSubsystem::Wait(AMurimResidentActor& Walker, FWalk&
 		return;
 	}
 	ReleaseDoor(Walker, Walk);
-
-	// Give a moving person time to clear. A persistent obstruction rules this link out for this request only.
-	const int32 Link = Walk.Legs[Walk.Next].Link;
-	if (Walk.bStopWhenClear || Link == INDEX_NONE || Walk.Blocked.Contains(Link) || Walk.Blocked.Num() >= MaxDetours)
+	if (Walk.bStopWhenClear || !Detour(Walker, Walk, Footing))
 	{
 		Finish(Walker, Walk, Walk.bStopWhenClear ? EMurimWalkState::Idle : EMurimWalkState::Blocked);
-		return;
+	}
+}
+
+bool UMurimResidentNavigationSubsystem::Detour(const AMurimResidentActor& Walker, FWalk& Walk,
+                                               const FMurimFooting& Footing) const
+{
+	using namespace MurimNavigation;
+	const FLeg& Leg = Walk.Legs[Walk.Next];
+	const int32 Link = Leg.Link;
+	if (Link == INDEX_NONE || Walk.Blocked.Contains(Link) || Walk.Blocked.Num() >= MaxDetours)
+	{
+		return false;
 	}
 	Walk.Blocked.Add(Link);
 	// A different approach to the very same occupied landing would send a worker around in circles.
 	// Rule it out for this trip only. The lane will try the stop again once the obstruction clears.
-	const FVector& Landing = Walk.Legs[Walk.Next].To;
 	const auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
-	if (Lane && Lane->CurrentOrder(Walker.GetPopulationId()) && !Footing.CanStand(Landing))
+	if (Lane && Lane->CurrentOrder(Walker.GetPopulationId()) && !Footing.CanStand(Leg.To))
 	{
 		const auto& Edge = Footpaths.GetLinks()[Link];
-		const int32 Point = AtPoint(Landing, Footpaths.GetPoints()[Edge.A]) ? Edge.A : Edge.B;
+		const int32 Point = AtPoint(Leg.To, Footpaths.GetPoints()[Edge.A]) ? Edge.A : Edge.B;
 		for (int32 Approach : Footpaths.LinksAt(Point))
 		{
 			Walk.Blocked.Add(Approach);
 		}
 	}
-	if (!Plan(Footing, Walker.GetActorLocation(), Walk) || Walk.Legs.IsEmpty())
-	{
-		Finish(Walker, Walk, EMurimWalkState::Blocked);
-	}
+	return Plan(Footing, Walker.GetActorLocation(), Walk) && !Walk.Legs.IsEmpty();
 }
 
 bool UMurimResidentNavigationSubsystem::PrepareRun(AMurimResidentActor& Walker, FWalk& Walk,

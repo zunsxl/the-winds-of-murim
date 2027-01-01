@@ -64,7 +64,7 @@ struct FStreet : MurimResidentTravel::FCityWalk
 		Mode->OpenPassTimeModal();
 		Frames(2);
 		Mode->CommitPassTimeJump(EMurimPassTimePreset::CustomHours, Hours);
-		Frames(2); // First release the menu hold, then take the first live step.
+		Frames(1); // The first live frame already starts lifting the ink veil.
 	}
 
 	bool AtStop(int32 Id, EPlace Place, const TCHAR* Point) const
