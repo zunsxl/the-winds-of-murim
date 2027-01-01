@@ -493,12 +493,6 @@ void UMurimResidentLaneSubsystem::PlaceStreet(FStreet& Street)
 	{
 		if (Row.Person.IsValid())
 		{
-			Street.Travel.ForgetWalk(*Row.Person);
-			Row.Passage = 0;
-			if (Row.Stage == EStage::Walking)
-			{
-				Row.Stage = EStage::Leaving;
-			}
 			Moving.Add(&Row);
 		}
 	}
@@ -530,13 +524,31 @@ void UMurimResidentLaneSubsystem::PlaceStreet(FStreet& Street)
 			    return false;
 		    });
 	}
-	for (FResident* Row : Moving)
+	for (FResident& Row : Residents)
 	{
-		const FStop& Goal = Row->Goal();
-		Street.Moves.Forget(*Row->Person);
-		Row->Person->SetActorLocationAndRotation(Goal.Feet, FRotator(0.0, Goal.Yaw, 0.0), false, nullptr,
-		                                         ETeleportType::TeleportPhysics);
-		Row->Person->ReadShelter(&Street.Time);
+		auto* Person = Row.Person.Get();
+		if (!Person)
+		{
+			continue;
+		}
+		if (!Moving.Contains(&Row))
+		{
+			// A new route cannot start in a doorway. Finish a committed crossing with its hold
+			// and passage intact, then approach the blocked stop on foot when it clears.
+			Street.Travel.Stop(Person);
+			if (Row.Stage == EStage::Walking)
+			{
+				Row.Stage = EStage::Leaving;
+			}
+			continue;
+		}
+		Street.Travel.ForgetWalk(*Person);
+		Row.Passage = 0;
+		Street.Moves.Forget(*Person);
+		const FStop& Goal = Row.Goal();
+		Person->SetActorLocationAndRotation(Goal.Feet, FRotator(0.0, Goal.Yaw, 0.0), false, nullptr,
+		                                    ETeleportType::TeleportPhysics);
+		Person->ReadShelter(&Street.Time);
 	}
 	for (FResident* Row : Moving)
 	{

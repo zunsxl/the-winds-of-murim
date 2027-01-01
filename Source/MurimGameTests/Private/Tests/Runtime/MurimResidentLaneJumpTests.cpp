@@ -221,6 +221,84 @@ void CheckBlockedTrip(FAutomationTestBase& Test, FStreet& City)
 	Test.TestTrue(TEXT("Gets off the bed and reaches the cleared shop"), City.WalkToShop(Test, 1500));
 }
 
+void CheckBlockedCrossing(FAutomationTestBase& Test, FStreet& City)
+{
+	// The orchard post is offset from the path marker. Observe the actual working place first.
+	City.At(3, 8 * 1800);
+	auto* Carrier = City.Cast->FindResident(173);
+	const FVector Post = Carrier->GetActorLocation();
+	const auto* Gate = City.Doors->FindDoorById(TEXT("D5-21_Door_01"));
+	const auto* Pack = Carrier->GetThing(EMurimResidentThing::Load);
+	if (!Test.TestTrue(TEXT("Loaded carrier at his post"), Gate && Pack && City.Lane->IsAtAppointment(173) &&
+	                                                           City.Lane->CurrentOrder(173)->Place == EPlace::Post &&
+	                                                           Carrier->HasOwnLoad()))
+	{
+		return;
+	}
+
+	City.At(3, 13020);
+	const auto InOpening = [&]()
+	{
+		const FVector Local = Gate->GetActorTransform().InverseTransformPosition(Carrier->GetActorLocation());
+		return Gate->GetDoorModel().IsFullyOpen() && FMath::Abs(Local.Y) < 5.0 && Local.X > 0 &&
+		       Local.X < Gate->GetClearOpeningCm();
+	};
+	for (int32 Frame = 0; Frame < 600 && !InOpening(); ++Frame)
+	{
+		City.Frames(1);
+	}
+	if (!Test.TestTrue(TEXT("Carrier in the open doorway"), InOpening()))
+	{
+		return;
+	}
+
+	const FVector Was = City.Person->GetActorLocation();
+	City.Person->SetActorLocation(Post);
+	FVector Last = Carrier->GetActorLocation();
+	City.Pass(1);
+	Test.TestTrue(TEXT("After the jump he still needs the occupied post"),
+	              City.Lane->CurrentOrder(173)->Place == EPlace::Post && !City.Lane->IsAtAppointment(173));
+	double Step = 0;
+	double Rise = 0;
+	bool bWorn = true;
+	const auto CheckStep = [&]()
+	{
+		const FVector Now = Carrier->GetActorLocation();
+		Step = FMath::Max(Step, FVector::Dist2D(Last, Now));
+		Rise = FMath::Max(Rise, FMath::Abs(Last.Z - Now.Z));
+		bWorn &= Carrier->HasOwnLoad() && !Pack->IsVisible();
+		Last = Now;
+	};
+	CheckStep();
+	// Free the post when the leaves shut. The next order is already due at about 08:46.
+	for (int32 Frame = 0; Frame < 120 && !Gate->GetDoorModel().IsFullyClosed(); ++Frame)
+	{
+		City.Frames(1);
+		CheckStep();
+	}
+	Test.AddInfo(FString::Printf(TEXT("D5-21 shut at tick %d after the jump, carrier at %s"),
+	                             City.Time->GetClockModel().GetTickInDay(), *Last.ToString()));
+	Test.TestTrue(TEXT("Clears the threshold and lets the door close while the post is occupied"),
+	              Gate->GetDoorModel().IsFullyClosed() && !City.Lane->IsAtAppointment(173) &&
+	                  City.Person->GetActorLocation().Equals(Post, 0.1));
+	City.Person->SetActorLocation(Was);
+	for (int32 Frame = 0; Frame < 800 && !City.Lane->IsAtAppointment(173); ++Frame)
+	{
+		City.Frames(1);
+		CheckStep();
+	}
+	Test.AddInfo(FString::Printf(TEXT("Carrier at %s, tick %d, step %.2f cm, rise %.2f cm"), *Last.ToString(),
+	                             City.Time->GetClockModel().GetTickInDay(), Step, Rise));
+	Test.TestTrue(*FString::Printf(TEXT("Walks without a jump (step %.2f cm, rise %.2f cm)"), Step, Rise),
+	              Step <= 7.01 && Rise <= 38.5);
+	Test.TestTrue(TEXT("Carries the pack through the door and on to work"), bWorn);
+	Test.TestTrue(*FString::Printf(TEXT("Reaches the cleared post at %s (now %s, tick %d, walk %d, place %d)"),
+	                               *Post.ToString(), *Last.ToString(), City.Time->GetClockModel().GetTickInDay(),
+	                               int32(City.Travel->GetState(Carrier)), int32(City.Lane->CurrentOrder(173)->Place)),
+	              City.Lane->IsAtAppointment(173) && City.Lane->CurrentOrder(173)->Place == EPlace::Post &&
+	                  Last.Equals(Post, 3.0));
+}
+
 void CheckPause(FAutomationTestBase& Test, FStreet& City)
 {
 	City.At(3, 1800);
@@ -325,6 +403,7 @@ bool FMurimLaneJumpTest::RunTest(const FString&)
 	CheckFurniture(*this, City, 6900);
 	CheckFurniture(*this, City, 20100);
 	CheckBlockedTrip(*this, City);
+	CheckBlockedCrossing(*this, City);
 	CheckPause(*this, City);
 	CheckOccupiedJunction(*this, City);
 	CheckCamera(*this, City);

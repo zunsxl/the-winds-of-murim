@@ -27,6 +27,8 @@ The first rendered run exposed a loop that the calendar test missed. The inspect
 
 The [session test](../../../Source/MurimGameTests/Private/Tests/Runtime/MurimResidentLaneJumpTests.cpp) uses that view with a delivery in progress. With a real body on the landing, Bai previously walked 9.31 m in 30 seconds. She now takes the 70 cm approach once, waits and finishes the trip when it clears. This test also passes time through the mender and drier exchanging porches, the buyer taking the carrier's place, a blocked handover, and a paused jump from bed to lunch. It checks the first live frame as the ink lifts. Each sleeper and diner keeps their posture, belongings and exit when someone occupies the approach, then reaches the next stop on foot.
 
+One more test interrupts Duan as he steps through the orchard door. When he comes within 5 cm of the threshold, the test blocks his work post and passes one hour. Dropping the old route left him in the opening even after the post cleared. He now finishes the protected crossing, lets the door close and walks to the post once it is free. The test frees the post when the door shuts, then checks his step size and pack through arrival. The door shut at tick 15,283 and he reached his post at tick 15,758. His largest horizontal step after the jump was 4.09 cm at 20 Hz.
+
 A separate offscreen editor game on Low at 1920 × 1080 kept the view fixed on that junction from spring day 3 at 04:50 to day 4 at 06:10. A read-only callback sampled all five actors on 68,400 successive frames at a fixed 30 Hz, including those behind walls. It also checked the other 22 positions every 300 frames. The simulation rate controls how the clock advances. The timed runs below measure wall time separately.
 
 - All 342,000 actor samples retained their identities and mesh visibility flags. The largest horizontal step was 3.17 cm. The closest pair with overlapping heights had 65.03 cm between centres.
@@ -131,9 +133,11 @@ Thread and GPU values are differences between the engine's four-run means. Draw 
 
 ## Verification
 
-The editor build passed 480 automated tests without rendering and both additional tests that need a renderer. The Python run passed 124 population tests, 129 resident tests and 11 navigation tests. The city data check validated all 250 residents. The regenerated furniture matched the checked-in table and the look check covered the full catalogue.
+The editor build used for the measurements passed 480 automated tests without rendering and both additional tests that need a renderer. The Python run passed 124 population tests, 129 resident tests and 11 navigation tests. The city data check validated all 250 residents. The regenerated furniture matched the checked-in table and the look check covered the full catalogue.
 
-A separate local recording of the editor game on the initial lane build `981997c46` (`8e73483b05de`) shows breakfast, the lift, the doorway, three work stops and a bed. Each of the seven shots is continuous. There are cuts between them. The first shot starts at tick 9,690 after running from before dawn. The pack and doorway shots start at ticks 13,085 and 13,375. Each has its own frame count starting at zero. The hook supplied 2,000 frames in total at 2560 × 1440 and 60 Hz, with consecutive frame IDs within each shot. The receipts, viewport times and encoded frame count agreed. Neither the video nor the timing windows cover a whole day. The follows above do.
+A local recording of the editor game (`4a2a3d0090f6`) shows breakfast, the lift, the doorway, three work stops and a bed. Each of the seven shots is continuous. There are cuts between them. The first shot starts at tick 9,690 after running from before dawn. The pack and doorway shots start at ticks 13,085 and 13,375. Each has its own frame count starting at zero. The hook supplied 2,000 frames in total at 2560 × 1440 and 60 Hz, with consecutive frame IDs within each shot. The receipts, viewport times and encoded frame count agreed. Neither the video nor the timing windows cover a whole day. The follows above do.
+
+The rendered day, timings and video used the same game module from `92d7c93bb`. They preceded the final correction for a blocked stop during Pass Time. None of these runs includes a time jump with an occupied destination during a crossing. The additional T-ENG-92 regression case above failed before the correction and passed after it.
 
 ## Reproduce
 
@@ -142,6 +146,7 @@ Use the repository’s [engine tools](../../../tools/shuangjin/engine) with the 
 ```powershell
 python -B tools/shuangjin/engine/build_cpp.py
 python -B tools/shuangjin/engine/tests.py 'T_CORE_53+T_ENG_90+T_ENG_91+T_ENG_92+T_ENG_93+T_ENG_94+T_ENG_95+T_ENG_96' --log lane-focused.log
+python -B tools/shuangjin/engine/tests.py 'MurimGame.Runtime.Residents+T_CORE_53+T_ENG_11' --log lane-fix-residents.log
 python -B tools/shuangjin/engine/tests.py Murim --log lane-all.log
 python -B tools/shuangjin/common/dcc.py ue '-ExecCmds=Automation RunTests MurimGame.UI.LotusGuard.Render+MurimTools.RenderUiPreviewSheet; Quit' '-TestExit=Automation Test Queue Empty' -unattended -RenderOffscreen -nosound -nosplash -stdout -FullStdOutLogOutput
 python -B -m tools.shuangjin.population.check
