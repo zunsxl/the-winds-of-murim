@@ -39,6 +39,7 @@ public:
 	}
 	void StepForTest(const FMurimClockModel& Clock, uint64 Seed, double DeltaSeconds);
 	bool IsAtAppointment(int32 ResidentId) const;
+	bool HoldsPassageForTest(int32 ResidentId) const;
 	const UInstancedStaticMeshComponent* LinenForTest() const;
 #endif
 

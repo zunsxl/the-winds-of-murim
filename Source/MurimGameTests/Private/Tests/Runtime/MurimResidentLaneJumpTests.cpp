@@ -385,14 +385,25 @@ void CheckTwoApproaches(FAutomationTestBase& Test, FStreet& City)
 	City.Frames(70);
 	Test.TestTrue(TEXT("Set off on the late visit"),
 	              City.Lane->CurrentOrder(19)->Place == EPlace::Visit &&
+	                  City.Lane->HoldsPassageForTest(19) &&
 	                  City.Travel->GetState(City.Cast->FindResident(19)) == EMurimWalkState::Walking);
 	const FVector Turn = Mender->GetActorLocation();
 	double Farthest = 0;
+	bool bReturning = false;
 	for (int32 Frame = 0; Frame < 850; ++Frame)
 	{
 		City.Frames(1);
+		if (!bReturning && City.Lane->CurrentOrder(19)->Place == EPlace::Table)
+		{
+			bReturning = true;
+			const FVector Here = Mender->GetActorLocation();
+			Test.AddInfo(FString::Printf(TEXT("Supper replaces the visit at %s"), *Here.ToString()));
+			Test.TestTrue(TEXT("Keeps the lower steps for the return before crossing the landing"),
+			              Here.Y > -12200 && City.Lane->HoldsPassageForTest(19));
+		}
 		Farthest = FMath::Max(Farthest, FVector::Dist2D(Turn, Mender->GetActorLocation()));
 	}
+	Test.TestTrue(TEXT("Gives up the steps on arrival"), bReturning && !City.Lane->HoldsPassageForTest(19));
 	Test.TestTrue(*FString::Printf(TEXT("Turns for supper when the order changes (farthest %.1f cm)"), Farthest),
 	              Farthest < 1000 && City.Lane->CurrentOrder(19)->Place == EPlace::Table &&
 	                  City.Lane->IsAtAppointment(19));

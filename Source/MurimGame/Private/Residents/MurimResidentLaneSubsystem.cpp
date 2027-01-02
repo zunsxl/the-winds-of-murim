@@ -297,6 +297,12 @@ bool UMurimResidentLaneSubsystem::IsAtAppointment(int32 ResidentId) const
 	    { return Row.Routine.ResidentId == ResidentId && Row.Stage == EStage::Doing; });
 }
 
+bool UMurimResidentLaneSubsystem::HoldsPassageForTest(int32 ResidentId) const
+{
+	return Residents.ContainsByPredicate(
+	    [ResidentId](const FResident& Row) { return Row.Routine.ResidentId == ResidentId && Row.Passage != 0; });
+}
+
 const UInstancedStaticMeshComponent* UMurimResidentLaneSubsystem::LinenForTest() const
 {
 	return Linen.Get();
@@ -694,12 +700,18 @@ void UMurimResidentLaneSubsystem::StepResident(FStreet& Street, FResident& Row, 
 	{
 		return;
 	}
-	// A new order may arrive on a long crossing. Keep the passage until the old walk actually ends.
+	// Stopping for a new order can leave the walker partway up the steps, still on
+	// the same side as home. Carry the reservation into an immediate return trip.
+	const int32 Interrupted = State == EMurimWalkState::Idle ? Row.Passage : 0;
 	Row.Passage = 0;
 	switch (Row.Stage)
 	{
 	case EStage::Leaving:
 		Leave(Street, Row);
+		if (Row.Stage == EStage::Walking && !Row.Passage)
+		{
+			Row.Passage = Interrupted;
+		}
 		break;
 	case EStage::Walking:
 		if (State != EMurimWalkState::Arrived)
