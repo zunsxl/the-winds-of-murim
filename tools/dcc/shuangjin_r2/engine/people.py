@@ -23,12 +23,27 @@ FBX = core.WORK / 'engine' / 'fbx'
 JOINTS = 89
 
 
+def home(source, key):
+    """The folder of one person. tools/ue_import/import_residents.py sets another one for the game."""
+    return f'/Game/{source.title()}/{key}'
+
+
+def skeleton_name(stem):
+    """The importer's own name for a skeleton. The game has another."""
+    return stem + '_Skeleton'
+
+
+def clip_name(stem):
+    """A clip is called like its file. The game leaves out the SK."""
+    return stem
+
+
 class Person:
     def __init__(self, i, source):
         self.i, self.source, self.p = i, source, guest.person(i)
         self.whole = Person(i, 'r2') if source == 'bare' else self
         self.stem = guest.stem(i, source) + '_Bare' * (source == 'bare')
-        self.folder = f'/Game/{source.title()}/{self.p.key}'
+        self.folder = home(source, self.p.key)
         self.path = f'{self.folder}/{self.stem}'
 
     def files(self):
@@ -60,7 +75,7 @@ class Person:
 
     def tested(self, *assets):
         """SHA-256 of the files behind these assets, or an error if a file is no longer the one that was imported."""
-        out, clips = {}, {f.stem: f for f in self.whole.clips()}
+        out, clips = {}, {clip_name(f.stem): f for f in self.whole.clips()}
         for asset in assets or (self.mesh(),):
             clip = clips.get(asset.get_name())
             if ASSET.get_metadata_tag(asset, 'SJ2Stamp') != (stamp(clip) if clip else self.stamp()):
@@ -79,7 +94,7 @@ class Person:
         return mesh
 
     def clip(self, name):
-        clip = ASSET.load_asset(f'{self.whole.folder}/A_{self.whole.stem}_{name}')
+        clip = ASSET.load_asset(f'{self.whole.folder}/' + clip_name(f'A_{self.whole.stem}_{name}'))
         if not isinstance(clip, ue.AnimSequence):
             raise RuntimeError(f'{self.stem} has no clip {name}')
         return clip
@@ -93,13 +108,18 @@ def fbx_task(source, folder, name, **ui_fields):
     return task, ui
 
 
+def precise(who):
+    """What is kept in full precision. The game adds the weights of people with cloth joints."""
+    return ('use_full_precision_u_vs',)
+
+
 def sharpen(who, editor, mesh, level):
     """Full precision UVs. Detail runs to 30 units, where half precision loses a thread. Every change builds the whole mesh."""
-    read = lambda: editor.get_lod_build_settings(mesh, level)
-    if not read().get_editor_property('use_full_precision_u_vs'):
-        editor.set_lod_build_settings(mesh, level, props(read(), use_full_precision_u_vs=True))
-    if not read().get_editor_property('use_full_precision_u_vs'):
-        raise RuntimeError(f'{who.stem} LOD{level} keeps rounded UVs')
+    exact = lambda: all(editor.get_lod_build_settings(mesh, level).get_editor_property(name) for name in precise(who))
+    if not exact():
+        editor.set_lod_build_settings(mesh, level, props(editor.get_lod_build_settings(mesh, level), **dict.fromkeys(precise(who), True)))
+    if not exact():
+        raise RuntimeError(f'{who.stem} LOD{level} keeps rounded UVs or weights')
 
 
 def shadows(who, mesh):
@@ -120,9 +140,9 @@ def shadows(who, mesh):
                 ue.log(f'SJ2_SHADOW {who.stem} LOD{level} {slot} {slot not in bare}')
 
 
-def import_mesh(who):
+def clear(who):
     """Start from an empty folder. Unreal keeps the slots of the mesh it replaces and binds new sections to the wrong ones."""
-    for folder in (f'/Game/Bare/{who.p.key}', who.folder) if who.source == 'r2' else (who.folder,):
+    for folder in (home('bare', who.p.key), who.folder) if who.source == 'r2' else (who.folder,):
         for _ in range(6):               # the file of a mesh that was just read stays locked for some seconds
             if not ASSET.does_directory_exist(folder) or ASSET.delete_directory(folder):
                 break
@@ -130,6 +150,10 @@ def import_mesh(who):
             time.sleep(3.)
         else:
             raise RuntimeError(f'Cannot clear {folder}')
+
+
+def import_mesh(who):
+    clear(who)
     ue.SystemLibrary.collect_garbage()
     full, *levels = who.files()
     task, ui = fbx_task(full, who.folder, who.stem, mesh_type_to_import=ue.FBXImportType.FBXIT_SKELETAL_MESH,
@@ -152,6 +176,9 @@ def import_mesh(who):
         if who.source != 'pinned':
             sharpen(who, editor, mesh, level)
     if who.source != 'bare':
+        name = skeleton_name(who.stem)
+        if mesh.skeleton.get_name() != name and not ASSET.rename_loaded_asset(mesh.skeleton, f'{who.folder}/{name}'):
+            raise RuntimeError(f'Cannot name the skeleton {name}')
         save(mesh.skeleton)
     return mesh
 
@@ -162,7 +189,8 @@ def stamp(*files):
 
 def import_clip(who, mesh, path):
     """Import a clip that changed. The old one goes first, because an import over it loses the face shapes."""
-    name, asset = path.stem, f'{who.folder}/{path.stem}'
+    name = clip_name(path.stem)
+    asset = f'{who.folder}/{name}'
     if ASSET.does_asset_exist(asset):
         if ASSET.get_metadata_tag(ASSET.load_asset(asset), 'SJ2Stamp') == stamp(path):
             return ASSET.load_asset(asset)
@@ -242,10 +270,10 @@ def locked(who, slot, old, bases):
 def inspect(who, mesh):
     editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
     bones = [str(n) for n in ue.AnimPoseExtensions.get_bone_names(mesh.skeleton.get_reference_pose())]
-    extra = [b for b in bones if b.startswith('aux_')]
+    extra = [b for b in bones if b.startswith(('aux_', 'cloth_'))]        # cloth joints only come with the game's own import
     count = editor.get_lod_count(mesh)
     box = mesh.get_bounds().box_extent
-    data = dict(person=who.i, source=who.source, asset=who.stem, joints=len(bones) - len(extra), helpers=len(extra),
+    data = dict(person=who.i, source=who.source, asset=who.stem, joints=len(bones) - len(extra), helpers=sum(b.startswith('aux_') for b in extra),
                 lods=count, vertices=[editor.get_num_verts(mesh, n) for n in range(count)],
                 slots=[str(m.material_slot_name) for m in mesh.materials],
                 materials=[m.material_interface.get_name() for m in mesh.materials],

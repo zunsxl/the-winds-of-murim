@@ -90,6 +90,8 @@ Lumen stores a picture of every wall for bounced light. The lab clears that stor
 | `levels.py` | Blender: reduced levels of an undelivered scene, for the lab only |
 | `boards.py`, `pairs.py`, `capture.py` | Boards, detail-level table and animations, sheets beside the first pass, and the command itself |
 
+[import_residents.py](../../../ue_import/import_residents.py) runs `people.py`, `materials.py` and parts of `verify.py` inside the game project. It sets other names and folders, reads the maps from Staging, and takes the rain from the city's weather. People look different there on purpose, because the city's noon sky is twice as bright and its lamps are strong. The tables `TUNE` and `OWN` in that script hold the game's values for hair, leather, silk, lacquer, skin and mouth, and `FILM` those of the film on the eye. The eye scatters no light there, and hair casts the shadow of its plain cut-out. Here `TUNE` is empty and nothing changes. Residents 08, 11 and 13 show the delivered quilt maps where the lab's [record](../../../../ArtSource/Characters/ShuangjinR2/unreal.json) names flat stand-ins. Any other change to a surface here also changes the game at its next import with `--masters`.
+
 Every import starts from an empty folder and compares the material slots with the exported mesh. Unreal otherwise keeps the slots of the mesh it replaces and binds new parts to the wrong ones.
 
 Before the first picture `verify.py` compares every joint with the rig in Blender, in the bind pose, standing and halfway through each clip, and stops at more than 1 mm. `shoot.py` checks six joints again for every picture of a clip, because an editor that never ticks can keep an old pose on screen.

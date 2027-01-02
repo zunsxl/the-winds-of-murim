@@ -1,0 +1,957 @@
+{
+ "schemaVersion": 1,
+ "review": "four",
+ "reviewRevision": "842331af0292e02bb9f23695f6987b6e84b92bdf",
+ "draft": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+ "engine": "5.8.4-58902052+++UE5+Release-5.8",
+ "editorGraphics": "NVIDIA GeForce RTX 5080",
+ "importRecordSha256": "6ca20ada2ef41ebe66d5df642d0e0526dbd24aa1b1806263d803ec395206bef6",
+ "deliveryFiles": 442,
+ "deliveryManifestSha256": "2f1e89a2c9eff6591f876b4215089fc529b20d17f2cb3012842dd65466f583d7",
+ "placementsSha256": "b09ed1d39c55056600ab2820c8596c926d9e83788b4d60ce6c614a50a5ee3d52",
+ "packetKeySha256": "d248ec1e979579bf3c2ee9baf8c7a6da9a46f050290f234ea1aa0531638a014e",
+ "briefSha256": {
+  "FIRST.md": "f297de893d482878f748464c3fffd7f00913a8848db810afe6f17b03aed0de45",
+  "SECOND.md": "793019a76f75dccb84d7da97ce7a3741ed14224951dc4c90b6f56ef2f0bef165"
+ },
+ "roleSheets": 346,
+ "reviewedFrames": 644,
+ "extraRainFrames": 48,
+ "roleLegend": {
+  "D": "Designer",
+  "R": "Independent Art Reviewer"
+ },
+ "sourceArchive": "Saved/Residents/round-four",
+ "standbyArchive": "Saved/Residents/controls-f0839f65a",
+ "targetIndexSha256": "70a3f4d7306cda3c06732ef385e454119645e1c0dbab729670e0aa34b21e28bc",
+ "earlierPairsIndexSha256": "7dff04784580c7a61df932bca1446cb9fe1b769bc4982096465eefc37233d8c6",
+ "unavailablePairs": [
+  [
+   5,
+   780,
+   820,
+   "SM_House_D2_03 stands in the way"
+  ],
+  [
+   5,
+   1550,
+   1650,
+   "SM_House_D2_03 stands in the way"
+  ],
+  [
+   7,
+   780,
+   820,
+   "SM_House_D2_15 stands in the way"
+  ],
+  [
+   7,
+   1550,
+   1650,
+   "SM_House_D2_15 stands in the way"
+  ],
+  [
+   8,
+   780,
+   820,
+   "SM_House_D2_16 stands in the way"
+  ],
+  [
+   8,
+   1550,
+   1650,
+   "SM_House_D2_16 stands in the way"
+  ],
+  [
+   9,
+   780,
+   820,
+   "SM_House_D3_24 stands in the way"
+  ],
+  [
+   9,
+   1550,
+   1650,
+   "SM_House_D3_24 stands in the way"
+  ],
+  [
+   10,
+   780,
+   820,
+   "SM_CustomsHouse_Shell stands in the way"
+  ],
+  [
+   10,
+   1550,
+   1650,
+   "SM_CustomsHouse_Shell stands in the way"
+  ],
+  [
+   12,
+   780,
+   820,
+   "SM_House_D3_47 stands in the way"
+  ],
+  [
+   12,
+   1550,
+   1650,
+   "SM_House_D3_47 stands in the way"
+  ],
+  [
+   13,
+   1550,
+   1650,
+   "SM_GrandTeahouse_Interior stands in the way"
+  ],
+  [
+   22,
+   1550,
+   1650,
+   "SM_HarborShrine_Shell stands in the way"
+  ]
+ ],
+ "people": [
+  {
+   "id": 1,
+   "key": "Porter",
+   "feetCm": [
+    -16960,
+    -2485,
+    200.2
+   ],
+   "yawDeg": 39,
+   "aliases": [
+    "D14",
+    "R23"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "80543734354de03544f81302cde057d0cbd9591b449132514115d47b4064dd11"
+  },
+  {
+   "id": 2,
+   "key": "Pilot",
+   "feetCm": [
+    -17086,
+    -2655,
+    200.5
+   ],
+   "yawDeg": 37,
+   "aliases": [
+    "D05",
+    "R19"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "6c03fbba754cec90e40c2e6e0431700dcdb5d7d151f717a61ee84372813d36f5"
+  },
+  {
+   "id": 3,
+   "key": "Shipwright",
+   "feetCm": [
+    -16692,
+    -2168,
+    199.3
+   ],
+   "yawDeg": -116,
+   "aliases": [
+    "D15",
+    "R13"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    1600.0,
+    2400.0
+   ],
+   "assetSeal": "ad9a7f7771a75f62eff0a59a6fce25cd2e59415ffae012b503791094f3c5215a"
+  },
+  {
+   "id": 4,
+   "key": "Runner",
+   "feetCm": [
+    -16840,
+    -2664,
+    199.4
+   ],
+   "yawDeg": 90,
+   "aliases": [
+    "D02",
+    "R16"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "966127d51bbf0b9f4ef60e07b91e296eb4d4441d4d7411cf8fddc4a7f7cf11e4"
+  },
+  {
+   "id": 5,
+   "key": "TeaFactor",
+   "feetCm": [
+    -6972,
+    3789,
+    453.8
+   ],
+   "yawDeg": -25,
+   "aliases": [
+    "D21",
+    "R04"
+   ],
+   "sheets": 13,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "46828c4217841f1569f17924067f14386cda723041b44795a437396526ba5ab5"
+  },
+  {
+   "id": 6,
+   "key": "FishSeller",
+   "feetCm": [
+    -3379,
+    268,
+    411.5
+   ],
+   "yawDeg": 60,
+   "aliases": [
+    "D03",
+    "R15"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "bd276baa4fa8632a3a1e41e21df7becc8863bcd167da18284a9f0b7ea6d3bc60"
+  },
+  {
+   "id": 7,
+   "key": "Dyer",
+   "feetCm": [
+    -10401,
+    3183,
+    390.3
+   ],
+   "yawDeg": 44,
+   "aliases": [
+    "D06",
+    "R12"
+   ],
+   "sheets": 13,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "66b0e8dd8807e2f20047450a9fb3d76b937ac0d4de9d9fb96dc7ff15da22e084"
+  },
+  {
+   "id": 8,
+   "key": "Cook",
+   "feetCm": [
+    -11252,
+    4801,
+    375.5
+   ],
+   "yawDeg": 60,
+   "aliases": [
+    "D20",
+    "R08"
+   ],
+   "sheets": 13,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "39d52cf7ef3c26d8d5c7f833d85d3c74bf6ca695c5228ac6560954fe7cd8e906"
+  },
+  {
+   "id": 9,
+   "key": "Inspector",
+   "feetCm": [
+    -7419,
+    -22047,
+    1023.1
+   ],
+   "yawDeg": -55,
+   "aliases": [
+    "D12",
+    "R06"
+   ],
+   "sheets": 13,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "61176692389306e16ad10e4539fc65313a0362f4dea5ad19a015d976e0978036"
+  },
+  {
+   "id": 10,
+   "key": "Scribe",
+   "feetCm": [
+    -7700,
+    -20076,
+    860
+   ],
+   "yawDeg": 0,
+   "aliases": [
+    "D23",
+    "R18"
+   ],
+   "sheets": 13,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "57e46c78621ab5a8460d2f919df4308df4cd3b0beca0a58fd21a17e409b2d4aa"
+  },
+  {
+   "id": 11,
+   "key": "Constable",
+   "feetCm": [
+    -1522,
+    -20888,
+    962.2
+   ],
+   "yawDeg": 180,
+   "aliases": [
+    "D08",
+    "R09"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "55b4117c8af8d33cfeb664b35623f90f856cd9cfe24afcbd25b5e1816439143a"
+  },
+  {
+   "id": 12,
+   "key": "Broker",
+   "feetCm": [
+    5649,
+    -23852,
+    1820.7
+   ],
+   "yawDeg": 60,
+   "aliases": [
+    "D04",
+    "R07"
+   ],
+   "sheets": 13,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "c3e0a76c4d8d48a0bc0780ae479399577668ce2c329f344198909c9d262ee99f"
+  },
+  {
+   "id": 13,
+   "key": "TeaHost",
+   "feetCm": [
+    7297,
+    -7663,
+    1125
+   ],
+   "yawDeg": 90,
+   "aliases": [
+    "D13",
+    "R22"
+   ],
+   "sheets": 14,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "ebbe4b3c98472c8b7a2d8d82b02fb42bcdcc2f4a9e9cfca3093972ddce8db605"
+  },
+  {
+   "id": 14,
+   "key": "LanternMaker",
+   "feetCm": [
+    5190,
+    -5734,
+    1081
+   ],
+   "yawDeg": 180,
+   "aliases": [
+    "D01",
+    "R24"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "05becc802828a672e1a8d42e47be60ccb6b255d8bdcd1fcee96c5efe72340ea8"
+  },
+  {
+   "id": 15,
+   "key": "Instructor",
+   "feetCm": [
+    7774,
+    -2184,
+    999.8
+   ],
+   "yawDeg": 70,
+   "aliases": [
+    "D19",
+    "R20"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "203cd796888a25548c132b843f4a771fded8f227246d6c3bc92a0922675fee9d"
+  },
+  {
+   "id": 16,
+   "key": "Escort",
+   "feetCm": [
+    9948,
+    5804,
+    1358.9
+   ],
+   "yawDeg": 180,
+   "aliases": [
+    "D22",
+    "R11"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "715556b1ea25b73f4a98dfb3ea16a75a7b59c618c8b07dd5203bedbff7533a6d"
+  },
+  {
+   "id": 17,
+   "key": "Orchard",
+   "feetCm": [
+    17911,
+    -15590,
+    2917.2
+   ],
+   "yawDeg": 40,
+   "aliases": [
+    "D18",
+    "R05"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "fb7ec1568a5cc2b85da40dc86ed7f4251cfdfed2b079236be57fe197297950de"
+  },
+  {
+   "id": 18,
+   "key": "Weaver",
+   "feetCm": [
+    12647,
+    -16452,
+    2557.8
+   ],
+   "yawDeg": 60,
+   "aliases": [
+    "D17",
+    "R21"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "87cac62efdc6558d0ce17e595c156522722399b9f60bf7a982c50733f0e82ab9"
+  },
+  {
+   "id": 19,
+   "key": "Mender",
+   "feetCm": [
+    17115,
+    -12914,
+    2652.9
+   ],
+   "yawDeg": -30,
+   "aliases": [
+    "D07",
+    "R01"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "1d93b6f6e431ee56c463e98d63c05562ae9d9849328abb3421ce50fb39af14ea"
+  },
+  {
+   "id": 20,
+   "key": "WaterCarrier",
+   "feetCm": [
+    8759,
+    -12040,
+    1635.8
+   ],
+   "yawDeg": -160,
+   "aliases": [
+    "D16",
+    "R10"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "81c54f9bfb5fe099b270b68aceedcd04c6d55efc18fa317910cdb3d956b712bd"
+  },
+  {
+   "id": 21,
+   "key": "Florist",
+   "feetCm": [
+    -3260,
+    10199,
+    587.1
+   ],
+   "yawDeg": 0,
+   "aliases": [
+    "D11",
+    "R02"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "10303ddaae0859a271208f224e6a2fba7165a634c308dc7fa3e540d687108518"
+  },
+  {
+   "id": 22,
+   "key": "Attendant",
+   "feetCm": [
+    -8250,
+    16416,
+    2060
+   ],
+   "yawDeg": 20,
+   "aliases": [
+    "D24",
+    "R03"
+   ],
+   "sheets": 14,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "25e20a6b8e037cc2915ebef72c468b3b4b13f0ef93738fae8e1be2bb78b4bcff"
+  },
+  {
+   "id": 23,
+   "key": "SignalKeeper",
+   "feetCm": [
+    -2753,
+    19546,
+    1750.4
+   ],
+   "yawDeg": -90,
+   "aliases": [
+    "D10",
+    "R17"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    1600.0
+   ],
+   "assetSeal": "2ef12aff3f33e51c473281bf349744717bee6aa9e01e58b300f4830a17538523"
+  },
+  {
+   "id": 24,
+   "key": "Watchman",
+   "feetCm": [
+    -6760,
+    19116,
+    2399.3
+   ],
+   "yawDeg": 120,
+   "aliases": [
+    "D09",
+    "R14"
+   ],
+   "sheets": 15,
+   "switchesCm": [
+    800.0,
+    3200.0
+   ],
+   "assetSeal": "2739f2480ad021942764f851ced2facb278dd0f8ff16d76a5c21fcee3783de5e"
+  }
+ ],
+ "runs": {
+  "1f1cd250eacc425585fd0d758e9a453c": {
+   "preset": "epic",
+   "resolution": [
+    2560,
+    1440
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 75,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "abd10cf61",
+   "actor": "ghostCamera"
+  },
+  "beffd11e25b94fbaad73526a14eabb12": {
+   "preset": "epic",
+   "resolution": [
+    2560,
+    1440
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 24,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "abd10cf61",
+   "actor": "ghostCamera"
+  },
+  "e5f3d8e019da4175bc838592f358c8b5": {
+   "preset": "epic",
+   "resolution": [
+    2560,
+    1440
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 75,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "842331af0",
+   "actor": "ghostCamera"
+  },
+  "3dbb5600783047898b4a7ceb18c1321b": {
+   "preset": "epic",
+   "resolution": [
+    2560,
+    1440
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 75,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "abd10cf61",
+   "actor": "ghostCamera"
+  },
+  "a03a671780414766ac582fad1b1942d3": {
+   "preset": "epic",
+   "resolution": [
+    2560,
+    1440
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 24,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "842331af0",
+   "actor": "ghostCamera"
+  },
+  "52554ea3b44445e2a6d60145e7f71fe2": {
+   "preset": "epic",
+   "resolution": [
+    2560,
+    1440
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 75,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "842331af0",
+   "actor": "ghostCamera"
+  },
+  "bd4d45cd38a3498ba22d9c78a582b334": {
+   "preset": "low",
+   "resolution": [
+    1920,
+    1080
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 24,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "abd10cf61",
+   "actor": "ghostCamera"
+  },
+  "86121ac7300943a682cbffa5c9e79e16": {
+   "preset": "low",
+   "resolution": [
+    1920,
+    1080
+   ],
+   "seed": "20260101",
+   "captureMethod": "offscreenViewport",
+   "fovDeg": 75,
+   "scalePercent": 100,
+   "upscaler": "TSR",
+   "packaged": false,
+   "revision": "abd10cf61",
+   "actor": "ghostCamera"
+  }
+ },
+ "revisions": {
+  "abd10cf61": {
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "gameModuleSha256": "ad65973a3980874de2494af988e00560dfbf4e202c0be7e414b2a4ecb2eb9ba5",
+   "citySha256": "011a4bd0d610754bb0a024085f01a4428d14ac12b4bd02da1d54ed1fc1baae48",
+   "sharedSha256": "75bf37d81d39eecfae6f4b6992c782fb8854fd7a223acacbb1a4331d26aaff42"
+  },
+  "842331af0": {
+   "commit": "842331af0292e02bb9f23695f6987b6e84b92bdf",
+   "gameModuleSha256": "ad65973a3980874de2494af988e00560dfbf4e202c0be7e414b2a4ecb2eb9ba5",
+   "citySha256": "011a4bd0d610754bb0a024085f01a4428d14ac12b4bd02da1d54ed1fc1baae48",
+   "sharedSha256": "75bf37d81d39eecfae6f4b6992c782fb8854fd7a223acacbb1a4331d26aaff42"
+  }
+ },
+ "live": [
+  {
+   "id": 17,
+   "preset": "epic",
+   "runId": "38caf700f9ca4a79b74b6f527f6b5e96",
+   "source": "XM-17-epic-38caf700f9",
+   "commit": "842331af0292e02bb9f23695f6987b6e84b92bdf",
+   "spawn": {
+    "startFeetCm": [
+     18000.79,
+     -15388.03,
+     2917.58
+    ],
+    "startYawDeg": -110.0,
+    "sideDeg": 30,
+    "support": "SM_Paving_09_03",
+    "approximateCameraObstruction": null
+   },
+   "lens": 75,
+   "note": "Live editor samples. Event times are observed bounds. Target gap is the distance between the intended gaze point and Hua Yan's eye point, not a per-pupil measurement.",
+   "manifest": "d622b79265bb4f6bfa4be618d771aae241842e989277e6cd1217c85a4dac753b",
+   "timeline": "30a44cd9702e9700792dcc61d8242aa57350e54838e5f3eb7105556a71392308",
+   "sheetSha256": "65efbb13eb09bcf8b7a3b4b809b9ad5e6dfed19b3f885bc85d7903f2780fb533",
+   "maxSettledGapCm": 0.03,
+   "observations": {
+    "noon": [
+     {
+      "frame": 370,
+      "event": "firstTracking",
+      "actorSeconds": 12.3667,
+      "targetGapCm": 0.07,
+      "yawFromBodyDeg": 29.6314,
+      "headYawDeg": 9.7994,
+      "asked": true,
+      "following": true,
+      "lod": 0,
+      "sha256": "690e600f2b20930e57c2bb660710c114c670be4e40e5cc6f24967cc9bdec31b6",
+      "sidecarSha256": "b911fb9586b5d414524d860fdc08bdccf86d28c0dffe51331f500daae4fd30d1"
+     },
+     {
+      "frame": 396,
+      "event": "listening",
+      "actorSeconds": 13.2333,
+      "targetGapCm": 0.013,
+      "yawFromBodyDeg": 30.4742,
+      "headYawDeg": 21.8067,
+      "asked": true,
+      "following": true,
+      "lod": 0,
+      "sha256": "0194b6673f32a62d54745749d0535da40d3f8cc34bc7c2ac415e9454283ba321",
+      "sidecarSha256": "3fbee6721f76207ff03441d03cbeeeeb21860fed2d624a607d5c42fc0d0e22a9"
+     },
+     {
+      "frame": 513,
+      "event": "rest",
+      "actorSeconds": 17.1333,
+      "targetGapCm": 249.829,
+      "yawFromBodyDeg": 3.2633,
+      "headYawDeg": 3.3664,
+      "asked": false,
+      "following": false,
+      "lod": 0,
+      "sha256": "58a34afe13ad3e58e5227253f4e69ba026c7eb8477b3d6c1280be05d876678e3",
+      "sidecarSha256": "724943c04146b8e41999f71b1c5caef3b1437c59a02c205494b651a3db7e87c4"
+     }
+    ],
+    "night": [
+     {
+      "frame": 1262,
+      "event": "firstTracking",
+      "actorSeconds": 42.1,
+      "targetGapCm": 0.075,
+      "yawFromBodyDeg": 29.1671,
+      "headYawDeg": 17.8362,
+      "asked": true,
+      "following": true,
+      "lod": 0,
+      "sha256": "af8c164bf9009ce9aa9c306184ebf8d7b1dbb636010e4c03c3524825d90788c0",
+      "sidecarSha256": "d7df61ced570e342bae9d5cab0ded9666e6c6f4ea9d88c8c08533903cb7a94b2"
+     },
+     {
+      "frame": 1288,
+      "event": "listening",
+      "actorSeconds": 42.9667,
+      "targetGapCm": 0.03,
+      "yawFromBodyDeg": 31.1182,
+      "headYawDeg": 22.7711,
+      "asked": true,
+      "following": true,
+      "lod": 0,
+      "sha256": "6d36f1469d5f4d51c8ecfcfe7f280979a158509a7a72f0798fbe326f79c8bd19",
+      "sidecarSha256": "037381f7e7a43ae5fef21edce90bf59c70672c52101942f87667707122ac9591"
+     },
+     {
+      "frame": 1366,
+      "event": "rest",
+      "actorSeconds": 45.5667,
+      "targetGapCm": 280.891,
+      "yawFromBodyDeg": -9.4183,
+      "headYawDeg": -0.7679,
+      "asked": false,
+      "following": false,
+      "lod": 0,
+      "sha256": "00abf56c5414903ec84be7952f48558fda637dd0b750a7634b6526508175fde5",
+      "sidecarSha256": "bec1a4f7f32491584392104dd009e31dfa323c88945b94e66dec2faa17c255da"
+     }
+    ]
+   }
+  },
+  {
+   "id": 17,
+   "preset": "low",
+   "runId": "f4566ebc01a548f2a7e6fb5b2cbf0191",
+   "source": "XM-17-low-f4566ebc01",
+   "commit": "842331af0292e02bb9f23695f6987b6e84b92bdf",
+   "spawn": {
+    "startFeetCm": [
+     18000.79,
+     -15388.03,
+     2917.58
+    ],
+    "startYawDeg": -110.0,
+    "sideDeg": 30,
+    "support": "SM_Paving_09_03",
+    "approximateCameraObstruction": null
+   },
+   "lens": 75,
+   "note": "Live editor samples. Event times are observed bounds. Target gap is the distance between the intended gaze point and Hua Yan's eye point, not a per-pupil measurement.",
+   "manifest": "b5d43a68554f5ed6359b6e77eec5bf66dbd32299eb771956eb02205f20538d96",
+   "timeline": "31a1c16b6fb66d1cd32e6f17caad37809bb1fca14fe422a3c6eebdcdd59f73c9",
+   "sheetSha256": "6f2fdc5f211609cefbc709b2aaf9a2d94fe82f8e7904af54faf2fb713baeb86f",
+   "maxSettledGapCm": 0.03,
+   "observations": {
+    "noon": [
+     {
+      "frame": 370,
+      "event": "firstTracking",
+      "actorSeconds": 12.3667,
+      "targetGapCm": 0.07,
+      "yawFromBodyDeg": 29.6314,
+      "headYawDeg": 9.7994,
+      "asked": true,
+      "following": true,
+      "lod": 1,
+      "sha256": "7727f0b4233b033a9c262da033fec40b173bc2418dbecfd436fb1d7fb192bff7",
+      "sidecarSha256": "ffe58f155d210d188b7d3098712250f86825b999605dcbcb70fc162a54c1379b"
+     },
+     {
+      "frame": 396,
+      "event": "listening",
+      "actorSeconds": 13.2333,
+      "targetGapCm": 0.013,
+      "yawFromBodyDeg": 30.4742,
+      "headYawDeg": 21.8067,
+      "asked": true,
+      "following": true,
+      "lod": 1,
+      "sha256": "dd3a00da67f7247bc127ca1a0d4c7bf20942a55819e1e6e777e0a5fc5744fc43",
+      "sidecarSha256": "59318220da3d9a9e786ef6686dcdd39fe17b433edce26e9499c9c358575df0d3"
+     },
+     {
+      "frame": 513,
+      "event": "rest",
+      "actorSeconds": 17.1333,
+      "targetGapCm": 249.829,
+      "yawFromBodyDeg": 3.2633,
+      "headYawDeg": 3.3664,
+      "asked": false,
+      "following": false,
+      "lod": 1,
+      "sha256": "48fb53067e3c99b03332c54da324e5ab47baf26fd7fc16fda9d84d0b0e82979f",
+      "sidecarSha256": "3cc68a23d7e899fdc86f5e18dd714bc0a246e9c3392debe05747db412ec78ae9"
+     }
+    ],
+    "night": [
+     {
+      "frame": 1262,
+      "event": "firstTracking",
+      "actorSeconds": 42.1,
+      "targetGapCm": 0.075,
+      "yawFromBodyDeg": 29.1671,
+      "headYawDeg": 17.8362,
+      "asked": true,
+      "following": true,
+      "lod": 1,
+      "sha256": "41b7005814142d662d2046b88e5c9e09e2a285c3689a64d25ce44383ce9b2c55",
+      "sidecarSha256": "8cf2dea158a14005442edbf2f52f05d12a39bc8c136192097413468e7aa998ba"
+     },
+     {
+      "frame": 1288,
+      "event": "listening",
+      "actorSeconds": 42.9667,
+      "targetGapCm": 0.03,
+      "yawFromBodyDeg": 31.1182,
+      "headYawDeg": 22.7711,
+      "asked": true,
+      "following": true,
+      "lod": 1,
+      "sha256": "027205088534ad654ade198c8367ea8493bae848b0df5b9c49c3a5a37ab1dc3b",
+      "sidecarSha256": "5a8a6412f2d9b30831fbadfe381e27cea04daded3458d9468dfcb9c7de962f5f"
+     },
+     {
+      "frame": 1366,
+      "event": "rest",
+      "actorSeconds": 45.5667,
+      "targetGapCm": 280.891,
+      "yawFromBodyDeg": -9.4183,
+      "headYawDeg": -0.7679,
+      "asked": false,
+      "following": false,
+      "lod": 1,
+      "sha256": "5e402ba54fc19028b1f388c2793fa9559786352a0594cc88fb48c56868ebc4ab",
+      "sidecarSha256": "1e06fe93630781f62144a0dcd7be633701ad63a8c177bd970f7552949f5373c7"
+     }
+    ]
+   }
+  }
+ ],
+ "revisionFrameCounts": {
+  "abd10cf61": 638,
+  "842331af0": 54
+ },
+ "adjacentAutomaticPairs": 34,
+ "maxPairEvDifference": 0.099,
+ "frameTableSha256": "942b63c26a25a7f29d48f90c03912476070f377e4e6a1b683d097635abea9246"
+}

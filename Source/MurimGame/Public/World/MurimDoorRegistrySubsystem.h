@@ -8,6 +8,7 @@
 
 class AMurimDoorActor;
 class AMurimGhostCamera;
+class UCapsuleComponent;
 struct FMurimDoorBody;
 
 /**
@@ -28,6 +29,12 @@ public:
 	void RegisterDoor(AMurimDoorActor* Door);
 	void UnregisterDoor(AMurimDoorActor* Door);
 	void MarkDoorActive(AMurimDoorActor* Door);
+	bool EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const;
+	/** Includes bystanders and the hero parked for inspection, even while their collision is disabled. */
+	TConstArrayView<TWeakObjectPtr<UCapsuleComponent>> GetWalkingBodies() const
+	{
+		return WalkingBodies;
+	}
 
 	bool IsOpenStorefrontId(const FString& BuildingOrDoorId) const;
 	bool IsOpenStorefrontAperture(const AMurimDoorActor* Door) const;
@@ -49,8 +56,12 @@ public:
 	}
 
 private:
+	void OnActorSpawned(AActor* Actor);
 	void EnsureOpenStorefrontsLoaded() const;
 	void StepActiveDoors(TFunctionRef<void(AMurimDoorActor&)> Visit);
+
+	FDelegateHandle SpawnHandle;
+	TArray<TWeakObjectPtr<UCapsuleComponent>> WalkingBodies;
 
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<AMurimDoorActor>> RegisteredDoors;

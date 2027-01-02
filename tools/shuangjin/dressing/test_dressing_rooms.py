@@ -125,6 +125,10 @@ class Stairs(Case):
     def test_customs_strong_room_and_archive_stair(self):
         out = self.furnish("customs", "D3-01")
         self.assertEqual([q[:3] for q in verify.check_lot("D3-01", out)[1]], [])
+        ledgers = next(q[3] for q in out if q[0] == "D3-01_Ledgers")
+        board, = [it for it in ledgers if it.prop == "Tallies_Wall"]
+        self.assertGreater(board.zr()[0], 2.52, "The tally board must clear the strong-room door")
+        self.assertLess(board.zr()[1], 3.5, "The board must fit beneath the ceiling")
         for *_, items, _ in out:
             for it in items:
                 if it.kind != "cord" and it.z < 3:

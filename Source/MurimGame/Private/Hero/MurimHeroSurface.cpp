@@ -2,6 +2,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConstants.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ObjectKey.h"
 
@@ -46,6 +47,10 @@ EMurimHeroSurface FMurimHeroSurface::Classify(const UPrimitiveComponent* Compone
 	if (Component->GetCollisionObjectType() == ECC_MurimDoorLeaf)
 	{
 		return EMurimHeroSurface::Door;
+	}
+	if (Component->ComponentHasTag(MurimSceneTags::ResidentBody))
+	{
+		return EMurimHeroSurface::Furniture;
 	}
 	const UStaticMeshComponent* MeshComponent = Cast<UStaticMeshComponent>(Component);
 	const UStaticMesh* Mesh = MeshComponent ? MeshComponent->GetStaticMesh() : nullptr;

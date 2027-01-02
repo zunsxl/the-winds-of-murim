@@ -174,8 +174,8 @@ def den_loft(q, r):
     q.p(R.stack(r, "Crate", 5), .6, -6.2, 0)
     q.one("Sack_Pile", -7.9, -5.6, 0, wall=False)
     q.p(R.heavy(r, ["Crate", "Barrel", "Jar_Lidded", "Sack_Full"], ["Jars_Shelf"]), -4.9, -6.2, 0)
-    q.one("Sail_Folded", 5.3, -2.2, 90, turn=0)
-    q.one("Sail_Bolt", 5.3, -.4, 90)
+    q.one("Sail_Folded", 5.3, -4.2, 90, turn=0)  # north of the tally office opening at -1.95
+    q.one("Sail_Bolt", -5.7, -6.2, 0)  # along the rear wall, out of the turn by the door
     q.above("Sail_Hung", -.4, -1.6, 2.9, 0, (-1.0, 1.0))
     q.above("Net_Hung", -2.5, 3.6, 2.85, 0, (-1.1, 0, 1.1))
     q.one("Rope_Coil_Heavy", -4.8, 1.6, 0, wall=False)
@@ -331,7 +331,8 @@ def cu_ledgers(q, r):
     q.one("Desk", -11.9, 6.95, 180, [("Ledger_Open", 0, 0, 0), ("Writing_Set", .4, 0, 0), ("Lamp_Oil", -.5, .1, 0)], role="desk")
     q.one("Stool_Square", -11.9, 5.75, 0, wall=False)
     q.one("Strongbox", -13.6, r.rect[1] + .78, 270)
-    q.hung("Tallies_Wall", -10.9, r.rect[1], 0)
+    # Over the strong-room lintel, clear of both open leaves and the people walking between them.
+    q.hung("Tallies_Wall", -11.35, r.rect[1], 0, 3.4)
     q.one("Lamp_Floor", -6.2, 5.3, 90, gap=.12)
 
 

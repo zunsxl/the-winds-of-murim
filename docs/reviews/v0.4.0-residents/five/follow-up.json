@@ -1,0 +1,366 @@
+{
+ "width": 388,
+ "height": 232,
+ "panels": [
+  {
+   "id": 3,
+   "view": "shoulder",
+   "light": "night",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "9d0222d724450e52b58ed4d2ab6e1dcb2f1adecb29e6f84c0fa3676a9a68e1dd",
+   "fromXY": [
+    808,
+    917
+   ],
+   "toXY": [
+    28,
+    148
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 3,
+   "view": "shoulder",
+   "light": "night",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "34f3cb6b60c3052cb25b5ce8d8a42f564636376213048cd97758325fd0fcba55",
+   "fromXY": [
+    808,
+    917
+   ],
+   "toXY": [
+    418,
+    148
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 4,
+   "view": "shoulder",
+   "light": "noon",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "e63685927701920914721d213f33aaeb22c51fe62dca22454516bbcfa1369c56",
+   "fromXY": [
+    938,
+    700
+   ],
+   "toXY": [
+    840,
+    148
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 4,
+   "view": "shoulder",
+   "light": "noon",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "2e895fd34d329515b6bf98bc2d05065b3261d5d728ff64b44a97d3e88c24e14c",
+   "fromXY": [
+    938,
+    700
+   ],
+   "toXY": [
+    1230,
+    148
+   ],
+   "sourceSideDeg": 12,
+   "level": 0
+  },
+  {
+   "id": 7,
+   "view": "shoulder",
+   "light": "night",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "252385a83757bf754d2a84bb0924efd98107b1ba5cba9ad24a7dc2a2c7eca559",
+   "fromXY": [
+    1081,
+    709
+   ],
+   "toXY": [
+    28,
+    445
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 7,
+   "view": "shoulder",
+   "light": "night",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "1062228309077dd971ff3ab7e812ce770f8530eafdcd4b8b060f911daceb097b",
+   "fromXY": [
+    1081,
+    709
+   ],
+   "toXY": [
+    418,
+    445
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 9,
+   "view": "figure",
+   "light": "night",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "c94416927952015c9b37d9855a8e3a6dba309e2f3e8610cbb3e22bbc082edf6b",
+   "fromXY": [
+    1086,
+    891
+   ],
+   "toXY": [
+    840,
+    445
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 9,
+   "view": "figure",
+   "light": "night",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "407c47fb03b0c3693f54f839a6075fb48e79f20063e54d98878f248d409bc4cc",
+   "fromXY": [
+    1086,
+    891
+   ],
+   "toXY": [
+    1230,
+    445
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 13,
+   "view": "shoulder",
+   "light": "noon",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "8746f896dbaf702177aa80b79abeee0b7be8512e0cbb2acb877d626673ca21be",
+   "fromXY": [
+    1050,
+    818
+   ],
+   "toXY": [
+    28,
+    742
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 13,
+   "view": "shoulder",
+   "light": "noon",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "108134e0046370ad8ba09497c85deb63c4d59557983a087fe20a79fba0d47fa2",
+   "fromXY": [
+    1050,
+    818
+   ],
+   "toXY": [
+    418,
+    742
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 14,
+   "view": "shoulder",
+   "light": "night",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "87be6344d9c37c19cdb2e0ba05dcc07f00689f92362ea14c5b3d8a622d9fff6b",
+   "fromXY": [
+    1139,
+    531
+   ],
+   "toXY": [
+    840,
+    742
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 14,
+   "view": "shoulder",
+   "light": "night",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "9de9d585ccf69b6ce95514763e78a20bb9239017ac4d7764b7a8df6387cb72be",
+   "fromXY": [
+    1139,
+    531
+   ],
+   "toXY": [
+    1230,
+    742
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 16,
+   "view": "figure",
+   "light": "noon",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "0b33aabbe8d596d716ad5d52a73c50b43812b3d71eb2aa5bdc3ab49cb0a7ba58",
+   "fromXY": [
+    1086,
+    417
+   ],
+   "toXY": [
+    28,
+    1039
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 16,
+   "view": "figure",
+   "light": "noon",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "4e5f61f84d32534f79c197d8b92f6bbb2cada8a65e23ac7eeedfdc40150b133e",
+   "fromXY": [
+    1086,
+    417
+   ],
+   "toXY": [
+    418,
+    1039
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 24,
+   "view": "shoulder",
+   "light": "night",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "a97d0099eff2fcce0646fa1ca7db00d92248e253da1e85d7f789a7c169020ea9",
+   "fromXY": [
+    738,
+    995
+   ],
+   "toXY": [
+    840,
+    1039
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 24,
+   "view": "shoulder",
+   "light": "night",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "7d5f43b28a44cf6dcb9677f61248dc861eadbc1b76881a38dc00711ad1853316",
+   "fromXY": [
+    738,
+    995
+   ],
+   "toXY": [
+    1230,
+    1039
+   ],
+   "sourceSideDeg": 0,
+   "level": 0
+  },
+  {
+   "id": 18,
+   "view": "lod820",
+   "light": "noon",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "10fee03ecef3e5b1d23cef96b9cfec5ffb5dd0c3578da25d3c7cf13b12c537e5",
+   "fromXY": [
+    1086,
+    649
+   ],
+   "toXY": [
+    28,
+    1336
+   ],
+   "sourceSideDeg": 25,
+   "level": 1
+  },
+  {
+   "id": 18,
+   "view": "lod820",
+   "light": "noon",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "80e8cb043743e91721286c91528dbb270151a6d3915b79eb905548d3135b849d",
+   "fromXY": [
+    1086,
+    649
+   ],
+   "toXY": [
+    418,
+    1336
+   ],
+   "sourceSideDeg": 0,
+   "level": 1
+  },
+  {
+   "id": 24,
+   "view": "lod820",
+   "light": "noon",
+   "source": "round-four",
+   "commit": "abd10cf61651833dee565966807262656b08d58b",
+   "sha256": "94d90d5bb5930f906e287bc3d2ab6f59035c0677c2fed06754228f4832b03a9c",
+   "fromXY": [
+    1086,
+    636
+   ],
+   "toXY": [
+    840,
+    1336
+   ],
+   "sourceSideDeg": -25,
+   "level": 1
+  },
+  {
+   "id": 24,
+   "view": "lod820",
+   "light": "noon",
+   "source": "captures",
+   "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+   "sha256": "56ea310529419fc16ccba28b5f98e0fdfa94cdb44d7afa022f106e09543de3b5",
+   "fromXY": [
+    1086,
+    636
+   ],
+   "toXY": [
+    1230,
+    1336
+   ],
+   "sourceSideDeg": -25,
+   "level": 1
+  }
+ ]
+}

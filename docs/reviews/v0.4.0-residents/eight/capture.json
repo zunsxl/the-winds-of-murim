@@ -1,0 +1,968 @@
+{
+ "schemaVersion": 1,
+ "reviewRevision": "20e141cd99fd33dc898538faa1a7c0f67d47e192",
+ "build": {
+  "commit": "20e141cd99fd33dc898538faa1a7c0f67d47e192",
+  "gameModuleSha256": "fc179b329b4b4584b1f4e099a0fb659b6d69336c1ee32ecb24231da518fea0cb",
+  "citySha256": "7b19388edd825d5345fc95e6e04f170bfa36e1181d43f670c9cfaba6557b727a",
+  "sharedSha256": "da64e6f17e1a38a6e743f9b4f96ba2d00d78efd52853cc0f4640b8c1e872369f"
+ },
+ "packetKeySha256": "aaa790530736ae55980e7aa5331290ec35baf54db56d6e6fe59fc0168aa210e0",
+ "frames": 736,
+ "runs": [
+  "23766fa7c8b94fcf8ced1c4cb708d89f",
+  "40c998db9ba2447e904f2e55441c06ce",
+  "8b0369f8bea54d8ab101a63d667ce9e2",
+  "9cba53a255104efd8ad8e30154c10198",
+  "fa5d6fc75da945788ede440286ba85f7"
+ ],
+ "blockedDistances": [
+  {
+   "id": 3,
+   "view": "left",
+   "why": "SM_BlackMarketDen_Shell stands in the way"
+  },
+  {
+   "id": 4,
+   "view": "right",
+   "why": "SM_BlackMarketDen_Shell stands in the way"
+  },
+  {
+   "id": 5,
+   "view": "lod1550",
+   "why": "SM_House_D2_03 stands in the way"
+  },
+  {
+   "id": 5,
+   "view": "lod1650",
+   "why": "SM_Leanto_Flax stands in the way"
+  },
+  {
+   "id": 5,
+   "view": "lod780",
+   "why": "SM_House_D2_03 stands in the way"
+  },
+  {
+   "id": 5,
+   "view": "lod820",
+   "why": "SM_House_D2_03 stands in the way"
+  },
+  {
+   "id": 7,
+   "view": "lod1550",
+   "why": "SM_House_D2_15 stands in the way"
+  },
+  {
+   "id": 7,
+   "view": "lod1650",
+   "why": "SM_House_D2_15 stands in the way"
+  },
+  {
+   "id": 7,
+   "view": "lod780",
+   "why": "SM_House_D2_15 stands in the way"
+  },
+  {
+   "id": 7,
+   "view": "lod820",
+   "why": "SM_House_D2_15 stands in the way"
+  },
+  {
+   "id": 8,
+   "view": "lod1550",
+   "why": "SM_House_D2_16 stands in the way"
+  },
+  {
+   "id": 8,
+   "view": "lod1650",
+   "why": "SM_House_D2_16 stands in the way"
+  },
+  {
+   "id": 8,
+   "view": "lod780",
+   "why": "SM_House_D2_16 stands in the way"
+  },
+  {
+   "id": 8,
+   "view": "lod820",
+   "why": "SM_House_D2_16 stands in the way"
+  },
+  {
+   "id": 9,
+   "view": "lod1550",
+   "why": "SM_House_D3_24 stands in the way"
+  },
+  {
+   "id": 9,
+   "view": "lod1650",
+   "why": "SM_House_D3_24 stands in the way"
+  },
+  {
+   "id": 9,
+   "view": "lod780",
+   "why": "SM_House_D3_24 stands in the way"
+  },
+  {
+   "id": 9,
+   "view": "lod820",
+   "why": "SM_House_D3_24 stands in the way"
+  },
+  {
+   "id": 10,
+   "view": "lod1550",
+   "why": "SM_CustomsHouse_Shell stands in the way"
+  },
+  {
+   "id": 10,
+   "view": "lod1650",
+   "why": "SM_CustomsHouse_Shell stands in the way"
+  },
+  {
+   "id": 12,
+   "view": "lod1550",
+   "why": "SM_House_D3_47 stands in the way"
+  },
+  {
+   "id": 12,
+   "view": "lod1650",
+   "why": "SM_House_D3_47 stands in the way"
+  },
+  {
+   "id": 12,
+   "view": "lod780",
+   "why": "SM_House_D3_47 stands in the way"
+  },
+  {
+   "id": 12,
+   "view": "lod820",
+   "why": "SM_House_D3_47 stands in the way"
+  },
+  {
+   "id": 13,
+   "view": "lod1550",
+   "why": "SM_GrandTeahouse_Interior stands in the way"
+  },
+  {
+   "id": 13,
+   "view": "lod1650",
+   "why": "SM_GrandTeahouse_Interior stands in the way"
+  },
+  {
+   "id": 22,
+   "view": "lod1550",
+   "why": "SM_HarborShrine_Shell stands in the way"
+  },
+  {
+   "id": 22,
+   "view": "lod1650",
+   "why": "SM_HarborShrine_Shell stands in the way"
+  },
+  {
+   "id": 24,
+   "view": "left",
+   "why": "SM_SignalTower_Shell stands in the way"
+  }
+ ],
+ "automaticPairs": [
+  {
+   "near": "epic/01_Porter/lod780__noon.png",
+   "far": "epic/01_Porter/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0132,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/01_Porter/lod1550__noon.png",
+   "far": "epic/01_Porter/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.3849,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/02_Pilot/lod780__noon.png",
+   "far": "epic/02_Pilot/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0526,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/02_Pilot/lod1550__noon.png",
+   "far": "epic/02_Pilot/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0367,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/03_Shipwright/lod1550__noon.png",
+   "far": "epic/03_Shipwright/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/03_Shipwright/lod2350__noon.png",
+   "far": "epic/03_Shipwright/lod2450__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/04_Runner/lod780__noon.png",
+   "far": "epic/04_Runner/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/04_Runner/lod1550__noon.png",
+   "far": "epic/04_Runner/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/06_FishSeller/lod780__noon.png",
+   "far": "epic/06_FishSeller/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/06_FishSeller/lod1550__noon.png",
+   "far": "epic/06_FishSeller/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/10_Scribe/lod780__noon.png",
+   "far": "epic/10_Scribe/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/11_Constable/lod780__noon.png",
+   "far": "epic/11_Constable/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/11_Constable/lod1550__noon.png",
+   "far": "epic/11_Constable/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/13_TeaHost/lod780__noon.png",
+   "far": "epic/13_TeaHost/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0032,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/14_LanternMaker/lod780__noon.png",
+   "far": "epic/14_LanternMaker/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/14_LanternMaker/lod1550__noon.png",
+   "far": "epic/14_LanternMaker/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/15_Instructor/lod780__noon.png",
+   "far": "epic/15_Instructor/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/15_Instructor/lod1550__noon.png",
+   "far": "epic/15_Instructor/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/16_Escort/lod780__noon.png",
+   "far": "epic/16_Escort/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/16_Escort/lod1550__noon.png",
+   "far": "epic/16_Escort/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/17_Orchard/lod780__noon.png",
+   "far": "epic/17_Orchard/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/17_Orchard/lod1550__noon.png",
+   "far": "epic/17_Orchard/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/18_Weaver/lod780__noon.png",
+   "far": "epic/18_Weaver/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/18_Weaver/lod1550__noon.png",
+   "far": "epic/18_Weaver/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/19_Mender/lod780__noon.png",
+   "far": "epic/19_Mender/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/19_Mender/lod1550__noon.png",
+   "far": "epic/19_Mender/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/20_WaterCarrier/lod780__noon.png",
+   "far": "epic/20_WaterCarrier/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/20_WaterCarrier/lod1550__noon.png",
+   "far": "epic/20_WaterCarrier/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/21_Florist/lod780__noon.png",
+   "far": "epic/21_Florist/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/21_Florist/lod1550__noon.png",
+   "far": "epic/21_Florist/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/22_Attendant/lod780__noon.png",
+   "far": "epic/22_Attendant/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0582,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/23_SignalKeeper/lod780__noon.png",
+   "far": "epic/23_SignalKeeper/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/23_SignalKeeper/lod1550__noon.png",
+   "far": "epic/23_SignalKeeper/lod1650__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  },
+  {
+   "near": "epic/24_Watchman/lod780__noon.png",
+   "far": "epic/24_Watchman/lod820__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": "epic/24_Watchman/lod3100__noon.png",
+   "far": "epic/24_Watchman/lod3300__noon.png",
+   "sameRun": true,
+   "evDifference": 0.0,
+   "levels": [
+    1,
+    2
+   ]
+  }
+ ],
+ "people": [
+  {
+   "id": 1,
+   "aliases": [
+    "D06",
+    "R11"
+   ],
+   "sheets": {
+    "01-front.png": "850a607228d42f3c12ab797de80c943bc32fd37499798ffa68c6dc4f4044d76a",
+    "02-one-side.png": "14e3d5898b9bc8a1793f84ff76d38eda63ea70476b86f24ebb22ecb4124a383c",
+    "03-other-side.png": "1da1b69e2c41a931a0d66b89ac1fa181386ce92c8852af213bb6d466bb3b2df7",
+    "04-figure.png": "f7256c19122a4c23a467861aaeb391b8229d41b98fbefc7e5e98529c22e497f4",
+    "05-low-and-closed.png": "923f2e14d01688721c326dc65d68191bf10e9d158539183ee30a790701336ff6",
+    "06-distance.png": "7f84d43995afd7f87fa0a260f6ddb01fbecde79dfefb5bc4129992babf0300e8",
+    "07-levels.png": "9324ca7d3f46a5bfbf033b8ee6a9306fde0495d1c38bcdd781a8c7f97b1c2cea",
+    "08-face.png": "f8d69cb81b879fae73496e53cd16facc5bf855280aa4b787d5edc1f049b1e010",
+    "09-low-face.png": "7c519b109544405cb35e47502c10c0ea90285f91fd9be781fb23d2e9c57248e8",
+    "10-eyes.png": "caf25bbf6993385a0b9f70d2c60f6c409c93c90c763de99d20c1937403643194"
+   }
+  },
+  {
+   "id": 2,
+   "aliases": [
+    "D24",
+    "R15"
+   ],
+   "sheets": {
+    "01-front.png": "bf282b557afa2f35bb1a6daddea8631a4a7135a4c0145a0d817a903307e3afff",
+    "02-one-side.png": "820400a286fd45053c156228ad5ee2644832409906c14e116630f90513995526",
+    "03-other-side.png": "761de1630cdc8bbb2ec3de1b2f65e24b5d5f85f7901960f33611f17422dd4212",
+    "04-figure.png": "0e1b28811499960a215e26622be91347fd8c124e4d42c6d322a95ac194cd6435",
+    "05-low-and-closed.png": "2e754d69cee56d6d2546defe564c497048245100c421c2291e6e18fc077271d3",
+    "06-distance.png": "0bf9af8ac49ca7511cf2f1d46e9c224a8fbcb181160d6f8616dcdcfb07efa003",
+    "07-levels.png": "c7781c98ccd6be90012ae81252d53620b26bb2f65f2c74c86ad27e02ff824d88",
+    "08-face.png": "50d166419743dae8a00250c86ba1b9d7ec7e175af39944a614b1c9b146c349ae",
+    "09-low-face.png": "279646d47e939ddb075ac3aaa6f310e0b9e209baa60bcb0185e3495eb4d6bc47",
+    "10-eyes.png": "ef1d6ef2f2b1b36544bcdc9fb500fb16ffa701bd4d3d66fb1153967a5227615f"
+   }
+  },
+  {
+   "id": 3,
+   "aliases": [
+    "D01",
+    "R23"
+   ],
+   "sheets": {
+    "01-front.png": "63b3adc30fd2e1d663d3b64ddab6c3f13437dd7c0f6c4c1585160f5ba7967787",
+    "03-other-side.png": "3b1b4e0283fd46a21848063d928735f025383ef39fcc449935b4dc86e7e9a4a4",
+    "04-figure.png": "f5cdadd3853be754e871025c082324fec0c0d45a0a0c8707555028aa9deb51ff",
+    "05-low-and-closed.png": "8a854122b46c9c3c54b67d163fa2a7acfd1b01c46754246e43dee72a79b2222a",
+    "06-distance.png": "ee38ae7495ea1f29ae0ab1a356ca3bb9261b37a1b28de26c8774bdffd69c220d",
+    "07-levels.png": "bdc0881c84aa0c5d63a6330f6d981405bf070e7ee1321a31395081926ca4e0ab",
+    "08-face.png": "3f39be7bb49d6cb86a586816c769988328a6da9422fd96210791ebbe1694b408",
+    "09-low-face.png": "dec27a76a417ba6d8f61a108592de3bd5318df3ef5f1b95b0dc53b233f20fa93",
+    "10-eyes.png": "20aa3d178b4768ba8ff18ee744cdc797bb47906af76e1e6918e67949f5af8163"
+   }
+  },
+  {
+   "id": 4,
+   "aliases": [
+    "D17",
+    "R09"
+   ],
+   "sheets": {
+    "01-front.png": "9a0a1628a5e8a852ad50afb0c7ee433b4461816aeab625e937bb4cc502df5486",
+    "02-one-side.png": "0fa04be5412283bd442bc4f3559d1d54c72e14cae61ee15140065cb686308336",
+    "04-figure.png": "710ae73b5d7788342220d5ee4a00e6b2c41d5ae372d69ace743f26d7ae44a37d",
+    "05-low-and-closed.png": "af132356b7c1efdf358e40783a909af5612b85578d4c13649f54ba0d3d90d232",
+    "06-distance.png": "afa96f0d616b6ae40ea7ef4cbf11e4e5b9e19a49729b59c85ab5cab2be284869",
+    "07-levels.png": "bd795f3fd1fc6c537de81ba878c7fff91d54ed041cd334c80a763ee021a7300e",
+    "08-face.png": "4ff88ffd263524f16bbc13a0f2f4c148ba28ef026aefe3e1914d3d4bbf69f1af",
+    "09-low-face.png": "734a03f119d755d15b4a6838cb28f3f26985d44f0a50df7af8d37cdaf27c1729",
+    "10-eyes.png": "a9c42c780b471a57c2af1fc54da10d0f773785d66ddf33b6ca374e890acc92de"
+   }
+  },
+  {
+   "id": 5,
+   "aliases": [
+    "D03",
+    "R20"
+   ],
+   "sheets": {
+    "01-front.png": "21d9b044412f7d750f89127ed02dcf86f63491e959f4f9932a5a04e098db948e",
+    "02-one-side.png": "2e16d62ca7724f65245b93d2e618a49372d7ba3ca8db0fc2a5bf1cc1ced883c0",
+    "03-other-side.png": "cacdd1daa852a756693032976856eebebff50eb10cc1c1756e2658858442cc9b",
+    "04-figure.png": "4e0efc1e564f0722578f6416767d9e061d21f4480494d5daa621a52259ce8a07",
+    "05-low-and-closed.png": "ee4d150fa3d777270c7a7c2b0474ccb7f25fac731ba6ee740756f61c7fa0d4ab",
+    "07-levels.png": "47a9733b31eb9ab88a2d3305edfa45e334e4a574968801417e19c85dfcf1fc98",
+    "08-face.png": "7086548bbd3d986cea3a897686c4f0e22950b9f43e1526ebeb2c57f210faf33e",
+    "09-low-face.png": "01e8733f1cc425a4e2721c0fee0e3740475246e193216e36a3a2bbe965413e59",
+    "10-eyes.png": "d47601632f75e42ced8648d78744c2247ef9d9cae3b92f1d89de2bab7a0aefb8"
+   }
+  },
+  {
+   "id": 6,
+   "aliases": [
+    "D21",
+    "R19"
+   ],
+   "sheets": {
+    "01-front.png": "7d870820b9275f8e28d8fb143a15b567f270a5d641466281d4f0fa903d692c55",
+    "02-one-side.png": "ad70ce541edc4e2ae73f280b2dff20b7aeef70c881d767fb20ee4ef996c86ef5",
+    "03-other-side.png": "a0241ca67754c7ebf0ace85f106c8b1a33afd97b6bde21a069ecb7684316c5f4",
+    "04-figure.png": "8904535ea11c9bc73ef24f17e230fbb60f34737dd0f827b674edf618d808a064",
+    "05-low-and-closed.png": "82f2aafee33db51bbcb8e10b65eef1777d6ee74cb1ed1acf653b8300f26e2725",
+    "06-distance.png": "d4619cfb88de691f4f7689d508cea70db1df620634d89f038df41771011957fa",
+    "07-levels.png": "f9d71ba4b917fec4ef4ba7263f7b6c67187ff24b56e32e06f6ee822d7ea5b4fd",
+    "08-face.png": "47dfd031695f7067dc7e708ba00d1b7403b3efccf90eaf64349cef333096afd7",
+    "09-low-face.png": "09915ea80248d1cad8607fef879d9e8c9ab91b05a006302e418d404142d38b1c",
+    "10-eyes.png": "ace4eca9a388d6d9680cbe8ed55e669723ec120e01de17dbf9a8c847488751d1"
+   }
+  },
+  {
+   "id": 7,
+   "aliases": [
+    "D08",
+    "R16"
+   ],
+   "sheets": {
+    "01-front.png": "c74a87e63cde1f762dd0984c567746a9eee956e6de972496f53f5da29920a8d7",
+    "02-one-side.png": "e2ac30f4a27afda1806b73da4daa7565e53fae0618f788fe35817c65c66d654c",
+    "03-other-side.png": "875969f10c56c6df7eff6b5aaaadd16ff9d399f7721bd240f7334303f1ade781",
+    "04-figure.png": "9ac2cc98433702858316e96fb74f300e831df5ced7d7657029d82be745add595",
+    "05-low-and-closed.png": "19e1c25333cdab43a4cf024e4f75f97ecbb5dc2292404336a158b7008d80da5b",
+    "07-levels.png": "9d1db73c8cc80e8b3762d9191a6e5c03d830827d560dcd3ace44b0541c105882",
+    "08-face.png": "f3ab7dbf9064bfd02846832fe5549ae32ae080263735eda3f7084a88748e8f23",
+    "09-low-face.png": "2c33bd8bd29fd5d4aee53803cac5cdff0919786a3d8e5d192f2a0579735407d9",
+    "10-eyes.png": "442be0d027b05887b9b61de537e9b3a28eaeed355343e843a456dc906f048491"
+   }
+  },
+  {
+   "id": 8,
+   "aliases": [
+    "D05",
+    "R04"
+   ],
+   "sheets": {
+    "01-front.png": "34acda64684c0e024d2c1f22838f2d4bf2dd6e7806b2d5903cbb259a7be80885",
+    "02-one-side.png": "6a6c6db187fcd0f67e513c7b91698472b30fd4b4270276de0668165da4df7ceb",
+    "03-other-side.png": "a7e95c50f107bab03731009df1f0a0390db4f34ba98daed7288a1702391d0cff",
+    "04-figure.png": "271b427aa3e67f816b83684461f33fbd6a7ccefab15efa098e3dd61744e65ed7",
+    "05-low-and-closed.png": "4a6ffc75e1876e5bb236fed8cd72a360299cde8df2bfa3b86fc6801d10dcf607",
+    "07-levels.png": "43bd8de5ad4760593fe9f6abf40361b5cecb1652f0ec3f8bd863093c686ba606",
+    "08-face.png": "5cbd1e1a61364fd1d4d21edff043ee00b8863dee3bbc05d523ea3871eb3f4ab5",
+    "09-low-face.png": "9db5ba95c2fe93459fa1948451a80c9f7e67d86b1f30799d13ea62108a6149df",
+    "10-eyes.png": "3ef6dd6beada3d1111aedc53bafca22323efeaedf9b56eaf828848add78f4f04"
+   }
+  },
+  {
+   "id": 9,
+   "aliases": [
+    "D18",
+    "R14"
+   ],
+   "sheets": {
+    "01-front.png": "e6ac90ede2e120e5fe2cd37497946c176326e4a27f9dae581521bf35ced2535a",
+    "02-one-side.png": "9f84bdc28947853bdce796d50076357df8a8b587779b56f1d66101067c7b0847",
+    "03-other-side.png": "cd82567193ccbee3b672c0386c45c227b932c8297d85d2b3f34566de4e5f0903",
+    "04-figure.png": "61742c1fd473f06b1215e69884c371d1ff75654aa024f393749dba22f81429af",
+    "05-low-and-closed.png": "f8bfe36e98146dbad19b2f461cde4f1e0052d54078339377a143db4799f069da",
+    "07-levels.png": "a2abd498011aec601e16bbc87d01646d8fd63f447dae4586e0e23dc3162e1753",
+    "08-face.png": "b256d9768a9e15bc8971fceb9b0cf75b93913890031d41ccc29f13f4bf597b47",
+    "09-low-face.png": "a0dedc54f52dae701fd6139ffcab53eadbd80e29e7185856514be6fe8a202259",
+    "10-eyes.png": "278d7743d593c940169564b3aa8bf5bbd705748330e003637d073ffe8397fe1a"
+   }
+  },
+  {
+   "id": 10,
+   "aliases": [
+    "D23",
+    "R21"
+   ],
+   "sheets": {
+    "01-front.png": "dc742aba005532f7fc260d88ed8caaec8448e57053acf4baf2435f75a5403bf0",
+    "02-one-side.png": "2fcc14b86b894bbcc92eaa4e72a405959f890cbdfee7811e5cd512e59a98f8d2",
+    "03-other-side.png": "691350fc16e656edbdf83f8b836e957f3fdb904656ac76c6ce60a55413beb699",
+    "04-figure.png": "37b5790693529f081be8bba041a949dcaac09603181c578d38d1a067d24c232d",
+    "05-low-and-closed.png": "e5025a7e3aea52034eb17ccc1f32fc025c2fc1834be2bc1b6b91408a476d2435",
+    "06-distance.png": "f95e2768c41fd0be44ac73f4d68076249264f02d4ead1b9ae54bb7d73e9fd2a3",
+    "07-levels.png": "d8c9d8b6f0ee68a0bc76efb7fe12a17481fc0e8cd33f7224a084226165041a2b",
+    "08-face.png": "0dfe58f89bbf586151f01a6f4d49ed0d9917fe6960edfd91598e473561c0761e",
+    "09-low-face.png": "599020ac178eb628389bd169cdcbd8ad84c06a838d8e0fbd00f84590e9ca2a94",
+    "10-eyes.png": "639ee58baaf36719ee8dc41e696d37fa5e917740bd8ea6075af47e07fe3cb770"
+   }
+  },
+  {
+   "id": 11,
+   "aliases": [
+    "D16",
+    "R03"
+   ],
+   "sheets": {
+    "01-front.png": "74c4cd6e5163db16d296953752caff69e5a1761a8d7892f7f73a257ed0ba06cc",
+    "02-one-side.png": "edc8c3f8e79ca02e95d6ab3b7b275a31c6c03b1fe8bb6a4c148ad3d2dff82344",
+    "03-other-side.png": "71cc47c98d8b1d1727d689b1c7c74f19ddab3627bedb4f6c8c9add715481486f",
+    "04-figure.png": "0208c584ebb4ed6bdfe11e82e89f717cde57ae764670dd905e73c6c23f27bc80",
+    "05-low-and-closed.png": "0161b1e5fefbec64fe414f0abfac28a421106c7b178e227249bbd9c7d72931a4",
+    "06-distance.png": "8b262f2299effc8f4b38b41480f8b695ede255cf1594a37e698807381f712b85",
+    "07-levels.png": "1b9022f8c3566879f3ffff5ea9466a5c69624011afab89cf0dd6bf3a8755326f",
+    "08-face.png": "8ae15a432c1fb360790640efdf2d25db1ebb18300ae2514bc5d5890c91038636",
+    "09-low-face.png": "251d79d64b9cf34d3baf5d0f2218bb24db1aa6754944f5f0b1a12a3c9f2ef12b",
+    "10-eyes.png": "a2e0779eee02f1d184bd47e9ac2bd3df6d2853eef49901fa618d7442a42d3a01"
+   }
+  },
+  {
+   "id": 12,
+   "aliases": [
+    "D09",
+    "R13"
+   ],
+   "sheets": {
+    "01-front.png": "af6cbe30b4af1adeee46eb9e0e955864b2b09795700de11e74b6597bac1b4626",
+    "02-one-side.png": "07cb9aca06231e88bc83efcfdbb8b9f395571621e9e638b9d72fc9684f887757",
+    "03-other-side.png": "cde9d8b81548751edfb923fe43ba165c5a36013c3ca80af19dfe205d12926a7b",
+    "04-figure.png": "94d3e6228807569a2601361e8362b4d46718b20f5f2e89bd7b2860540e7a61b0",
+    "05-low-and-closed.png": "fcda9ba3e3e4dd6550a567cdd876bf9d87f220512f53fb0f953671a945e6da07",
+    "07-levels.png": "47ccb08be18f6a5b02869986fa4447aad8e67a2bbf8cda0756971bf10357f9df",
+    "08-face.png": "32af2fa092e1c3a261a14677e8300e93b06ff5745a38d86d2ca93446e576f164",
+    "09-low-face.png": "855412c2e7b2ca156c9ebe097b179359b94bd6a92553386d0168238629f5e61a",
+    "10-eyes.png": "318c7addbe8ef648e828bfeb74fcb80133d9c9eedab9ca3a9303535031a5d0c2"
+   }
+  },
+  {
+   "id": 13,
+   "aliases": [
+    "D19",
+    "R18"
+   ],
+   "sheets": {
+    "01-front.png": "0bbe477f6bbb51da0bec516a64ea191d32a811959ffdd7351e68993e166f8497",
+    "02-one-side.png": "c1c1a14bc594a89b8b7c253b6ca15f737602fc45a951173033ee709f1a7b6807",
+    "03-other-side.png": "d74870880f2133f4a6faf88ab57826943ffbb064d72969639196af212aaa2d04",
+    "04-figure.png": "ef1e15d3e5b1bebffad59f339a63857717a68a902605a19b2e86d2e5a0558075",
+    "05-low-and-closed.png": "f4d6deff3f10484771bce44b125a0b56b74451d1dbf00eb7970e60207f4ed805",
+    "06-distance.png": "56c15f9176e2e614d21ac077e92adc1dea30d1ec9869334d4248b11b6f2d41a4",
+    "07-levels.png": "7f4ef737abb8124d4e255fc797c0847ad2788cfff5d890e4c36ce38e574e5059",
+    "08-face.png": "5550132aad875af363689beabd7dcd3da26b4cc357edd1354918975892b250b5",
+    "09-low-face.png": "7e7d7e52d34513b57a7f767afe984843e9e8f0f71e40a5042ca07fc9af751f4e",
+    "10-eyes.png": "a6f20e68fa1a4b7ea5c6a594ca414309ae3a8db9eecbed5639e0957dff3cc917"
+   }
+  },
+  {
+   "id": 14,
+   "aliases": [
+    "D15",
+    "R01"
+   ],
+   "sheets": {
+    "01-front.png": "b5011e8b63eb690118ce66f28ee064f931e826e38d290d6fbcf696ddb8055689",
+    "02-one-side.png": "dd204ea8d88c2d92e4f92ddf8d0894b67a05b051267458638d39f136bbffe34f",
+    "03-other-side.png": "6671253fb774daabcc2ccd5ec62e376c4c466a83f34452cf53607dae5c6bea99",
+    "04-figure.png": "56e806e88adf15b2dc6f81841853f198cab921f7c966ef3d9d79bb36d4aa81df",
+    "05-low-and-closed.png": "852e12204b11ad58204a1656f4650340f1331722fcf056e21d5f9725855ce345",
+    "06-distance.png": "5073054a5601197ec1807cfa579e25a311e394079402f3d9b1d1025126b866cf",
+    "07-levels.png": "1317c6dab3dc281e62e3cd2a2b81d2f40d9a18ba7caebce6f149766bc9263294",
+    "08-face.png": "54d83dd97f00fe5f60ca7b1b6a0842ef69922820e4af730f46b1e7ba1531d990",
+    "09-low-face.png": "2d010af976797874310d3b845eca34a79ad2ff4184892cb351ea6a8288e8ec63",
+    "10-eyes.png": "e81bf575c15cd27d18bc7dc1e5e7f3777d739a4aa292d738807936b3765efc3f"
+   }
+  },
+  {
+   "id": 15,
+   "aliases": [
+    "D11",
+    "R02"
+   ],
+   "sheets": {
+    "01-front.png": "58e9b2ca30b973f37773eeb25445b0254717abebf515cf0bdb596abe9a9247da",
+    "02-one-side.png": "d93bca33fdd8d5426c360d0610115c759d3bbd6f0caa3d8cf50ddd34b5d4f980",
+    "03-other-side.png": "3b5890adaca6b30aefc1a46ad70068f50d76fe6a90b28e7b141305c1fb0d5415",
+    "04-figure.png": "4ffcbcf865cef3900c7e2ecd6424e49efa0d7b85b2e983dc60b965faa6e58ffc",
+    "05-low-and-closed.png": "2c56ad84bebf3ece6d3481820ae56e77ee8787799cdfe7e12f546c52bcec17eb",
+    "06-distance.png": "a17b16af542e1d623e2a4c62ea253154a1dd742af6823c328d038b5c3841a822",
+    "07-levels.png": "99b6ad0ded89efe893be6dcadf2460250496e7e2d5c97dc3caa667b552bf129a",
+    "08-face.png": "991755955cda4667dd8d5a5dfc2a4beacd06d3498268b7085cbc70c16d7293cb",
+    "09-low-face.png": "eef8d1529136616144dce768af92a9d783c02bfaadec92d9d35f37aade91e1a9",
+    "10-eyes.png": "e558d6881c31d1b7e317976e286a33c79b14ba38d6972245b69c2153e1e8a5f4"
+   }
+  },
+  {
+   "id": 16,
+   "aliases": [
+    "D04",
+    "R07"
+   ],
+   "sheets": {
+    "01-front.png": "9e9d2dcd3a0eecc8f1406eb8fa9715c6eaa69c1198974a19161515a596d33139",
+    "02-one-side.png": "a615aec0a6cca86cc6c5dab568fb6f5edd1943775f020c6052b231686a8b217c",
+    "03-other-side.png": "03d876d826ba541eefda0e8326c1070d16a37c8271330755f73c7b28d6a90e3f",
+    "04-figure.png": "ad1d274b7f67a8621efc1c90db06c1be64dde54ced2930b0766625b91479d35f",
+    "05-low-and-closed.png": "30f028ecbe7ff2a6ec922953fde42f7f4efc3da6cb4e4b0d55dbdb5ace1ca379",
+    "06-distance.png": "dfb75881b6e056027976a4e34f44d55c48dbb2eee7722283d589748f78388d83",
+    "07-levels.png": "be55f9e38ad29173cd7a5340b3bf7d613da4a9ba929202a2d83b48e214b2f20b",
+    "08-face.png": "45fb4c85a1f61841fa98d18a3b6a43b6da09c9f3cd2180f04997c07c64d12b27",
+    "09-low-face.png": "a3ef8143e05ce045a1399c745f775093feaca3e367f179cbdc7fe7ba66b579fa",
+    "10-eyes.png": "659c5a59183d53aa92a4c567fe6d8fcaf7eee4cb2bdbc490561ca4d34627e7e6"
+   }
+  },
+  {
+   "id": 17,
+   "aliases": [
+    "D12",
+    "R10"
+   ],
+   "sheets": {
+    "01-front.png": "908aec91e1332c498b67d50d9063a0a29d1d3c78192aadf64aa203645826ec80",
+    "02-one-side.png": "2e80068b412988a1a7ea460878e4e31aee474452464ad5fd21081d534131aee1",
+    "03-other-side.png": "7bf4e4882bd6d74cdc91e4e9c4d399377dbe9cb23370332e4db1eb4c397c65db",
+    "04-figure.png": "2c3875aedf4e0ace212906aea2d689f5c61f217f26928770b9ff8fcc372d78dd",
+    "05-low-and-closed.png": "de80c062b29ca2a157654299e9404ec919f04172ce4d5fba64434834f4677c2a",
+    "06-distance.png": "6c385e03ae44299366abfbdf0a5bb5b3686b736a7c3c4c8e9d8be7d6f125e4d6",
+    "07-levels.png": "d433b3c95636137e9bb3f9a77f17434c3a09647c3bfa0147c8456460de0e7467",
+    "08-face.png": "0046d83df45c989a656682c7fe7f5415a343c3ff5b9f341707763385a26ceb88",
+    "09-low-face.png": "6029612ea4056f9ae3768bc29ff75ee58128f3fea4a887f06d1ff2c1fac80c82",
+    "10-eyes.png": "cc4cd060377e2854a8b27b91d56751cca29e74b2c83e9e0e3f25e88dded5f103"
+   }
+  },
+  {
+   "id": 18,
+   "aliases": [
+    "D02",
+    "R12"
+   ],
+   "sheets": {
+    "01-front.png": "5ce153604387db6fc04b25ccc95b178eb0b50db888bb1f1551fa9b7ab770bf5e",
+    "02-one-side.png": "e44725b44da70434f5b748a9b571e3ac5b5f7f9487f2c9c698c5378a36b5152a",
+    "03-other-side.png": "72432c2b5f5bc6e620a10487af0c284f672e7d1a483610f12aeb844dc2867d3b",
+    "04-figure.png": "b51fd5a23610dd90ff456606df1fbea62de1319dbda6c5ff757c330b4f6dc489",
+    "05-low-and-closed.png": "099df233063743c5e6fc39e1f860cae0ed8bc40519d6b9676f9deaca77b2c522",
+    "06-distance.png": "8c88556a54a3e6acff606fef7833bd874a01e689dda613973bfbe4148703828d",
+    "07-levels.png": "a13f9394bff36aa8e6bda28835ee795902a0d57560d715c2ac3a413c0ffde521",
+    "08-face.png": "791808884778739485c6d1ed1e9c0b50c55478d5304eceb3b0678ee1c6f26b6b",
+    "09-low-face.png": "17bee10f6a8715addce87ab2e5cf03bacd26cd4db9bb6c486c0ace0e54a11a71",
+    "10-eyes.png": "8714c336e109ca10ddc720ae522ffd8eb2412c9589ed6069a9750fd6508503e2"
+   }
+  },
+  {
+   "id": 19,
+   "aliases": [
+    "D14",
+    "R06"
+   ],
+   "sheets": {
+    "01-front.png": "118dbf618b0b1bb3ab89f5daad1c845952c6617b2581d1fa5d441092fe93a3c9",
+    "02-one-side.png": "33e8137ea2c1a1659d6b29d3501bc50431745f330fa5f124048bfcaa5b3bde45",
+    "03-other-side.png": "41dc088f36d8d76103d6aa5aac8691c8590ae4afc152a0288ad3d10dac69ca1b",
+    "04-figure.png": "db894e46e500a2be596f1b66c9953c356e89fe71bf0d15370fbfdf26074a3cf3",
+    "05-low-and-closed.png": "b469080d45621b44153b68360a9c9b248ad9dded6c15b96305e755cc8a65c30c",
+    "06-distance.png": "e25fd04b8d77c250d940711b9d29f4b3c26eb6ca8714ec6a1e9532a8f83eb4c8",
+    "07-levels.png": "ad867b4a5b07165f60d4a0892520cfa6ed355a3327a052adcc2226e0e61b76d5",
+    "08-face.png": "f6e343660be8ee4e47a8f3333c5d3a7ae12ece48d8acd9e977c26fd9af60dda8",
+    "09-low-face.png": "1b72b958423543a377e75562369d7122cb4d28b987dc4a76eb90e86fe838ecef",
+    "10-eyes.png": "25fe23a83f6f4804782d5bcd1956853ba02ca447385d7d6edc7d15d21010daba"
+   }
+  },
+  {
+   "id": 20,
+   "aliases": [
+    "D07",
+    "R05"
+   ],
+   "sheets": {
+    "01-front.png": "2cf5c677bd534d9ad741ae2e757e08a9da71d5ea3c92cf38e435250640a25cec",
+    "02-one-side.png": "1233a0b2ca897f215d9130a3e42bb10919ee7a58dba35d6a085e6c5eb3a6fc98",
+    "03-other-side.png": "47e8ef225c3bb5c8bde7dd687d08017426b96ff763821f3c85c85ac730ebd721",
+    "04-figure.png": "5d76ef8d623d588cda4ae825dd38721c7c3a177d7b65c130c7dc3e9ce6e9171a",
+    "05-low-and-closed.png": "d1a4e83b07832d0130074a82f90a0ab6534134fbf3a70599473d3e8a3be72641",
+    "06-distance.png": "f12bd384656b34b76f1e24bcf1773481d84dd25132bc0418aff551944ca2331d",
+    "07-levels.png": "422b69ea4ebaf454f7e3bf05f9f3e0bd19d9e52241914cefe0a0089053eba87d",
+    "08-face.png": "4c4ec94a1895f128c1036e5eb5a5a6d6b939d89ff0e75a562cca9c409b47ec90",
+    "09-low-face.png": "00a7443a7d6ec558e8bd3332257159a82f2b73bb8eb8760e06b69363df0429f4",
+    "10-eyes.png": "8b1df1d135aa53476dc87f183187d53eecca7a8b1b618f3fefe0c0988821a537"
+   }
+  },
+  {
+   "id": 21,
+   "aliases": [
+    "D13",
+    "R24"
+   ],
+   "sheets": {
+    "01-front.png": "f77656f0c058afdabcff80881bb1cf6dfbc25cbbc12be4c99c7b350d82ed00ac",
+    "02-one-side.png": "8e3a457ab392bdae4b7404a3cfa0529330f8625395901a78f720a6b9e1fbcae5",
+    "03-other-side.png": "9688820f7e8c2f4e67b7256df26c363b36e9ca4fa5ceb830bb2787930990fd75",
+    "04-figure.png": "c30f8a4ff82decae7aa01cdae897dee29c87f5fa025f0fb6f51a61df140a9a94",
+    "05-low-and-closed.png": "cdf3e5a0d8a436eae7ed46869855fcec86a7eeca6ce808e8af390e33eed3b31f",
+    "06-distance.png": "712194e1ebdd2f04939159a8a58e52cdd4966d973f47a1a77c663f82c72baf31",
+    "07-levels.png": "a22474617656732427e2c33e3fcfc1952bfbf9fcbc46f273dc2cf8b5e2d5abcb",
+    "08-face.png": "3b78d64ff78b92ad5bfdc2c86ef1c8192945b735db36884a04197954543b8c21",
+    "09-low-face.png": "2629fea35f6d16ef770d3775a3e678a59f2646e829dde410f4f650dbe3e4250a",
+    "10-eyes.png": "ad6a2a7e7cbf3a2e9ed67e5af43e86ec6734ebb1bcb0592ef26a47f6470d1b5b"
+   }
+  },
+  {
+   "id": 22,
+   "aliases": [
+    "D10",
+    "R08"
+   ],
+   "sheets": {
+    "01-front.png": "ced68c6dac4c00bbff4ea62c2db48ad718ce4b0c1ec7aafc33f5875990dcac45",
+    "02-one-side.png": "2f86fbe87ae8f27f0b99731e61900059ab99b3444dabc197b23533eb7b3c9cc3",
+    "03-other-side.png": "2154e6fa4a1a0627f342cef1b7741f72557c4b5d80f623e26f35b43dd65c1b1a",
+    "04-figure.png": "4c1da70015c74ca75e5af664e2fd9b7a390b441630ff0433d2797ae5268f693b",
+    "05-low-and-closed.png": "f4f7646dddf49fe4eaf4491639a6a4223dc4d1176cb6e2b1a0c84d2f08a27784",
+    "06-distance.png": "c7d0b326a122785d218c47828594a81ec0724e5f96aad6c0076a947cd2b88dea",
+    "07-levels.png": "f99e0f846f05a0fad484df3e79ed3b5eed6ac653e9a70b4c09ea2675c82ddea8",
+    "08-face.png": "f882305ff06a11525e9950341f90a64f486a3270809bfb2a9739005af3006d0a",
+    "09-low-face.png": "996a20b98125ed594896cf336dd2203da1418a87764dfbe772ef32d523c0b052",
+    "10-eyes.png": "ec20b6e46b19eebf08537176771234316567e70da857cc9c681949fffb8beed7"
+   }
+  },
+  {
+   "id": 23,
+   "aliases": [
+    "D22",
+    "R22"
+   ],
+   "sheets": {
+    "01-front.png": "31cc031ee09d6c56bb8298df35a6090f836cf708348e0deb7b8f317ae6760fba",
+    "02-one-side.png": "820a36c836387c8f5ae1605e5447ee13c1db445f941aae2615e53d0865e71862",
+    "03-other-side.png": "2f92221ff8edfcdbf0205891fb198e8f3ede71c3b1eb6bb8533735511c5976c6",
+    "04-figure.png": "437f57b3663e343e83f30aefcc97c20f1d73301e7ca9459f5876ed2169d81866",
+    "05-low-and-closed.png": "90533506b0d77bfd87415777659ed212e5aeb0118954025d5d3acebd467d8256",
+    "06-distance.png": "a11726469e5e4938ed25d9531c7fa89007b8734f3f2e8931da0781feb5229789",
+    "07-levels.png": "ab8fc811ecbb342ed57e57754284fdf49808c6f02ab0745a7e73a56ae3a1fcc2",
+    "08-face.png": "685ce89257f4e0edecc026fd27a8c555a270f50bee2efa6a9a7f193cdfb07804",
+    "09-low-face.png": "29909faedc18b733c81728a10db99ec89bfec2c6ef62576cc0843ab660c7df16",
+    "10-eyes.png": "b2f71b1f2e4a7e65a7203641ef162f2f517d2cf0d0ea9417186f3ef48d00b4fd"
+   }
+  },
+  {
+   "id": 24,
+   "aliases": [
+    "D20",
+    "R17"
+   ],
+   "sheets": {
+    "01-front.png": "6355d3590a410b5b55784823468e6c32e53fa296ed4d4dc88b89ec91fad4d3c7",
+    "03-other-side.png": "d57eb2b139d294f611366dfdb6a2bca59d19011865771576f7fd2b136b22e1c4",
+    "04-figure.png": "52dc399dd1cc1fb28575d602542bebf567059226f95d21039001224eb7bb2bd5",
+    "05-low-and-closed.png": "2597fc428bf1f8f576218817e8795fa14053e03adf76531617a8f32a1c9cc85d",
+    "06-distance.png": "891485f197323965f036f7397310a3731635a2ed2c8d7e41311925762e51a523",
+    "07-levels.png": "7b87a58f6f874bfa2250042fa3f194798a483fd62e86798a252b53c8248d7a97",
+    "08-face.png": "13767d21090dfb26fa8cc28ca0b75341b930d836b5d15b87ed3ac72b76c5963f",
+    "09-low-face.png": "22387c19413d476598d43edbad50eeda20fb4cf1423ca031418671e260f1a07b",
+    "10-eyes.png": "02973c8b982a81c5441ca1410fcbcc01abd4331d293d60e344f8574e6a1bef73"
+   }
+  }
+ ]
+}

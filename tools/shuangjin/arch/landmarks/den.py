@@ -19,6 +19,7 @@ DRY = (.18, .06, 0, 1)
 Z2, PLATE = 4.0, 7.2
 BASE = 1.25
 RAIL = 3.2
+DRYING_SAILS = ((-2.4, 1.2, 3.4, 2.5, 8, -4.6), (2.6, 2.4, 2.8, 2.1, -5, 0))
 
 
 def build() -> Landmark:
@@ -201,7 +202,7 @@ def build() -> Landmark:
     # separate drying rods are slung from opposite ties at their ends.
     for x, y in ((0, -3.6), (4.6, 1.6)):
         n.beam((-4.6, y, Z2 + RAIL + .07), (x, y, Z2 + RAIL + .07), .12, .14, "Timber_Dark", .01, DRY)
-    for x, y, w, h, yaw, left in ((-2.4, 1.2, 3.4, 2.5, 8, -4.6), (2.6, 2.4, 2.8, 2.1, -5, 0)):
+    for x, y, w, h, yaw, left in DRYING_SAILS:
         kit.banner(f, x, y, PLATE - .3, w, h, yaw, "Cloth_Sail")
         f.hull_box((x, y, PLATE - .3 - h + .3), (w, .1, .7), yaw)       # the batten along the foot. The cloth above it gives way
         a = math.radians(yaw)

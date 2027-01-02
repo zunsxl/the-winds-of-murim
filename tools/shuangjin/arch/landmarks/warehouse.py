@@ -315,6 +315,8 @@ def build() -> Landmark:
     _fixtures(L, f)
     _roof_frame(n, roof)
     _lamps(L, f)
+    # One broad tread up to the queue bay's stone sill, 2 cm below the floor.
+    kit.stone_steps(m, (-9.4, -7.55 - .4, g), (0, 1), 4.2, 2, (-.02 - g) / 2, .4, base=low - g, cheeks=0)
     _finish(m, n, f, t, roof, pent, g, stair_joints)
     _rooms(L)
     _doors_and_views(L, g)

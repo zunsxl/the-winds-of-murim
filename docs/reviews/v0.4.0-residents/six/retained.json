@@ -1,0 +1,18 @@
+{
+ "revision": "d5210a1130af0db050c8dcdacde601802ee7f4f0",
+ "unaidedSha256": {
+  "D": "662ff579d7b0a550a8fd5ae96393e5a2247ce4871045ad8314b50709bc8d6c58",
+  "R": "c5a632e359d8ce001197e33ff8f00363cbd8863a9c2758a8bb3c24554a9dbedc"
+ },
+ "comparisonOnlySha256": "ee05c0f7f49be9af32203821f23fe9600997775f701bacb0a8c7c0abd5d9f10c",
+ "status": "INTERRUPTED",
+ "finalCityDecision": null,
+ "reason": "The temporary checkout and original full frames became unavailable during comparison. The ledger and exhibits were independently copied before the loss. The original digests were verified at receipt.",
+ "retainedRecords": [
+  "D-blind.md",
+  "R-blind.md",
+  "target-reader.md",
+  "D-partial.md",
+  "R-partial.md"
+ ]
+}

@@ -1,0 +1,254 @@
+[
+ {
+  "id": 1,
+  "record": "arc-five/epic/01_Porter/plus__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 440,
+  "runId": "9111fd32767249cfadf461f76d07252a",
+  "sha256": "ecb87b45d904241142c91644c703c814c1c37935b708cd198579f739b2d4b2f8",
+  "box": [
+   1064,
+   401,
+   1496,
+   815
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 212.2,
+  "ev100": -0.1016,
+  "shelter": false,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 1,
+  "record": "arc-seven/epic/01_Porter/plus__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 440,
+  "runId": "3b0110a8c90945d0b390ecce61d79c7c",
+  "sha256": "c7d4cace8036d8a1bf39840652116ab1ea8c77cdfc7e3358772041c7d1437490",
+  "box": [
+   1064,
+   401,
+   1496,
+   815
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 212.2,
+  "ev100": -0.1013,
+  "shelter": false,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 6,
+  "record": "arc-five/epic/06_FishSeller/plus__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 1672,
+  "runId": "9111fd32767249cfadf461f76d07252a",
+  "sha256": "f1500f3fa9f3dba72704c09be9204eb2aeaf7c16f23ebc535d7638e875e293ce",
+  "box": [
+   1064,
+   471,
+   1496,
+   885
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 212.0,
+  "ev100": -2.145,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 6,
+  "record": "arc-seven/epic/06_FishSeller/plus__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 1672,
+  "runId": "3b0110a8c90945d0b390ecce61d79c7c",
+  "sha256": "2250d7cfa0505e48d201d7f4cdef38a372568de4f330f118af380455a31cdff3",
+  "box": [
+   1064,
+   471,
+   1496,
+   885
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 212.0,
+  "ev100": -2.1476,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 10,
+  "record": "arc-five/epic/10_Scribe/minus__night.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 6102,
+  "runId": "9111fd32767249cfadf461f76d07252a",
+  "sha256": "409c125767c5aab27070034552103d2be20371f8588c03d2b2124a482dc5895d",
+  "box": [
+   1064,
+   418,
+   1496,
+   832
+  ],
+  "sideDeg": -30,
+  "lens": 75,
+  "cm": 213.3,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 10,
+  "record": "arc-seven/epic/10_Scribe/minus__night.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 6102,
+  "runId": "3b0110a8c90945d0b390ecce61d79c7c",
+  "sha256": "48dbcd434cd51b6c2d900016c9b468123fee88928132fbcc4549bb3fc468dadd",
+  "box": [
+   1064,
+   418,
+   1496,
+   832
+  ],
+  "sideDeg": -30,
+  "lens": 75,
+  "cm": 213.3,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 11,
+  "record": "arc-five/epic/11_Constable/plus__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 4765,
+  "runId": "9111fd32767249cfadf461f76d07252a",
+  "sha256": "03dccd90f2e4e8f399281135f8b01e4ea82c12489df07e932cffddd84a911b7f",
+  "box": [
+   1064,
+   704,
+   1496,
+   1118
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 209.6,
+  "ev100": -0.25,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 11,
+  "record": "arc-seven/epic/11_Constable/plus__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 4765,
+  "runId": "3b0110a8c90945d0b390ecce61d79c7c",
+  "sha256": "c35727c5c89982d347043122ba709c721a403cbdfd6ff85c97d5268b62e0fe0d",
+  "box": [
+   1064,
+   704,
+   1496,
+   1118
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 209.6,
+  "ev100": -0.25,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 12,
+  "record": "arc-five/epic/12_Broker/plus__night.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 6704,
+  "runId": "9111fd32767249cfadf461f76d07252a",
+  "sha256": "a887c188e736add57c7881d6ae5e1f67d1f3ca730ca13437155e47cf5f4d3b9c",
+  "box": [
+   1064,
+   481,
+   1496,
+   895
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 212.5,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 12,
+  "record": "arc-seven/epic/12_Broker/plus__night.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 6704,
+  "runId": "3b0110a8c90945d0b390ecce61d79c7c",
+  "sha256": "d5fecac5321d0269155a0f30d70035d6bba43feefbbd8937b9d3156a887fdf6e",
+  "box": [
+   1064,
+   481,
+   1496,
+   895
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 212.5,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 22,
+  "record": "arc-five/epic/22_Attendant/plus__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 11369,
+  "runId": "9111fd32767249cfadf461f76d07252a",
+  "sha256": "9a7bf4f73e4c1c5762e5b80692dfd060d9b341de64812273d0c0a246c4a5f625",
+  "box": [
+   1064,
+   388,
+   1496,
+   802
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 210.9,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 22,
+  "record": "arc-seven/epic/22_Attendant/plus__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 11369,
+  "runId": "3b0110a8c90945d0b390ecce61d79c7c",
+  "sha256": "53d83d4ed40959caf83d965d5177c945d85ee7a4157c18c97e26ad53f5a00e08",
+  "box": [
+   1064,
+   388,
+   1496,
+   802
+  ],
+  "sideDeg": 30,
+  "lens": 75,
+  "cm": 210.9,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ }
+]

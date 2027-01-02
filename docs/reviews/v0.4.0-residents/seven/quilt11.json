@@ -1,0 +1,2895 @@
+{
+ "metrics": {
+  "sourceSha256": "506463fce56b420a60f1f9158b0cce3bff7a8ca13651d42ef3ba66ffba5c577a",
+  "data": {
+   "noon": {
+    "round-five": {
+     "horizontal": {
+      "n": 139,
+      "mean": 6.719,
+      "p50": 5.0,
+      "p90": 15.0,
+      "p95": 18.0,
+      "max": 30.0
+     },
+     "acrossBends": {
+      "n": 222,
+      "mean": 5.964,
+      "p50": 5.0,
+      "p90": 14.0,
+      "p95": 17.0,
+      "max": 30.0
+     },
+     "sideMeansThreePixels": {
+      "n": 135,
+      "mean": 8.877,
+      "p50": 7.667,
+      "p90": 17.0,
+      "p95": 19.333,
+      "max": 24.667
+     },
+     "peakWithinTwoPixels": {
+      "n": 135,
+      "mean": 8.452,
+      "p50": 7.0,
+      "p90": 17.0,
+      "p95": 20.0,
+      "max": 30.0
+     },
+     "control": {
+      "n": 1442,
+      "mean": 2.327,
+      "p50": 1.0,
+      "p90": 5.0,
+      "p95": 8.0,
+      "max": 30.0
+     },
+     "rowsAtLeast10": 31,
+     "raisedAtLeast20": 6,
+     "previousPair": [
+      75,
+      45
+     ],
+     "rgbAtPreviousPair": [
+      [
+       75,
+       74,
+       78
+      ],
+      [
+       43,
+       45,
+       50
+      ]
+     ]
+    },
+    "captures": {
+     "horizontal": {
+      "n": 139,
+      "mean": 3.036,
+      "p50": 2.0,
+      "p90": 7.0,
+      "p95": 9.0,
+      "max": 29.0
+     },
+     "acrossBends": {
+      "n": 222,
+      "mean": 2.905,
+      "p50": 2.0,
+      "p90": 7.0,
+      "p95": 9.0,
+      "max": 29.0
+     },
+     "sideMeansThreePixels": {
+      "n": 135,
+      "mean": 4.602,
+      "p50": 3.667,
+      "p90": 9.333,
+      "p95": 12.333,
+      "max": 32.667
+     },
+     "peakWithinTwoPixels": {
+      "n": 135,
+      "mean": 5.252,
+      "p50": 4.0,
+      "p90": 10.0,
+      "p95": 13.0,
+      "max": 29.0
+     },
+     "control": {
+      "n": 1442,
+      "mean": 2.368,
+      "p50": 1.0,
+      "p90": 5.0,
+      "p95": 8.0,
+      "max": 32.0
+     },
+     "rowsAtLeast10": 6,
+     "raisedAtLeast20": 2,
+     "previousPair": [
+      41,
+      49
+     ],
+     "rgbAtPreviousPair": [
+      [
+       38,
+       41,
+       48
+      ],
+      [
+       47,
+       49,
+       56
+      ]
+     ]
+    },
+    "regions": {
+     "fullExposedJoinBand": {
+      "meanY": [
+       48.155,
+       47.767
+      ],
+      "textureResidualSd": [
+       6.153,
+       5.635
+      ],
+      "absoluteDelta": {
+       "n": 5341,
+       "mean": 4.439,
+       "p50": 2.0,
+       "p90": 11.0,
+       "p95": 16.0,
+       "max": 34.0
+      },
+      "inclusiveRect": [
+       1248,
+       912,
+       1292,
+       1045
+      ]
+     },
+     "viewerLeftQuiltShoulder": {
+      "meanY": [
+       42.337,
+       42.495
+      ],
+      "textureResidualSd": [
+       3.317,
+       3.222
+      ],
+      "absoluteDelta": {
+       "n": 7575,
+       "mean": 4.737,
+       "p50": 4.0,
+       "p90": 9.0,
+       "p95": 10.0,
+       "max": 36.0
+      },
+      "inclusiveRect": [
+       1124,
+       787,
+       1191,
+       925
+      ],
+      "contrastAmplitudeFirstHarmonic": [
+       [
+        1.893,
+        1.637
+       ],
+       [
+        1.553,
+        1.556
+       ]
+      ],
+      "shiftInRows": [
+       0.386,
+       -0.343
+      ]
+     },
+     "viewerRightQuiltShoulder": {
+      "meanY": [
+       68.125,
+       67.89
+      ],
+      "textureResidualSd": [
+       6.793,
+       6.818
+      ],
+      "absoluteDelta": {
+       "n": 7006,
+       "mean": 0.486,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 6.0
+      },
+      "inclusiveRect": [
+       1351,
+       785,
+       1413,
+       925
+      ],
+      "contrastAmplitudeFirstHarmonic": [
+       [
+        1.283,
+        5.019
+       ],
+       [
+        1.29,
+        5.038
+       ]
+      ],
+      "shiftInRows": [
+       -0.006,
+       0.0
+      ]
+     },
+     "diagonalLinen": {
+      "meanY": [
+       54.022,
+       53.775
+      ],
+      "textureResidualSd": [
+       4.22,
+       4.208
+      ],
+      "absoluteDelta": {
+       "n": 10576,
+       "mean": 0.437,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 5.0
+      },
+      "inclusiveRect": [
+       1172,
+       790,
+       1331,
+       1015
+      ]
+     },
+     "leftLeather": {
+      "meanY": [
+       33.803,
+       33.843
+      ],
+      "textureResidualSd": [
+       2.416,
+       2.413
+      ],
+      "absoluteDelta": {
+       "n": 9932,
+       "mean": 0.295,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 2.0
+      },
+      "inclusiveRect": [
+       1048,
+       715,
+       1240,
+       792
+      ]
+     },
+     "leftSleeve": {
+      "meanY": [
+       34.494,
+       34.286
+      ],
+      "textureResidualSd": [
+       2.712,
+       2.696
+      ],
+      "absoluteDelta": {
+       "n": 8400,
+       "mean": 0.405,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 3.0
+      },
+      "inclusiveRect": [
+       1044,
+       784,
+       1125,
+       935
+      ]
+     },
+     "rightSleeve": {
+      "meanY": [
+       43.687,
+       43.207
+      ],
+      "textureResidualSd": [
+       4.197,
+       4.177
+      ],
+      "absoluteDelta": {
+       "n": 5065,
+       "mean": 0.589,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 6.0
+      },
+      "inclusiveRect": [
+       1415,
+       805,
+       1489,
+       930
+      ]
+     }
+    }
+   },
+   "night": {
+    "round-five": {
+     "horizontal": {
+      "n": 139,
+      "mean": 5.374,
+      "p50": 5.0,
+      "p90": 11.0,
+      "p95": 12.0,
+      "max": 18.0
+     },
+     "acrossBends": {
+      "n": 222,
+      "mean": 4.851,
+      "p50": 4.0,
+      "p90": 10.0,
+      "p95": 11.0,
+      "max": 18.0
+     },
+     "sideMeansThreePixels": {
+      "n": 135,
+      "mean": 6.501,
+      "p50": 5.333,
+      "p90": 12.0,
+      "p95": 13.333,
+      "max": 15.333
+     },
+     "peakWithinTwoPixels": {
+      "n": 135,
+      "mean": 6.333,
+      "p50": 6.0,
+      "p90": 11.0,
+      "p95": 12.0,
+      "max": 18.0
+     },
+     "control": {
+      "n": 1442,
+      "mean": 1.621,
+      "p50": 1.0,
+      "p90": 4.0,
+      "p95": 5.0,
+      "max": 13.0
+     },
+     "rowsAtLeast10": 21,
+     "raisedAtLeast20": 0,
+     "previousPair": [
+      51,
+      48
+     ],
+     "rgbAtPreviousPair": [
+      [
+       63,
+       48,
+       39
+      ],
+      [
+       61,
+       45,
+       35
+      ]
+     ]
+    },
+    "captures": {
+     "horizontal": {
+      "n": 139,
+      "mean": 2.331,
+      "p50": 2.0,
+      "p90": 5.0,
+      "p95": 7.0,
+      "max": 12.0
+     },
+     "acrossBends": {
+      "n": 222,
+      "mean": 2.324,
+      "p50": 2.0,
+      "p90": 5.0,
+      "p95": 6.0,
+      "max": 12.0
+     },
+     "sideMeansThreePixels": {
+      "n": 135,
+      "mean": 4.672,
+      "p50": 4.333,
+      "p90": 9.333,
+      "p95": 10.333,
+      "max": 15.333
+     },
+     "peakWithinTwoPixels": {
+      "n": 135,
+      "mean": 4.022,
+      "p50": 4.0,
+      "p90": 7.0,
+      "p95": 8.0,
+      "max": 11.0
+     },
+     "control": {
+      "n": 1442,
+      "mean": 1.758,
+      "p50": 1.0,
+      "p90": 4.0,
+      "p95": 5.0,
+      "max": 11.0
+     },
+     "rowsAtLeast10": 1,
+     "raisedAtLeast20": 0,
+     "previousPair": [
+      51,
+      54
+     ],
+     "rgbAtPreviousPair": [
+      [
+       64,
+       48,
+       37
+      ],
+      [
+       68,
+       51,
+       38
+      ]
+     ]
+    },
+    "regions": {
+     "fullExposedJoinBand": {
+      "meanY": [
+       48.379,
+       48.431
+      ],
+      "textureResidualSd": [
+       4.023,
+       3.951
+      ],
+      "absoluteDelta": {
+       "n": 5341,
+       "mean": 3.843,
+       "p50": 2.0,
+       "p90": 10.0,
+       "p95": 13.0,
+       "max": 20.0
+      },
+      "inclusiveRect": [
+       1248,
+       912,
+       1292,
+       1045
+      ]
+     },
+     "viewerLeftQuiltShoulder": {
+      "meanY": [
+       53.652,
+       53.623
+      ],
+      "textureResidualSd": [
+       4.271,
+       4.204
+      ],
+      "absoluteDelta": {
+       "n": 7575,
+       "mean": 6.849,
+       "p50": 6.0,
+       "p90": 14.0,
+       "p95": 15.0,
+       "max": 20.0
+      },
+      "inclusiveRect": [
+       1124,
+       787,
+       1191,
+       925
+      ],
+      "contrastAmplitudeFirstHarmonic": [
+       [
+        2.649,
+        3.109
+       ],
+       [
+        2.55,
+        2.897
+       ]
+      ],
+      "shiftInRows": [
+       0.397,
+       -0.331
+      ]
+     },
+     "viewerRightQuiltShoulder": {
+      "meanY": [
+       41.96,
+       41.98
+      ],
+      "textureResidualSd": [
+       4.356,
+       4.368
+      ],
+      "absoluteDelta": {
+       "n": 7006,
+       "mean": 0.105,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 2.0
+      },
+      "inclusiveRect": [
+       1351,
+       785,
+       1413,
+       925
+      ],
+      "contrastAmplitudeFirstHarmonic": [
+       [
+        3.363,
+        2.048
+       ],
+       [
+        3.373,
+        2.059
+       ]
+      ],
+      "shiftInRows": [
+       -0.0,
+       -0.0
+      ]
+     },
+     "diagonalLinen": {
+      "meanY": [
+       51.499,
+       51.548
+      ],
+      "textureResidualSd": [
+       4.983,
+       4.982
+      ],
+      "absoluteDelta": {
+       "n": 10576,
+       "mean": 0.142,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 2.0
+      },
+      "inclusiveRect": [
+       1172,
+       790,
+       1331,
+       1015
+      ]
+     },
+     "leftLeather": {
+      "meanY": [
+       45.296,
+       45.301
+      ],
+      "textureResidualSd": [
+       2.0,
+       2.001
+      ],
+      "absoluteDelta": {
+       "n": 9932,
+       "mean": 0.092,
+       "p50": 0.0,
+       "p90": 0.0,
+       "p95": 1.0,
+       "max": 1.0
+      },
+      "inclusiveRect": [
+       1048,
+       715,
+       1240,
+       792
+      ]
+     },
+     "leftSleeve": {
+      "meanY": [
+       47.414,
+       47.459
+      ],
+      "textureResidualSd": [
+       4.391,
+       4.401
+      ],
+      "absoluteDelta": {
+       "n": 8400,
+       "mean": 0.118,
+       "p50": 0.0,
+       "p90": 1.0,
+       "p95": 1.0,
+       "max": 2.0
+      },
+      "inclusiveRect": [
+       1044,
+       784,
+       1125,
+       935
+      ]
+     },
+     "rightSleeve": {
+      "meanY": [
+       34.72,
+       34.732
+      ],
+      "textureResidualSd": [
+       4.527,
+       4.527
+      ],
+      "absoluteDelta": {
+       "n": 5065,
+       "mean": 0.084,
+       "p50": 0.0,
+       "p90": 0.0,
+       "p95": 1.0,
+       "max": 1.0
+      },
+      "inclusiveRect": [
+       1415,
+       805,
+       1489,
+       930
+      ]
+     }
+    }
+   }
+  }
+ },
+ "edges": {
+  "sourceSha256": "a0fe40ab7742d1b613a73133459d0316d1c0dc42c152532951b68091efeb4887",
+  "data": {
+   "noon": {
+    "frontToLinen": {
+     "round-five": {
+      "n": 752,
+      "mean": 5.589,
+      "p50": 5.0,
+      "p90": 11.0,
+      "p95": 15.0,
+      "max": 57.0
+     },
+     "captures": {
+      "n": 752,
+      "mean": 5.822,
+      "p50": 5.0,
+      "p90": 12.0,
+      "p95": 15.0,
+      "max": 52.0
+     }
+    },
+    "viewerLeftShoulderUnderLeather": {
+     "round-five": {
+      "n": 129,
+      "mean": 2.0,
+      "p50": 2.0,
+      "p90": 4.0,
+      "p95": 5.0,
+      "max": 8.0
+     },
+     "captures": {
+      "n": 129,
+      "mean": 2.047,
+      "p50": 2.0,
+      "p90": 5.0,
+      "p95": 6.0,
+      "max": 7.0
+     }
+    },
+    "viewerRightShoulderUnderLeather": {
+     "round-five": {
+      "n": 121,
+      "mean": 2.934,
+      "p50": 2.0,
+      "p90": 7.0,
+      "p95": 9.0,
+      "max": 13.0
+     },
+     "captures": {
+      "n": 121,
+      "mean": 2.95,
+      "p50": 2.0,
+      "p90": 7.0,
+      "p95": 8.0,
+      "max": 13.0
+     }
+    },
+    "viewerLeftArmhole": {
+     "round-five": {
+      "n": 194,
+      "mean": 5.314,
+      "p50": 3.0,
+      "p90": 15.0,
+      "p95": 18.0,
+      "max": 22.0
+     },
+     "captures": {
+      "n": 194,
+      "mean": 5.392,
+      "p50": 3.0,
+      "p90": 15.0,
+      "p95": 17.0,
+      "max": 19.0
+     }
+    },
+    "viewerRightArmhole": {
+     "round-five": {
+      "n": 153,
+      "mean": 19.516,
+      "p50": 14.0,
+      "p90": 46.0,
+      "p95": 49.0,
+      "max": 58.0
+     },
+     "captures": {
+      "n": 153,
+      "mean": 19.569,
+      "p50": 15.0,
+      "p90": 45.0,
+      "p95": 50.0,
+      "max": 59.0
+     }
+    },
+    "viewerLeftToFoldedRegion": {
+     "round-five": {
+      "n": 162,
+      "mean": 1.698,
+      "p50": 1.0,
+      "p90": 4.0,
+      "p95": 4.0,
+      "max": 13.0
+     },
+     "captures": {
+      "n": 162,
+      "mean": 1.907,
+      "p50": 1.0,
+      "p90": 4.0,
+      "p95": 5.0,
+      "max": 15.0
+     }
+    },
+    "viewerRightToFoldedRegion": {
+     "round-five": {
+      "n": 261,
+      "mean": 4.188,
+      "p50": 2.0,
+      "p90": 10.0,
+      "p95": 21.0,
+      "max": 31.0
+     },
+     "captures": {
+      "n": 261,
+      "mean": 4.057,
+      "p50": 2.0,
+      "p90": 10.0,
+      "p95": 19.0,
+      "max": 33.0
+     }
+    },
+    "diagonal976": {
+     "round-five": [
+      {
+       "y": 976,
+       "oldJoinLeft": 1270,
+       "x1": 1266,
+       "x2": 1267,
+       "Y": [
+        52,
+        58
+       ],
+       "jump": -6,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 977,
+       "oldJoinLeft": 1269,
+       "x1": 1267,
+       "x2": 1268,
+       "Y": [
+        53,
+        57
+       ],
+       "jump": -4,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 978,
+       "oldJoinLeft": 1269,
+       "x1": 1268,
+       "x2": 1269,
+       "Y": [
+        54,
+        56
+       ],
+       "jump": -2,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 979,
+       "oldJoinLeft": 1269,
+       "x1": 1269,
+       "x2": 1270,
+       "Y": [
+        67,
+        67
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        4895,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 980,
+       "oldJoinLeft": 1268,
+       "x1": 1270,
+       "x2": 1271,
+       "Y": [
+        72,
+        63
+       ],
+       "jump": 9,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 981,
+       "oldJoinLeft": 1268,
+       "x1": 1271,
+       "x2": 1272,
+       "Y": [
+        74,
+        63
+       ],
+       "jump": 11,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 982,
+       "oldJoinLeft": 1267,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        74,
+        65
+       ],
+       "jump": 9,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ],
+     "captures": [
+      {
+       "y": 976,
+       "oldJoinLeft": 1270,
+       "x1": 1266,
+       "x2": 1267,
+       "Y": [
+        60,
+        39
+       ],
+       "jump": 21,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 977,
+       "oldJoinLeft": 1269,
+       "x1": 1267,
+       "x2": 1268,
+       "Y": [
+        61,
+        38
+       ],
+       "jump": 23,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 978,
+       "oldJoinLeft": 1269,
+       "x1": 1268,
+       "x2": 1269,
+       "Y": [
+        59,
+        36
+       ],
+       "jump": 23,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 979,
+       "oldJoinLeft": 1269,
+       "x1": 1269,
+       "x2": 1270,
+       "Y": [
+        64,
+        35
+       ],
+       "jump": 29,
+       "garmentFacesZeroBased": [
+        4895,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 980,
+       "oldJoinLeft": 1268,
+       "x1": 1270,
+       "x2": 1271,
+       "Y": [
+        61,
+        36
+       ],
+       "jump": 25,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 981,
+       "oldJoinLeft": 1268,
+       "x1": 1271,
+       "x2": 1272,
+       "Y": [
+        62,
+        33
+       ],
+       "jump": 29,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 982,
+       "oldJoinLeft": 1267,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        62,
+        35
+       ],
+       "jump": 27,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ]
+    },
+    "diagonal912": {
+     "round-five": [
+      {
+       "y": 912,
+       "oldJoinLeft": 1272,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        71,
+        53
+       ],
+       "jump": 18,
+       "garmentFacesZeroBased": [
+        4906,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 913,
+       "oldJoinLeft": 1272,
+       "x1": 1273,
+       "x2": 1274,
+       "Y": [
+        75,
+        53
+       ],
+       "jump": 22,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 914,
+       "oldJoinLeft": 1272,
+       "x1": 1274,
+       "x2": 1275,
+       "Y": [
+        80,
+        56
+       ],
+       "jump": 24,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 915,
+       "oldJoinLeft": 1272,
+       "x1": 1275,
+       "x2": 1276,
+       "Y": [
+        77,
+        59
+       ],
+       "jump": 18,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 916,
+       "oldJoinLeft": 1272,
+       "x1": 1276,
+       "x2": 1277,
+       "Y": [
+        75,
+        54
+       ],
+       "jump": 21,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ],
+     "captures": [
+      {
+       "y": 912,
+       "oldJoinLeft": 1272,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        65,
+        40
+       ],
+       "jump": 25,
+       "garmentFacesZeroBased": [
+        4906,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 913,
+       "oldJoinLeft": 1272,
+       "x1": 1273,
+       "x2": 1274,
+       "Y": [
+        71,
+        37
+       ],
+       "jump": 34,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 914,
+       "oldJoinLeft": 1272,
+       "x1": 1274,
+       "x2": 1275,
+       "Y": [
+        69,
+        45
+       ],
+       "jump": 24,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 915,
+       "oldJoinLeft": 1272,
+       "x1": 1275,
+       "x2": 1276,
+       "Y": [
+        67,
+        43
+       ],
+       "jump": 24,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 916,
+       "oldJoinLeft": 1272,
+       "x1": 1276,
+       "x2": 1277,
+       "Y": [
+        64,
+        39
+       ],
+       "jump": 25,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ]
+    }
+   },
+   "night": {
+    "frontToLinen": {
+     "round-five": {
+      "n": 752,
+      "mean": 12.336,
+      "p50": 11.0,
+      "p90": 23.0,
+      "p95": 27.0,
+      "max": 34.0
+     },
+     "captures": {
+      "n": 752,
+      "mean": 11.935,
+      "p50": 11.0,
+      "p90": 23.0,
+      "p95": 26.0,
+      "max": 32.0
+     }
+    },
+    "viewerLeftShoulderUnderLeather": {
+     "round-five": {
+      "n": 129,
+      "mean": 20.721,
+      "p50": 21.0,
+      "p90": 35.0,
+      "p95": 36.0,
+      "max": 40.0
+     },
+     "captures": {
+      "n": 129,
+      "mean": 19.713,
+      "p50": 21.0,
+      "p90": 33.0,
+      "p95": 34.0,
+      "max": 40.0
+     }
+    },
+    "viewerRightShoulderUnderLeather": {
+     "round-five": {
+      "n": 121,
+      "mean": 7.57,
+      "p50": 8.0,
+      "p90": 14.0,
+      "p95": 16.0,
+      "max": 19.0
+     },
+     "captures": {
+      "n": 121,
+      "mean": 7.562,
+      "p50": 8.0,
+      "p90": 14.0,
+      "p95": 15.0,
+      "max": 19.0
+     }
+    },
+    "viewerLeftArmhole": {
+     "round-five": {
+      "n": 194,
+      "mean": 8.557,
+      "p50": 5.0,
+      "p90": 23.0,
+      "p95": 26.0,
+      "max": 34.0
+     },
+     "captures": {
+      "n": 194,
+      "mean": 9.026,
+      "p50": 6.0,
+      "p90": 23.0,
+      "p95": 27.0,
+      "max": 33.0
+     }
+    },
+    "viewerRightArmhole": {
+     "round-five": {
+      "n": 153,
+      "mean": 5.967,
+      "p50": 4.0,
+      "p90": 12.0,
+      "p95": 15.0,
+      "max": 28.0
+     },
+     "captures": {
+      "n": 153,
+      "mean": 6.013,
+      "p50": 4.0,
+      "p90": 12.0,
+      "p95": 15.0,
+      "max": 28.0
+     }
+    },
+    "viewerLeftToFoldedRegion": {
+     "round-five": {
+      "n": 162,
+      "mean": 2.593,
+      "p50": 2.0,
+      "p90": 5.0,
+      "p95": 7.0,
+      "max": 13.0
+     },
+     "captures": {
+      "n": 162,
+      "mean": 2.623,
+      "p50": 2.0,
+      "p90": 5.0,
+      "p95": 6.0,
+      "max": 15.0
+     }
+    },
+    "viewerRightToFoldedRegion": {
+     "round-five": {
+      "n": 261,
+      "mean": 1.82,
+      "p50": 1.0,
+      "p90": 4.0,
+      "p95": 5.0,
+      "max": 8.0
+     },
+     "captures": {
+      "n": 261,
+      "mean": 1.908,
+      "p50": 2.0,
+      "p90": 4.0,
+      "p95": 5.0,
+      "max": 7.0
+     }
+    },
+    "diagonal976": {
+     "round-five": [
+      {
+       "y": 976,
+       "oldJoinLeft": 1270,
+       "x1": 1266,
+       "x2": 1267,
+       "Y": [
+        50,
+        52
+       ],
+       "jump": -2,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 977,
+       "oldJoinLeft": 1269,
+       "x1": 1267,
+       "x2": 1268,
+       "Y": [
+        53,
+        52
+       ],
+       "jump": 1,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 978,
+       "oldJoinLeft": 1269,
+       "x1": 1268,
+       "x2": 1269,
+       "Y": [
+        52,
+        51
+       ],
+       "jump": 1,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 979,
+       "oldJoinLeft": 1269,
+       "x1": 1269,
+       "x2": 1270,
+       "Y": [
+        50,
+        42
+       ],
+       "jump": 8,
+       "garmentFacesZeroBased": [
+        4895,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 980,
+       "oldJoinLeft": 1268,
+       "x1": 1270,
+       "x2": 1271,
+       "Y": [
+        47,
+        45
+       ],
+       "jump": 2,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 981,
+       "oldJoinLeft": 1268,
+       "x1": 1271,
+       "x2": 1272,
+       "Y": [
+        48,
+        44
+       ],
+       "jump": 4,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 982,
+       "oldJoinLeft": 1267,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        48,
+        43
+       ],
+       "jump": 5,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ],
+     "captures": [
+      {
+       "y": 976,
+       "oldJoinLeft": 1270,
+       "x1": 1266,
+       "x2": 1267,
+       "Y": [
+        42,
+        42
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 977,
+       "oldJoinLeft": 1269,
+       "x1": 1267,
+       "x2": 1268,
+       "Y": [
+        44,
+        43
+       ],
+       "jump": 1,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 978,
+       "oldJoinLeft": 1269,
+       "x1": 1268,
+       "x2": 1269,
+       "Y": [
+        45,
+        42
+       ],
+       "jump": 3,
+       "garmentFacesZeroBased": [
+        4895,
+        4895
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 979,
+       "oldJoinLeft": 1269,
+       "x1": 1269,
+       "x2": 1270,
+       "Y": [
+        43,
+        40
+       ],
+       "jump": 3,
+       "garmentFacesZeroBased": [
+        4895,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 980,
+       "oldJoinLeft": 1268,
+       "x1": 1270,
+       "x2": 1271,
+       "Y": [
+        45,
+        44
+       ],
+       "jump": 1,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 981,
+       "oldJoinLeft": 1268,
+       "x1": 1271,
+       "x2": 1272,
+       "Y": [
+        45,
+        39
+       ],
+       "jump": 6,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 982,
+       "oldJoinLeft": 1267,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        43,
+        41
+       ],
+       "jump": 2,
+       "garmentFacesZeroBased": [
+        6584,
+        6584
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ]
+    },
+    "diagonal912": {
+     "round-five": [
+      {
+       "y": 912,
+       "oldJoinLeft": 1272,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        52,
+        44
+       ],
+       "jump": 8,
+       "garmentFacesZeroBased": [
+        4906,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 913,
+       "oldJoinLeft": 1272,
+       "x1": 1273,
+       "x2": 1274,
+       "Y": [
+        46,
+        41
+       ],
+       "jump": 5,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 914,
+       "oldJoinLeft": 1272,
+       "x1": 1274,
+       "x2": 1275,
+       "Y": [
+        42,
+        41
+       ],
+       "jump": 1,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 915,
+       "oldJoinLeft": 1272,
+       "x1": 1275,
+       "x2": 1276,
+       "Y": [
+        42,
+        42
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 916,
+       "oldJoinLeft": 1272,
+       "x1": 1276,
+       "x2": 1277,
+       "Y": [
+        43,
+        40
+       ],
+       "jump": 3,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ],
+     "captures": [
+      {
+       "y": 912,
+       "oldJoinLeft": 1272,
+       "x1": 1272,
+       "x2": 1273,
+       "Y": [
+        43,
+        43
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        4906,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 913,
+       "oldJoinLeft": 1272,
+       "x1": 1273,
+       "x2": 1274,
+       "Y": [
+        41,
+        41
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 914,
+       "oldJoinLeft": 1272,
+       "x1": 1274,
+       "x2": 1275,
+       "Y": [
+        43,
+        42
+       ],
+       "jump": 1,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 915,
+       "oldJoinLeft": 1272,
+       "x1": 1275,
+       "x2": 1276,
+       "Y": [
+        43,
+        43
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      },
+      {
+       "y": 916,
+       "oldJoinLeft": 1272,
+       "x1": 1276,
+       "x2": 1277,
+       "Y": [
+        40,
+        40
+       ],
+       "jump": 0,
+       "garmentFacesZeroBased": [
+        11965,
+        11965
+       ],
+       "slot": [
+        "Quilt",
+        "Quilt"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "provenance": {
+  "sourceSha256": "2b855883b361a657105acb871960ca2c74b85e153db43c46bbe7139bc675bb1c",
+  "data": {
+   "bindingChanges": {
+    "materials": {
+     "M_SJ2_Constable": {
+      "values": {
+       "HandGloss": [
+        null,
+        1.18
+       ],
+       "HandLeast": [
+        null,
+        0.62
+       ],
+       "HandShine": [
+        null,
+        0.47
+       ],
+       "SkinGloss": [
+        1.18,
+        null
+       ],
+       "SkinLeast": [
+        0.62,
+        0.42
+       ],
+       "SkinShine": [
+        0.47,
+        null
+       ]
+      }
+     },
+     "M_SJ2_Quilt": {
+      "material": [
+       "/Game/Characters/Residents/Surfaces/MI_R2_Quilt",
+       "/Game/Characters/Residents/Constable/MI_Constable_R2_Quilt"
+      ],
+      "values": {
+       "MatchRows": [
+        null,
+        1.0
+       ]
+      }
+     }
+    }
+   },
+   "difference": {
+    "night": {
+     "_jsonSHA256": [
+      "b437f1e0f6fde86460ef6ae581eed9ad92a525bfa3d00821c3a9fee46b0a8ee5",
+      "ae4b377af0724d3afc7a0fa20f7016b9154d47cd243afe673237800c3c0ebc83"
+     ],
+     "build": {
+      "commit": [
+       "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+       "5a34cd3263e017b743bc8476179f7979fa61863d"
+      ],
+      "sharedSha256": [
+       "2a1a6999f123b43e8e7238415bf967ee133315333da73f14fe7d73a2eff07d45",
+       "eb1aca2ff873f6405bc7420860443f1da0996c2311d8983364ac4a49fcecf65c"
+      ]
+     },
+     "frameSeal": [
+      "0a3bb7b9eb6b52601b670602ed53eba2f66118729f6ce7a2b43401c2fbf61640",
+      "265d53f5dbc9a6de2486d0d11c269697b33b3b1659d959bf7ab1c823739550b7"
+     ],
+     "game": {
+      "runId": [
+       "f333da55ded44ccd9cd9bce4c4152f2e",
+       "4d19b6aa170e4bce9f50504cfcf20009"
+      ],
+      "weather": {
+       "holdTicksRemaining": [
+        4724,
+        4730
+       ],
+       "windGustStrength": [
+        0.3239226635839605,
+        0.32694850005543336
+       ],
+       "windTime": [
+        117.60999999999872,
+        117.32499999999872
+       ]
+      }
+     },
+     "personSha256": [
+      "fb8c67febf25eb904b2c0324bda111654378aa05f51285967f2d2cf9e307a45f",
+      "ac06a6c7edf43bef80f2a60c004be9f640bfc3f00aabb308f47f388a506ba193"
+     ],
+     "sha256": [
+      "4189e2ecf2e101c091dd4f328b48a3561b8326467a9d56e63f3f2862f82c3a76",
+      "812adf782f75b6aa2aed4fad4db99eecf2d5cd5b626ad3462939e6a1fd1beebf"
+     ]
+    },
+    "noon": {
+     "_jsonSHA256": [
+      "0ca64a24fe50c75cae712df85383bdf55d95300d059aaf7911eb623f64928c3e",
+      "98da04a6c031f806012b7e682bb19c0bdde9d04cde5d795467b05fd5fe3f081b"
+     ],
+     "build": {
+      "commit": [
+       "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+       "5a34cd3263e017b743bc8476179f7979fa61863d"
+      ],
+      "sharedSha256": [
+       "2a1a6999f123b43e8e7238415bf967ee133315333da73f14fe7d73a2eff07d45",
+       "eb1aca2ff873f6405bc7420860443f1da0996c2311d8983364ac4a49fcecf65c"
+      ]
+     },
+     "frameSeal": [
+      "4ceab7f010442e5a8714f410f3c3a08bec31d0992416d63ea0fcedbf81660b75",
+      "0345c10bbf362655a1714132c7b08d8243f34677d5e2733f1fd466aae8a72cb5"
+     ],
+     "game": {
+      "frameId": [
+       6087,
+       6165
+      ],
+      "resident": {
+       "worldSeconds": [
+        202.93334391713142,
+        205.533344052732
+       ]
+      },
+      "runId": [
+       "f333da55ded44ccd9cd9bce4c4152f2e",
+       "4d19b6aa170e4bce9f50504cfcf20009"
+      ],
+      "weather": {
+       "holdTicksRemaining": [
+        5964,
+        5917
+       ],
+       "windGustStrength": [
+        0.3294586077574918,
+        0.3006548278430925
+       ],
+       "windTime": [
+        58.70999999999942,
+        60.94249999999939
+       ]
+      }
+     },
+     "personSha256": [
+      "fb8c67febf25eb904b2c0324bda111654378aa05f51285967f2d2cf9e307a45f",
+      "ac06a6c7edf43bef80f2a60c004be9f640bfc3f00aabb308f47f388a506ba193"
+     ],
+     "sha256": [
+      "cffaa330af412be651df037abeb39db726f0cf273c58676fae01f2bee65e7c1a",
+      "7026e4f65bc22b7a0c447555ba99b2ecfeec75754e87f242b8f8c85d974d3794"
+     ]
+    }
+   },
+   "metadata": {
+    "captures": {
+     "night": {
+      "_jsonSHA256": "ae4b377af0724d3afc7a0fa20f7016b9154d47cd243afe673237800c3c0ebc83",
+      "build": {
+       "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+       "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+       "gameModuleSha256": "55ace1cfb9e1429fc5b51b00e999726aa7cb217c7b14b825f79fc0844796d93d",
+       "sharedSha256": "eb1aca2ff873f6405bc7420860443f1da0996c2311d8983364ac4a49fcecf65c"
+      },
+      "condition": "night",
+      "exec": [],
+      "face": [
+       0,
+       0,
+       0
+      ],
+      "faceGrey": null,
+      "farCm": 209.6,
+      "feetCm": [
+       -1522,
+       -20888,
+       962.2
+      ],
+      "file": "shoulder__night.png",
+      "forcedLevel": null,
+      "frameSeal": "265d53f5dbc9a6de2486d0d11c269697b33b3b1659d959bf7ab1c823739550b7",
+      "game": {
+       "activeUpscalerRenderer": "TSR",
+       "actorPose": {
+        "kind": "ghostCamera",
+        "pitchDeg": -1.579999999999984,
+        "rollDeg": 0,
+        "xCm": -1722,
+        "yCm": -20888,
+        "yawDeg": 0,
+        "zCm": 1120.2
+       },
+       "adaptation": {
+        "bias": -1.5399999618530273,
+        "enabled": true,
+        "exposure": 2.7510807514190674,
+        "luminanceMax": 1,
+        "maxBrightness": 1,
+        "method": 0,
+        "minBrightness": -3
+       },
+       "cameraPose": {
+        "activeSessionSpeedCmPerSec": 600,
+        "eyePitchDeg": -1.579999999999984,
+        "eyeRollDeg": 0,
+        "eyeXCm": -1722,
+        "eyeYCm": -20888,
+        "eyeYawDeg": 0,
+        "eyeZCm": 1120.2,
+        "fovDeg": 75,
+        "pitchDeg": -1.58,
+        "posXCm": -1722,
+        "posYCm": -20888,
+        "posZCm": 1120.2,
+        "yawDeg": 0
+       },
+       "captureMethod": "offscreenViewport",
+       "checkId": "XR-epic-play-1",
+       "clock": {
+        "day": 3,
+        "paused": false,
+        "season": 0,
+        "tickInDay": 40508,
+        "year": 1
+       },
+       "districtName": "Guild & Maritime Customs Quarter",
+       "effectivePreset": "Epic",
+       "ev100": -1.4599984884262085,
+       "expectedHeight": 1440,
+       "expectedWidth": 2560,
+       "filename": "XR-epic-11-shoulder__night.png",
+       "frameId": 7964,
+       "graphicsQualityPreset": "Epic",
+       "hudHidden": true,
+       "lampWeight": 1,
+       "lensBlocked": false,
+       "missingMaterialCount": -1,
+       "missingMaterials": [],
+       "naniteAsyncBusy": false,
+       "nearPlaneHitDistanceCm": 406.4855041503906,
+       "observedBackbufferHeight": 1440,
+       "observedBackbufferWidth": 2560,
+       "observedViewportHeight": 1440,
+       "observedViewportWidth": 2560,
+       "occlusion": {
+        "r.AOQuality": 2,
+        "r.AOSpecularOcclusionMode": 1,
+        "r.AmbientOcclusionLevels": -1,
+        "r.DistanceFieldAO": 1,
+        "r.LightMaxDrawDistanceScale": 0.8199999928474426,
+        "r.Lumen.DiffuseIndirect.Allow": 1,
+        "r.Shadow.Virtual.ResolutionLodBiasLocal": 0
+       },
+       "openDoors": [],
+       "overrides": {
+        "bloom": true,
+        "directionalLights": true,
+        "engineMessages": false,
+        "fog": true,
+        "forcedWeather": true,
+        "hallLampIntensity": 0,
+        "hallLampVisible": false,
+        "lampEmissionWeight": 1,
+        "lampSpillWeight": 1,
+        "pointLights": true,
+        "precipitationSettled": false,
+        "rainHidden": false,
+        "scaleFigure": false,
+        "snowHidden": false,
+        "spotLights": true
+       },
+       "packaged": false,
+       "playMode": "Inspection",
+       "puddle": 0,
+       "renderScalePct": 100,
+       "resident": {
+        "askedToLook": false,
+        "blink": 0,
+        "eyesCm": [
+         -1535.90314855658,
+         -20889.104590170435,
+         1128.6636675077862
+        ],
+        "followsTarget": true,
+        "forcedLod": -1,
+        "garmentLod": 0,
+        "headPitchDeg": 3.2151863146462643,
+        "headYawDeg": 0.004260782815359667,
+        "held": true,
+        "id": 11,
+        "lod": 0,
+        "lookPitchDeg": 0,
+        "lookYawDeg": 1.2722218725854064e-14,
+        "placeCm": [
+         -1835.9031486024724,
+         -20889.104578688024,
+         1128.6636560948655
+        ],
+        "shapesMatch": true,
+        "worldSeconds": 265.50001384690404
+       },
+       "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+       "scalabilityLevel": 3,
+       "schemaVersion": 1,
+       "screenPercentageActual": 100,
+       "seed": "20260101",
+       "sessionState": "LiveCity",
+       "sheltered": false,
+       "shoulderDistanceCm": null,
+       "sunLux": 0,
+       "sunRenderedDeg": -48.519251377647095,
+       "sunRenderedDirection": [
+        -0.31031982028060145,
+        0.5851781402180896,
+        -0.749178318794606
+       ],
+       "sunSimDeg": -48.550294841447986,
+       "sunSimDirection": [
+        -0.30944724785294125,
+        0.5851807891025848,
+        -0.7495370870487441
+       ],
+       "wantingTextures": 0,
+       "weather": {
+        "blendAlpha": 1,
+        "blendDurationTicks": 1800,
+        "blendTicks": 0,
+        "currentState": "Clear",
+        "holdTicksRemaining": 4730,
+        "materialWindGustStrength": 0.22503668069839478,
+        "mist": 0.05,
+        "morningMistWeight": 0,
+        "rain": 0,
+        "simPuddle": 0,
+        "simWetness": 0,
+        "snow": 0,
+        "state": "Clear",
+        "targetState": "Clear",
+        "windGustStrength": 0.32694850005543336,
+        "windStrength": 0.25,
+        "windTime": 117.32499999999872,
+        "windX": 0.865940791306659,
+        "windY": 0.5001465244817738
+       },
+       "weatherHistory": [
+        {
+         "currentState": "Clear",
+         "forcedWeather": false,
+         "frameId": 4215,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 40500
+        },
+        {
+         "currentState": "Clear",
+         "forcedWeather": true,
+         "frameId": 4276,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 21600
+        }
+       ],
+       "weatherHistoryTruncated": false,
+       "wetness": 0
+      },
+      "headPx": 183,
+      "id": 11,
+      "key": "Constable",
+      "lensDeg": 75,
+      "personSha256": "ac06a6c7edf43bef80f2a60c004be9f640bfc3f00aabb308f47f388a506ba193",
+      "preset": "epic",
+      "sha256": "812adf782f75b6aa2aed4fad4db99eecf2d5cd5b626ad3462939e6a1fd1beebf",
+      "sideDeg": 0,
+      "view": "shoulder",
+      "yawDeg": 180
+     },
+     "noon": {
+      "_jsonSHA256": "98da04a6c031f806012b7e682bb19c0bdde9d04cde5d795467b05fd5fe3f081b",
+      "build": {
+       "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+       "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+       "gameModuleSha256": "55ace1cfb9e1429fc5b51b00e999726aa7cb217c7b14b825f79fc0844796d93d",
+       "sharedSha256": "eb1aca2ff873f6405bc7420860443f1da0996c2311d8983364ac4a49fcecf65c"
+      },
+      "condition": "noon",
+      "exec": [],
+      "face": [
+       0,
+       0,
+       0
+      ],
+      "faceGrey": null,
+      "farCm": 209.6,
+      "feetCm": [
+       -1522,
+       -20888,
+       962.2
+      ],
+      "file": "shoulder__noon.png",
+      "forcedLevel": null,
+      "frameSeal": "0345c10bbf362655a1714132c7b08d8243f34677d5e2733f1fd466aae8a72cb5",
+      "game": {
+       "activeUpscalerRenderer": "TSR",
+       "actorPose": {
+        "kind": "ghostCamera",
+        "pitchDeg": -1.579999999999984,
+        "rollDeg": 0,
+        "xCm": -1722,
+        "yCm": -20888,
+        "yawDeg": 0,
+        "zCm": 1120.2
+       },
+       "adaptation": {
+        "bias": -0.10000002384185791,
+        "enabled": true,
+        "exposure": 1.1892075538635254,
+        "luminanceMax": 1,
+        "maxBrightness": 2.799999237060547,
+        "method": 0,
+        "minBrightness": -0.35000038146972656
+       },
+       "cameraPose": {
+        "activeSessionSpeedCmPerSec": 600,
+        "eyePitchDeg": -1.579999999999984,
+        "eyeRollDeg": 0,
+        "eyeXCm": -1722,
+        "eyeYCm": -20888,
+        "eyeYawDeg": 0,
+        "eyeZCm": 1120.2,
+        "fovDeg": 75,
+        "pitchDeg": -1.58,
+        "posXCm": -1722,
+        "posYCm": -20888,
+        "posZCm": 1120.2,
+        "yawDeg": 0
+       },
+       "captureMethod": "offscreenViewport",
+       "checkId": "XR-epic-play-1",
+       "clock": {
+        "day": 3,
+        "paused": false,
+        "season": 0,
+        "tickInDay": 21608,
+        "year": 1
+       },
+       "districtName": "Guild & Maritime Customs Quarter",
+       "effectivePreset": "Epic",
+       "ev100": -0.2500005066394806,
+       "expectedHeight": 1440,
+       "expectedWidth": 2560,
+       "filename": "XR-epic-11-shoulder__noon.png",
+       "frameId": 6165,
+       "graphicsQualityPreset": "Epic",
+       "hudHidden": true,
+       "lampWeight": 0,
+       "lensBlocked": false,
+       "missingMaterialCount": -1,
+       "missingMaterials": [],
+       "naniteAsyncBusy": false,
+       "nearPlaneHitDistanceCm": 406.4855041503906,
+       "observedBackbufferHeight": 1440,
+       "observedBackbufferWidth": 2560,
+       "observedViewportHeight": 1440,
+       "observedViewportWidth": 2560,
+       "occlusion": {
+        "r.AOQuality": 2,
+        "r.AOSpecularOcclusionMode": 1,
+        "r.AmbientOcclusionLevels": -1,
+        "r.DistanceFieldAO": 1,
+        "r.LightMaxDrawDistanceScale": 0.8199999928474426,
+        "r.Lumen.DiffuseIndirect.Allow": 1,
+        "r.Shadow.Virtual.ResolutionLodBiasLocal": 0
+       },
+       "openDoors": [],
+       "overrides": {
+        "bloom": true,
+        "directionalLights": true,
+        "engineMessages": false,
+        "fog": true,
+        "forcedWeather": true,
+        "hallLampIntensity": 0,
+        "hallLampVisible": false,
+        "lampEmissionWeight": 0,
+        "lampSpillWeight": 0,
+        "pointLights": true,
+        "precipitationSettled": false,
+        "rainHidden": false,
+        "scaleFigure": false,
+        "snowHidden": false,
+        "spotLights": true
+       },
+       "packaged": false,
+       "playMode": "Inspection",
+       "puddle": 0,
+       "renderScalePct": 100,
+       "resident": {
+        "askedToLook": false,
+        "blink": 0,
+        "eyesCm": [
+         -1535.90314855658,
+         -20889.104590170435,
+         1128.6636675077862
+        ],
+        "followsTarget": true,
+        "forcedLod": -1,
+        "garmentLod": 0,
+        "headPitchDeg": 3.2151863146462643,
+        "headYawDeg": 0.004260782815359667,
+        "held": true,
+        "id": 11,
+        "lod": 0,
+        "lookPitchDeg": 0,
+        "lookYawDeg": 1.2722218725854064e-14,
+        "placeCm": [
+         -1835.9031486024724,
+         -20889.104578688024,
+         1128.6636560948655
+        ],
+        "shapesMatch": true,
+        "worldSeconds": 205.533344052732
+       },
+       "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+       "scalabilityLevel": 3,
+       "schemaVersion": 1,
+       "screenPercentageActual": 100,
+       "seed": "20260101",
+       "sessionState": "LiveCity",
+       "sheltered": false,
+       "shoulderDistanceCm": null,
+       "sunLux": 9.600000381469727,
+       "sunRenderedDeg": 53.75665597181162,
+       "sunRenderedDirection": [
+        0,
+        0.5912159608146575,
+        0.8065132904534194
+       ],
+       "sunSimDeg": 53.75641051568884,
+       "sunSimDirection": [
+        -0.0009383371117966576,
+        0.5912186712982684,
+        0.8065107576664892
+       ],
+       "wantingTextures": 0,
+       "weather": {
+        "blendAlpha": 1,
+        "blendDurationTicks": 1800,
+        "blendTicks": 0,
+        "currentState": "Clear",
+        "holdTicksRemaining": 5917,
+        "materialWindGustStrength": 0.22503668069839478,
+        "mist": 0.05,
+        "morningMistWeight": 0,
+        "rain": 0,
+        "simPuddle": 0,
+        "simWetness": 0,
+        "snow": 0,
+        "state": "Clear",
+        "targetState": "Clear",
+        "windGustStrength": 0.3006548278430925,
+        "windStrength": 0.25,
+        "windTime": 60.94249999999939,
+        "windX": 0.865940791306659,
+        "windY": 0.5001465244817738
+       },
+       "weatherHistory": [
+        {
+         "currentState": "Clear",
+         "forcedWeather": false,
+         "frameId": 4215,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 40500
+        },
+        {
+         "currentState": "Clear",
+         "forcedWeather": true,
+         "frameId": 4276,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 21600
+        }
+       ],
+       "weatherHistoryTruncated": false,
+       "wetness": 0
+      },
+      "headPx": 183,
+      "id": 11,
+      "key": "Constable",
+      "lensDeg": 75,
+      "personSha256": "ac06a6c7edf43bef80f2a60c004be9f640bfc3f00aabb308f47f388a506ba193",
+      "preset": "epic",
+      "sha256": "7026e4f65bc22b7a0c447555ba99b2ecfeec75754e87f242b8f8c85d974d3794",
+      "sideDeg": 0,
+      "view": "shoulder",
+      "yawDeg": 180
+     }
+    },
+    "round-five": {
+     "night": {
+      "_jsonSHA256": "b437f1e0f6fde86460ef6ae581eed9ad92a525bfa3d00821c3a9fee46b0a8ee5",
+      "build": {
+       "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+       "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+       "gameModuleSha256": "55ace1cfb9e1429fc5b51b00e999726aa7cb217c7b14b825f79fc0844796d93d",
+       "sharedSha256": "2a1a6999f123b43e8e7238415bf967ee133315333da73f14fe7d73a2eff07d45"
+      },
+      "condition": "night",
+      "exec": [],
+      "face": [
+       0,
+       0,
+       0
+      ],
+      "faceGrey": null,
+      "farCm": 209.6,
+      "feetCm": [
+       -1522,
+       -20888,
+       962.2
+      ],
+      "file": "shoulder__night.png",
+      "forcedLevel": null,
+      "frameSeal": "0a3bb7b9eb6b52601b670602ed53eba2f66118729f6ce7a2b43401c2fbf61640",
+      "game": {
+       "activeUpscalerRenderer": "TSR",
+       "actorPose": {
+        "kind": "ghostCamera",
+        "pitchDeg": -1.579999999999984,
+        "rollDeg": 0,
+        "xCm": -1722,
+        "yCm": -20888,
+        "yawDeg": 0,
+        "zCm": 1120.2
+       },
+       "adaptation": {
+        "bias": -1.5399999618530273,
+        "enabled": true,
+        "exposure": 2.7510807514190674,
+        "luminanceMax": 1,
+        "maxBrightness": 1,
+        "method": 0,
+        "minBrightness": -3
+       },
+       "cameraPose": {
+        "activeSessionSpeedCmPerSec": 600,
+        "eyePitchDeg": -1.579999999999984,
+        "eyeRollDeg": 0,
+        "eyeXCm": -1722,
+        "eyeYCm": -20888,
+        "eyeYawDeg": 0,
+        "eyeZCm": 1120.2,
+        "fovDeg": 75,
+        "pitchDeg": -1.58,
+        "posXCm": -1722,
+        "posYCm": -20888,
+        "posZCm": 1120.2,
+        "yawDeg": 0
+       },
+       "captureMethod": "offscreenViewport",
+       "checkId": "XR-epic-play-1",
+       "clock": {
+        "day": 3,
+        "paused": false,
+        "season": 0,
+        "tickInDay": 40508,
+        "year": 1
+       },
+       "districtName": "Guild & Maritime Customs Quarter",
+       "effectivePreset": "Epic",
+       "ev100": -1.4599984884262085,
+       "expectedHeight": 1440,
+       "expectedWidth": 2560,
+       "filename": "XR-epic-11-shoulder__night.png",
+       "frameId": 7964,
+       "graphicsQualityPreset": "Epic",
+       "hudHidden": true,
+       "lampWeight": 1,
+       "lensBlocked": false,
+       "missingMaterialCount": -1,
+       "missingMaterials": [],
+       "naniteAsyncBusy": false,
+       "nearPlaneHitDistanceCm": 406.4855041503906,
+       "observedBackbufferHeight": 1440,
+       "observedBackbufferWidth": 2560,
+       "observedViewportHeight": 1440,
+       "observedViewportWidth": 2560,
+       "occlusion": {
+        "r.AOQuality": 2,
+        "r.AOSpecularOcclusionMode": 1,
+        "r.AmbientOcclusionLevels": -1,
+        "r.DistanceFieldAO": 1,
+        "r.LightMaxDrawDistanceScale": 0.8199999928474426,
+        "r.Lumen.DiffuseIndirect.Allow": 1,
+        "r.Shadow.Virtual.ResolutionLodBiasLocal": 0
+       },
+       "openDoors": [],
+       "overrides": {
+        "bloom": true,
+        "directionalLights": true,
+        "engineMessages": false,
+        "fog": true,
+        "forcedWeather": true,
+        "hallLampIntensity": 0,
+        "hallLampVisible": false,
+        "lampEmissionWeight": 1,
+        "lampSpillWeight": 1,
+        "pointLights": true,
+        "precipitationSettled": false,
+        "rainHidden": false,
+        "scaleFigure": false,
+        "snowHidden": false,
+        "spotLights": true
+       },
+       "packaged": false,
+       "playMode": "Inspection",
+       "puddle": 0,
+       "renderScalePct": 100,
+       "resident": {
+        "askedToLook": false,
+        "blink": 0,
+        "eyesCm": [
+         -1535.90314855658,
+         -20889.104590170435,
+         1128.6636675077862
+        ],
+        "followsTarget": true,
+        "forcedLod": -1,
+        "garmentLod": 0,
+        "headPitchDeg": 3.2151863146462643,
+        "headYawDeg": 0.004260782815359667,
+        "held": true,
+        "id": 11,
+        "lod": 0,
+        "lookPitchDeg": 0,
+        "lookYawDeg": 1.2722218725854064e-14,
+        "placeCm": [
+         -1835.9031486024724,
+         -20889.104578688024,
+         1128.6636560948655
+        ],
+        "shapesMatch": true,
+        "worldSeconds": 265.50001384690404
+       },
+       "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+       "scalabilityLevel": 3,
+       "schemaVersion": 1,
+       "screenPercentageActual": 100,
+       "seed": "20260101",
+       "sessionState": "LiveCity",
+       "sheltered": false,
+       "shoulderDistanceCm": null,
+       "sunLux": 0,
+       "sunRenderedDeg": -48.519251377647095,
+       "sunRenderedDirection": [
+        -0.31031982028060145,
+        0.5851781402180896,
+        -0.749178318794606
+       ],
+       "sunSimDeg": -48.550294841447986,
+       "sunSimDirection": [
+        -0.30944724785294125,
+        0.5851807891025848,
+        -0.7495370870487441
+       ],
+       "wantingTextures": 0,
+       "weather": {
+        "blendAlpha": 1,
+        "blendDurationTicks": 1800,
+        "blendTicks": 0,
+        "currentState": "Clear",
+        "holdTicksRemaining": 4724,
+        "materialWindGustStrength": 0.22503668069839478,
+        "mist": 0.05,
+        "morningMistWeight": 0,
+        "rain": 0,
+        "simPuddle": 0,
+        "simWetness": 0,
+        "snow": 0,
+        "state": "Clear",
+        "targetState": "Clear",
+        "windGustStrength": 0.3239226635839605,
+        "windStrength": 0.25,
+        "windTime": 117.60999999999872,
+        "windX": 0.865940791306659,
+        "windY": 0.5001465244817738
+       },
+       "weatherHistory": [
+        {
+         "currentState": "Clear",
+         "forcedWeather": false,
+         "frameId": 4215,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 40500
+        },
+        {
+         "currentState": "Clear",
+         "forcedWeather": true,
+         "frameId": 4276,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 21600
+        }
+       ],
+       "weatherHistoryTruncated": false,
+       "wetness": 0
+      },
+      "headPx": 183,
+      "id": 11,
+      "key": "Constable",
+      "lensDeg": 75,
+      "personSha256": "fb8c67febf25eb904b2c0324bda111654378aa05f51285967f2d2cf9e307a45f",
+      "preset": "epic",
+      "sha256": "4189e2ecf2e101c091dd4f328b48a3561b8326467a9d56e63f3f2862f82c3a76",
+      "sideDeg": 0,
+      "view": "shoulder",
+      "yawDeg": 180
+     },
+     "noon": {
+      "_jsonSHA256": "0ca64a24fe50c75cae712df85383bdf55d95300d059aaf7911eb623f64928c3e",
+      "build": {
+       "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+       "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+       "gameModuleSha256": "55ace1cfb9e1429fc5b51b00e999726aa7cb217c7b14b825f79fc0844796d93d",
+       "sharedSha256": "2a1a6999f123b43e8e7238415bf967ee133315333da73f14fe7d73a2eff07d45"
+      },
+      "condition": "noon",
+      "exec": [],
+      "face": [
+       0,
+       0,
+       0
+      ],
+      "faceGrey": null,
+      "farCm": 209.6,
+      "feetCm": [
+       -1522,
+       -20888,
+       962.2
+      ],
+      "file": "shoulder__noon.png",
+      "forcedLevel": null,
+      "frameSeal": "4ceab7f010442e5a8714f410f3c3a08bec31d0992416d63ea0fcedbf81660b75",
+      "game": {
+       "activeUpscalerRenderer": "TSR",
+       "actorPose": {
+        "kind": "ghostCamera",
+        "pitchDeg": -1.579999999999984,
+        "rollDeg": 0,
+        "xCm": -1722,
+        "yCm": -20888,
+        "yawDeg": 0,
+        "zCm": 1120.2
+       },
+       "adaptation": {
+        "bias": -0.10000002384185791,
+        "enabled": true,
+        "exposure": 1.1892075538635254,
+        "luminanceMax": 1,
+        "maxBrightness": 2.799999237060547,
+        "method": 0,
+        "minBrightness": -0.35000038146972656
+       },
+       "cameraPose": {
+        "activeSessionSpeedCmPerSec": 600,
+        "eyePitchDeg": -1.579999999999984,
+        "eyeRollDeg": 0,
+        "eyeXCm": -1722,
+        "eyeYCm": -20888,
+        "eyeYawDeg": 0,
+        "eyeZCm": 1120.2,
+        "fovDeg": 75,
+        "pitchDeg": -1.58,
+        "posXCm": -1722,
+        "posYCm": -20888,
+        "posZCm": 1120.2,
+        "yawDeg": 0
+       },
+       "captureMethod": "offscreenViewport",
+       "checkId": "XR-epic-play-1",
+       "clock": {
+        "day": 3,
+        "paused": false,
+        "season": 0,
+        "tickInDay": 21608,
+        "year": 1
+       },
+       "districtName": "Guild & Maritime Customs Quarter",
+       "effectivePreset": "Epic",
+       "ev100": -0.2500005066394806,
+       "expectedHeight": 1440,
+       "expectedWidth": 2560,
+       "filename": "XR-epic-11-shoulder__noon.png",
+       "frameId": 6087,
+       "graphicsQualityPreset": "Epic",
+       "hudHidden": true,
+       "lampWeight": 0,
+       "lensBlocked": false,
+       "missingMaterialCount": -1,
+       "missingMaterials": [],
+       "naniteAsyncBusy": false,
+       "nearPlaneHitDistanceCm": 406.4855041503906,
+       "observedBackbufferHeight": 1440,
+       "observedBackbufferWidth": 2560,
+       "observedViewportHeight": 1440,
+       "observedViewportWidth": 2560,
+       "occlusion": {
+        "r.AOQuality": 2,
+        "r.AOSpecularOcclusionMode": 1,
+        "r.AmbientOcclusionLevels": -1,
+        "r.DistanceFieldAO": 1,
+        "r.LightMaxDrawDistanceScale": 0.8199999928474426,
+        "r.Lumen.DiffuseIndirect.Allow": 1,
+        "r.Shadow.Virtual.ResolutionLodBiasLocal": 0
+       },
+       "openDoors": [],
+       "overrides": {
+        "bloom": true,
+        "directionalLights": true,
+        "engineMessages": false,
+        "fog": true,
+        "forcedWeather": true,
+        "hallLampIntensity": 0,
+        "hallLampVisible": false,
+        "lampEmissionWeight": 0,
+        "lampSpillWeight": 0,
+        "pointLights": true,
+        "precipitationSettled": false,
+        "rainHidden": false,
+        "scaleFigure": false,
+        "snowHidden": false,
+        "spotLights": true
+       },
+       "packaged": false,
+       "playMode": "Inspection",
+       "puddle": 0,
+       "renderScalePct": 100,
+       "resident": {
+        "askedToLook": false,
+        "blink": 0,
+        "eyesCm": [
+         -1535.90314855658,
+         -20889.104590170435,
+         1128.6636675077862
+        ],
+        "followsTarget": true,
+        "forcedLod": -1,
+        "garmentLod": 0,
+        "headPitchDeg": 3.2151863146462643,
+        "headYawDeg": 0.004260782815359667,
+        "held": true,
+        "id": 11,
+        "lod": 0,
+        "lookPitchDeg": 0,
+        "lookYawDeg": 1.2722218725854064e-14,
+        "placeCm": [
+         -1835.9031486024724,
+         -20889.104578688024,
+         1128.6636560948655
+        ],
+        "shapesMatch": true,
+        "worldSeconds": 202.93334391713142
+       },
+       "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+       "scalabilityLevel": 3,
+       "schemaVersion": 1,
+       "screenPercentageActual": 100,
+       "seed": "20260101",
+       "sessionState": "LiveCity",
+       "sheltered": false,
+       "shoulderDistanceCm": null,
+       "sunLux": 9.600000381469727,
+       "sunRenderedDeg": 53.75665597181162,
+       "sunRenderedDirection": [
+        0,
+        0.5912159608146575,
+        0.8065132904534194
+       ],
+       "sunSimDeg": 53.75641051568884,
+       "sunSimDirection": [
+        -0.0009383371117966576,
+        0.5912186712982684,
+        0.8065107576664892
+       ],
+       "wantingTextures": 0,
+       "weather": {
+        "blendAlpha": 1,
+        "blendDurationTicks": 1800,
+        "blendTicks": 0,
+        "currentState": "Clear",
+        "holdTicksRemaining": 5964,
+        "materialWindGustStrength": 0.22503668069839478,
+        "mist": 0.05,
+        "morningMistWeight": 0,
+        "rain": 0,
+        "simPuddle": 0,
+        "simWetness": 0,
+        "snow": 0,
+        "state": "Clear",
+        "targetState": "Clear",
+        "windGustStrength": 0.3294586077574918,
+        "windStrength": 0.25,
+        "windTime": 58.70999999999942,
+        "windX": 0.865940791306659,
+        "windY": 0.5001465244817738
+       },
+       "weatherHistory": [
+        {
+         "currentState": "Clear",
+         "forcedWeather": false,
+         "frameId": 4215,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 40500
+        },
+        {
+         "currentState": "Clear",
+         "forcedWeather": true,
+         "frameId": 4276,
+         "simPuddle": 0,
+         "simWetness": 0,
+         "targetState": "Clear",
+         "tickInDay": 21600
+        }
+       ],
+       "weatherHistoryTruncated": false,
+       "wetness": 0
+      },
+      "headPx": 183,
+      "id": 11,
+      "key": "Constable",
+      "lensDeg": 75,
+      "personSha256": "fb8c67febf25eb904b2c0324bda111654378aa05f51285967f2d2cf9e307a45f",
+      "preset": "epic",
+      "sha256": "cffaa330af412be651df037abeb39db726f0cf273c58676fae01f2bee65e7c1a",
+      "sideDeg": 0,
+      "view": "shoulder",
+      "yawDeg": 180
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,1634 @@
+{
+ "D19": {
+  "model": 1,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:47:18.507Z",
+   "frozenUtc": "2026-12-31T17:48:39.356Z",
+   "sha256": "192a903be7e474e1dee465efa9dc68bdfb4f9bfe0a8fd79d7d3d3e1a93eb49a7",
+   "excerptSha256": "192a903be7e474e1dee465efa9dc68bdfb4f9bfe0a8fd79d7d3d3e1a93eb49a7",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:49:28.307Z",
+   "frozenUtc": "2026-12-31T17:53:44.792Z",
+   "sha256": "bc353466912a3d2026953d9970b4f311173d484c832730b757c463c1e7c1c9a8",
+   "excerptSha256": "bc353466912a3d2026953d9970b4f311173d484c832730b757c463c1e7c1c9a8",
+   "images": [
+    "01.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R22": {
+  "model": 1,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:47:46.135Z",
+   "frozenUtc": "2026-12-31T17:49:14.374Z",
+   "sha256": "8d483bf204997c855c26629be53d89f2dc8f0b18f1b213b310a61df70f3bd4c5",
+   "excerptSha256": "8d483bf204997c855c26629be53d89f2dc8f0b18f1b213b310a61df70f3bd4c5",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:49:29.483Z",
+   "frozenUtc": "2026-12-31T17:54:23.264Z",
+   "sha256": "59765daf4a2df28f7fa48693c6cbe2716a8736c56e3b45cc63ff724765fb4eb0",
+   "excerptSha256": "59765daf4a2df28f7fa48693c6cbe2716a8736c56e3b45cc63ff724765fb4eb0",
+   "images": [
+    "01.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D23": {
+  "model": 2,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:01:33.924Z",
+   "frozenUtc": "2026-12-31T17:02:50.487Z",
+   "sha256": "39d3d8c7a1b1b7745e29eacaa0eb804051d87a35b995b807d0ee69be4bce9b7f",
+   "excerptSha256": "0458728b9a912a7fe473899d8f7614e5ab597d03bc3cc1ee3260b932562d3dd0",
+   "images": [
+    "01.png",
+    "02.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:03:21.712Z",
+   "frozenUtc": "2026-12-31T17:06:28.699Z",
+   "sha256": "9da0173911f6341b3a97c8bee9447f7cd995c65a2af1bed977713b5e31f4ab0e",
+   "excerptSha256": "9da0173911f6341b3a97c8bee9447f7cd995c65a2af1bed977713b5e31f4ab0e",
+   "images": [
+    "02.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R18": {
+  "model": 2,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:01:39.564Z",
+   "frozenUtc": "2026-12-31T17:03:06.752Z",
+   "sha256": "89c00bb2014bb6f1a93c9f122c9165688b0bdf80b36ab5a5ef80aa73870808ff",
+   "excerptSha256": "165fc0ab9ef04911cd0c54b14e9252b6a0a3ce7e00dc84795db1bd08d63b26cc",
+   "images": [
+    "01.png",
+    "02.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:03:22.760Z",
+   "frozenUtc": "2026-12-31T17:06:45.945Z",
+   "sha256": "e510a9354e2314b0d1a753107724541f0eaad92fd084674bee1b476f1928a0e7",
+   "excerptSha256": "e510a9354e2314b0d1a753107724541f0eaad92fd084674bee1b476f1928a0e7",
+   "images": [
+    "02.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D16": {
+  "model": 3,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:03:31.894Z",
+   "frozenUtc": "2026-12-31T17:05:15.584Z",
+   "sha256": "2422e7bb4fda6162b8959eb32d954f1d13ded65e933466df466aef3f2e0f3052",
+   "excerptSha256": "2422e7bb4fda6162b8959eb32d954f1d13ded65e933466df466aef3f2e0f3052",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:05:40.572Z",
+   "frozenUtc": "2026-12-31T17:10:19.338Z",
+   "sha256": "6d37b148252659f6dcd316ff1107347278e221c8249b40a491cfb53cb2fda720",
+   "excerptSha256": "6d37b148252659f6dcd316ff1107347278e221c8249b40a491cfb53cb2fda720",
+   "images": [
+    "03.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R08": {
+  "model": 3,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:03:46.329Z",
+   "frozenUtc": "2026-12-31T17:05:13.174Z",
+   "sha256": "9e5b3a307289fc190c9fb790ea771e107123257507e772d9e5f9ba9dbc6687a4",
+   "excerptSha256": "9e5b3a307289fc190c9fb790ea771e107123257507e772d9e5f9ba9dbc6687a4",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:05:41.741Z",
+   "frozenUtc": "2026-12-31T17:10:18.071Z",
+   "sha256": "4f69bfc78ba94a3d281877b5e50e2f5fa6715c01c9f46282151d69dc25d26e2d",
+   "excerptSha256": "4f69bfc78ba94a3d281877b5e50e2f5fa6715c01c9f46282151d69dc25d26e2d",
+   "images": [
+    "03.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D11": {
+  "model": 4,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:49:03.297Z",
+   "frozenUtc": "2026-12-31T17:50:45.335Z",
+   "sha256": "cc5da8d21ce032bf53e1c7052f8b3b9e8ab2bba167cfbd9ef031ccb424224c9d",
+   "excerptSha256": "cc5da8d21ce032bf53e1c7052f8b3b9e8ab2bba167cfbd9ef031ccb424224c9d",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:51:07.145Z",
+   "frozenUtc": "2026-12-31T17:55:04.672Z",
+   "sha256": "0adf007b9b4bac28a29a90895a38f657ddc85b332352aa0518326095c60d4620",
+   "excerptSha256": "0adf007b9b4bac28a29a90895a38f657ddc85b332352aa0518326095c60d4620",
+   "images": [
+    "04.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R19": {
+  "model": 4,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:49:12.583Z",
+   "frozenUtc": "2026-12-31T17:50:54.558Z",
+   "sha256": "adbbfa0969531d3f4b6552f19253eaf38454d33fc1256d7bb5ee8b664a8768b5",
+   "excerptSha256": "adbbfa0969531d3f4b6552f19253eaf38454d33fc1256d7bb5ee8b664a8768b5",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:51:08.457Z",
+   "frozenUtc": "2026-12-31T17:55:17.429Z",
+   "sha256": "b4fc866e1ab97818ae3556fe822636dacaba1c3ea77c1f184160a365906eaf7a",
+   "excerptSha256": "b4fc866e1ab97818ae3556fe822636dacaba1c3ea77c1f184160a365906eaf7a",
+   "images": [
+    "04.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D15": {
+  "model": 5,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:49:41.293Z",
+   "frozenUtc": "2026-12-31T17:51:25.359Z",
+   "sha256": "e8723538fc1c5833b01902207185b2534eab575eceea45396ad2f2aa5e214f5c",
+   "excerptSha256": "e8723538fc1c5833b01902207185b2534eab575eceea45396ad2f2aa5e214f5c",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:51:38.392Z",
+   "frozenUtc": "2026-12-31T17:56:47.918Z",
+   "sha256": "7800984c939f5a23cbc6b57db3a2df21a892363476e6c682f7a2cd84633021d2",
+   "excerptSha256": "7800984c939f5a23cbc6b57db3a2df21a892363476e6c682f7a2cd84633021d2",
+   "images": [
+    "05.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R05": {
+  "model": 5,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:49:49.752Z",
+   "frozenUtc": "2026-12-31T17:50:54.157Z",
+   "sha256": "7112c81aa9a6018cba9b5a92f9bd4e1203237ed8e8280dbde102b8900cdc0973",
+   "excerptSha256": "7112c81aa9a6018cba9b5a92f9bd4e1203237ed8e8280dbde102b8900cdc0973",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:51:39.544Z",
+   "frozenUtc": "2026-12-31T17:56:02.347Z",
+   "sha256": "ec72394a82755d761aa02d24195e0b818c658526b8301cbabb48c21ce9523e19",
+   "excerptSha256": "ec72394a82755d761aa02d24195e0b818c658526b8301cbabb48c21ce9523e19",
+   "images": [
+    "05.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D10": {
+  "model": 6,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:45:49.359Z",
+   "frozenUtc": "2026-12-31T17:47:36.691Z",
+   "sha256": "5904ef36d0dafb8514c9b4ea91216aa615cf45d3743773ffca8b94cca337a2bc",
+   "excerptSha256": "5904ef36d0dafb8514c9b4ea91216aa615cf45d3743773ffca8b94cca337a2bc",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:06.972Z",
+   "frozenUtc": "2026-12-31T17:52:40.685Z",
+   "sha256": "a4b066cf9097765ec2ea8fae130bf0df7d3daa55e631e6bca4a5cde165272252",
+   "excerptSha256": "a4b066cf9097765ec2ea8fae130bf0df7d3daa55e631e6bca4a5cde165272252",
+   "images": [
+    "field.webp",
+    "street.webp",
+    "06.png",
+    "shuangjin-dark.png"
+   ]
+  }
+ },
+ "R11": {
+  "model": 6,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:45:56.794Z",
+   "frozenUtc": "2026-12-31T17:47:51.889Z",
+   "sha256": "31d9866f3b1af1fc0fb4ee7ff703723fd81d0814b83d5bea579bf02ba7effb8d",
+   "excerptSha256": "31d9866f3b1af1fc0fb4ee7ff703723fd81d0814b83d5bea579bf02ba7effb8d",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:08.189Z",
+   "frozenUtc": "2026-12-31T17:52:34.598Z",
+   "sha256": "38da95e95c4537317df8a9ebf3f5e4d8c7e7c1f8feb1b1d8b939f25573f495d8",
+   "excerptSha256": "38da95e95c4537317df8a9ebf3f5e4d8c7e7c1f8feb1b1d8b939f25573f495d8",
+   "images": [
+    "06.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D14": {
+  "model": 7,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:50:26.374Z",
+   "frozenUtc": "2026-12-31T17:51:47.292Z",
+   "sha256": "f321aa0ab636871ff780b10ed75dbb09b7c2a3a4932291704dbac74d6d7e0959",
+   "excerptSha256": "f321aa0ab636871ff780b10ed75dbb09b7c2a3a4932291704dbac74d6d7e0959",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:52:18.042Z",
+   "frozenUtc": "2026-12-31T17:56:49.448Z",
+   "sha256": "96104c1c3c1aa99a5ef2475cf71c0b853c5e62ec0f4ff34b53be29254ea5f6b8",
+   "excerptSha256": "96104c1c3c1aa99a5ef2475cf71c0b853c5e62ec0f4ff34b53be29254ea5f6b8",
+   "images": [
+    "07.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R23": {
+  "model": 7,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:50:34.251Z",
+   "frozenUtc": "2026-12-31T17:52:05.026Z",
+   "sha256": "c387808c8d80d01ce276c87fdc37f0c9c35555072e504c2ed9ac3aff250aa0f9",
+   "excerptSha256": "c387808c8d80d01ce276c87fdc37f0c9c35555072e504c2ed9ac3aff250aa0f9",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:52:19.197Z",
+   "frozenUtc": "2026-12-31T17:56:22.400Z",
+   "sha256": "059a6b90fbe4e42083ed73db321ddb967288ef692797f0159f0b01e205dd34c4",
+   "excerptSha256": "059a6b90fbe4e42083ed73db321ddb967288ef692797f0159f0b01e205dd34c4",
+   "images": [
+    "07.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D01": {
+  "model": 8,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:51:49.067Z",
+   "frozenUtc": "2026-12-31T17:54:06.287Z",
+   "sha256": "dd01c5e297646a96322e33ba76714d0009b98ff333a50cb8f320e4a1c15b3089",
+   "excerptSha256": "dd01c5e297646a96322e33ba76714d0009b98ff333a50cb8f320e4a1c15b3089",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:54:44.580Z",
+   "frozenUtc": "2026-12-31T17:59:46.365Z",
+   "sha256": "292d4b7f5672dc550553e78e91c8643a4966122fd6348ab66c5e77793f46082b",
+   "excerptSha256": "292d4b7f5672dc550553e78e91c8643a4966122fd6348ab66c5e77793f46082b",
+   "images": [
+    "08.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R24": {
+  "model": 8,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:51:56.947Z",
+   "frozenUtc": "2026-12-31T17:53:47.250Z",
+   "sha256": "a83af0e3748ca7c7941a3df224ffe98a730dda8365ff6ebacb34fd78e9ce0003",
+   "excerptSha256": "a83af0e3748ca7c7941a3df224ffe98a730dda8365ff6ebacb34fd78e9ce0003",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:54:45.716Z",
+   "frozenUtc": "2026-12-31T17:59:21.965Z",
+   "sha256": "a0c991b0240618c1ed667482f1ba83bfd5562f2cf06f8dfe42c228314d36e451",
+   "excerptSha256": "a0c991b0240618c1ed667482f1ba83bfd5562f2cf06f8dfe42c228314d36e451",
+   "images": [
+    "08.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D09": {
+  "model": 9,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:02:12.226Z",
+   "frozenUtc": "2026-12-31T17:04:28.953Z",
+   "sha256": "9541d5548906a9fe9cc5a38ed7e59623fcf377220feb5569e146ee6d541053f5",
+   "excerptSha256": "09222e86307d51c71017eb2e9ad0305932e6e1e10c22adaba2b297b4d889fc49",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:04:54.996Z",
+   "frozenUtc": "2026-12-31T17:09:11.843Z",
+   "sha256": "dda1b6959349c3d8837e43fe5221f5cdad068889cf26d1725d0b71ec90f883d4",
+   "excerptSha256": "dda1b6959349c3d8837e43fe5221f5cdad068889cf26d1725d0b71ec90f883d4",
+   "images": [
+    "09.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R01": {
+  "model": 9,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:02:19.840Z",
+   "frozenUtc": "2026-12-31T17:04:23.060Z",
+   "sha256": "430b00525ee1802c15456e63c8bfe41af0f86f4c25e03a3c258803f9ebc71425",
+   "excerptSha256": "52d7ccbc470900737e99e37b58fdf6d08d8e9e9bd6de0bbb56157c8196c886da",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:04:56.171Z",
+   "frozenUtc": "2026-12-31T17:09:43.182Z",
+   "sha256": "a28af7433f9f9d95f22cda75e4068a85e3bce83065d7440c4a44e6472755501c",
+   "excerptSha256": "a28af7433f9f9d95f22cda75e4068a85e3bce83065d7440c4a44e6472755501c",
+   "images": [
+    "09.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D03": {
+  "model": 10,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:54:56.761Z",
+   "frozenUtc": "2026-12-31T17:56:13.156Z",
+   "sha256": "93ae5028e1ab3201dc45825441ac66aeec8d8673d31227233305df90f22eeb05",
+   "excerptSha256": "93ae5028e1ab3201dc45825441ac66aeec8d8673d31227233305df90f22eeb05",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:56:48.149Z",
+   "frozenUtc": "2026-12-31T18:01:34.077Z",
+   "sha256": "4f6829654789c8b74a8d0c0225d38ca70757483b7ef97550a9060b9fdd541ef6",
+   "excerptSha256": "4f6829654789c8b74a8d0c0225d38ca70757483b7ef97550a9060b9fdd541ef6",
+   "images": [
+    "10.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R07": {
+  "model": 10,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:55:04.294Z",
+   "frozenUtc": "2026-12-31T17:56:33.179Z",
+   "sha256": "9cae7f6ea96a40c1cc42060c813c5b870923d67c4f58943941a5cd20e937d3bc",
+   "excerptSha256": "9cae7f6ea96a40c1cc42060c813c5b870923d67c4f58943941a5cd20e937d3bc",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:56:49.285Z",
+   "frozenUtc": "2026-12-31T18:01:52.879Z",
+   "sha256": "7284a9b1710a92dd77285a92876861155607bd18e1862fdfbb50457fb506b139",
+   "excerptSha256": "7284a9b1710a92dd77285a92876861155607bd18e1862fdfbb50457fb506b139",
+   "images": [
+    "10.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D12": {
+  "model": 11,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:46:09.733Z",
+   "frozenUtc": "2026-12-31T17:47:25.969Z",
+   "sha256": "25818cda38495d740ef9d15605c687e8a024b524440add2a9f13951f0c8ccfac",
+   "excerptSha256": "25818cda38495d740ef9d15605c687e8a024b524440add2a9f13951f0c8ccfac",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:28.974Z",
+   "frozenUtc": "2026-12-31T17:53:17.316Z",
+   "sha256": "9b8a1ad01783e8fbc42ca93d613233622b867a4e862544e88e8385e5003d65ad",
+   "excerptSha256": "9b8a1ad01783e8fbc42ca93d613233622b867a4e862544e88e8385e5003d65ad",
+   "images": [
+    "11.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R12": {
+  "model": 11,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:46:17.114Z",
+   "frozenUtc": "2026-12-31T17:48:13.826Z",
+   "sha256": "a081abb588777025472836b789146d85bc603180732d933b61eaedbe030ec8ef",
+   "excerptSha256": "a081abb588777025472836b789146d85bc603180732d933b61eaedbe030ec8ef",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:30.053Z",
+   "frozenUtc": "2026-12-31T17:54:00.770Z",
+   "sha256": "508c9c527b6dd074cfea226b562786bfe663977079b33c79fc073eac23e40c06",
+   "excerptSha256": "508c9c527b6dd074cfea226b562786bfe663977079b33c79fc073eac23e40c06",
+   "images": [
+    "11.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D02": {
+  "model": 12,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:55:56.907Z",
+   "frozenUtc": "2026-12-31T17:56:59.860Z",
+   "sha256": "0081ecf5cdf7372ab43a4be1514dafab806718bd461ae5977f58e06de8cc8461",
+   "excerptSha256": "0081ecf5cdf7372ab43a4be1514dafab806718bd461ae5977f58e06de8cc8461",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:58:03.701Z",
+   "frozenUtc": "2026-12-31T18:02:37.193Z",
+   "sha256": "2232218efb30a3494c1b65e7a62a321622cd7e95a0d652d9113473a2f3d51f9e",
+   "excerptSha256": "2232218efb30a3494c1b65e7a62a321622cd7e95a0d652d9113473a2f3d51f9e",
+   "images": [
+    "12.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R14": {
+  "model": 12,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:56:12.217Z",
+   "frozenUtc": "2026-12-31T17:57:51.538Z",
+   "sha256": "dd7080df7d8761192c67f13c537e1b6506c739edc39bdfa851b7fc97a4f3e782",
+   "excerptSha256": "dd7080df7d8761192c67f13c537e1b6506c739edc39bdfa851b7fc97a4f3e782",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:58:04.766Z",
+   "frozenUtc": "2026-12-31T18:03:41.563Z",
+   "sha256": "6a0e6fd9d7254519faf7a98744f3ea8d73bfb463422046674566429c3a811357",
+   "excerptSha256": "6a0e6fd9d7254519faf7a98744f3ea8d73bfb463422046674566429c3a811357",
+   "images": [
+    "12.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D13": {
+  "model": 13,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:03:55.190Z",
+   "frozenUtc": "2026-12-31T17:05:28.290Z",
+   "sha256": "6c20fcaef190c3ddb8941f1216b383230e3df89a362ef9d4531574fbe6144bec",
+   "excerptSha256": "6c20fcaef190c3ddb8941f1216b383230e3df89a362ef9d4531574fbe6144bec",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:05:42.850Z",
+   "frozenUtc": "2026-12-31T17:10:28.631Z",
+   "sha256": "512efbe12ec382a8b2d5cfa5129d7df7c291ad17c20c416310d0a81e169f14fa",
+   "excerptSha256": "512efbe12ec382a8b2d5cfa5129d7df7c291ad17c20c416310d0a81e169f14fa",
+   "images": [
+    "13.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R04": {
+  "model": 13,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:04:03.796Z",
+   "frozenUtc": "2026-12-31T17:05:27.457Z",
+   "sha256": "60f045b44d81775e1abec5a41a8007df224699e47e733a3020a9248e423586b6",
+   "excerptSha256": "60f045b44d81775e1abec5a41a8007df224699e47e733a3020a9248e423586b6",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:05:44.000Z",
+   "frozenUtc": "2026-12-31T17:09:30.692Z",
+   "sha256": "e8bf010c3ef669342300f86bfe7b8bb62b4fa9739401bc92c35b52d7d1818330",
+   "excerptSha256": "e8bf010c3ef669342300f86bfe7b8bb62b4fa9739401bc92c35b52d7d1818330",
+   "images": [
+    "13.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D21": {
+  "model": 14,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:46:25.097Z",
+   "frozenUtc": "2026-12-31T17:47:21.504Z",
+   "sha256": "9a3594a0330b737937c89c9dd1044f0eaec57cce7df3c23a17a9a4971de1dedf",
+   "excerptSha256": "9a3594a0330b737937c89c9dd1044f0eaec57cce7df3c23a17a9a4971de1dedf",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:14.458Z",
+   "frozenUtc": "2026-12-31T17:53:14.067Z",
+   "sha256": "a68ab5e8e5667e5cadf8c85b022f86b6c29341508c467e06fa3f5f68991faa07",
+   "excerptSha256": "a68ab5e8e5667e5cadf8c85b022f86b6c29341508c467e06fa3f5f68991faa07",
+   "images": [
+    "14.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R16": {
+  "model": 14,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:46:33.247Z",
+   "frozenUtc": "2026-12-31T17:48:01.127Z",
+   "sha256": "4ae6b9185487391d641d5db73ea9d476e56a444dd5563bd13069625b98d8b848",
+   "excerptSha256": "4ae6b9185487391d641d5db73ea9d476e56a444dd5563bd13069625b98d8b848",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:15.725Z",
+   "frozenUtc": "2026-12-31T17:53:05.393Z",
+   "sha256": "f3236d5cdf5e486644ceae2aad55beba3065476ebe026d313c37350140775b97",
+   "excerptSha256": "f3236d5cdf5e486644ceae2aad55beba3065476ebe026d313c37350140775b97",
+   "images": [
+    "14.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D04": {
+  "model": 15,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:57:20.067Z",
+   "frozenUtc": "2026-12-31T17:58:53.809Z",
+   "sha256": "36820bf57344182961e335aaa6a1b337f2cfcb4d79241939f83ba1090cb7d500",
+   "excerptSha256": "36820bf57344182961e335aaa6a1b337f2cfcb4d79241939f83ba1090cb7d500",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:59:08.463Z",
+   "frozenUtc": "2026-12-31T18:03:30.901Z",
+   "sha256": "7f77183d4cd263a52ccb5f5fe51bf317453bdb4ecfd0c08fd4d464076909e9f3",
+   "excerptSha256": "7f77183d4cd263a52ccb5f5fe51bf317453bdb4ecfd0c08fd4d464076909e9f3",
+   "images": [
+    "15.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R20": {
+  "model": 15,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:57:27.627Z",
+   "frozenUtc": "2026-12-31T17:58:43.747Z",
+   "sha256": "a7f6474e1e92d14e4617debd6ede9a086884d0b7093dc6aa1779eb18d4fc9991",
+   "excerptSha256": "a7f6474e1e92d14e4617debd6ede9a086884d0b7093dc6aa1779eb18d4fc9991",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:59:09.641Z",
+   "frozenUtc": "2026-12-31T18:03:56.278Z",
+   "sha256": "14a3a7c207a7c422095857ef5c94a713be5814fc133b6188b81893131c605957",
+   "excerptSha256": "14a3a7c207a7c422095857ef5c94a713be5814fc133b6188b81893131c605957",
+   "images": [
+    "15.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D08": {
+  "model": 16,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:47:02.681Z",
+   "frozenUtc": "2026-12-31T17:48:44.105Z",
+   "sha256": "6c8aed48fde2ceb8babfb59475e99cd334e795193a6ff875cbe6f8b8410f1f67",
+   "excerptSha256": "6c8aed48fde2ceb8babfb59475e99cd334e795193a6ff875cbe6f8b8410f1f67",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:49:22.839Z",
+   "frozenUtc": "2026-12-31T17:54:00.719Z",
+   "sha256": "d61c86493d82dce9afcfca1f6952d8bd5813c5c5f0e06c34bdb6fa4235528e4c",
+   "excerptSha256": "d61c86493d82dce9afcfca1f6952d8bd5813c5c5f0e06c34bdb6fa4235528e4c",
+   "images": [
+    "16.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R03": {
+  "model": 16,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:47:10.264Z",
+   "frozenUtc": "2026-12-31T17:49:02.640Z",
+   "sha256": "d596d04bf812d67ca50f25cf7c0d34b2bb010adbfa1106d429c80509cfcdc7aa",
+   "excerptSha256": "d596d04bf812d67ca50f25cf7c0d34b2bb010adbfa1106d429c80509cfcdc7aa",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:49:23.974Z",
+   "frozenUtc": "2026-12-31T17:53:58.539Z",
+   "sha256": "61842254888eac9c739fafc8a7b57e3ace5d41f78fb62a22e543cce0c729e4bc",
+   "excerptSha256": "61842254888eac9c739fafc8a7b57e3ace5d41f78fb62a22e543cce0c729e4bc",
+   "images": [
+    "16.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D17": {
+  "model": 17,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:57:35.418Z",
+   "frozenUtc": "2026-12-31T17:59:02.817Z",
+   "sha256": "bfc0f03040d83a618fd1661647d8731b493e6161ea4f6448e197cf0ddebed430",
+   "excerptSha256": "bfc0f03040d83a618fd1661647d8731b493e6161ea4f6448e197cf0ddebed430",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:00:07.932Z",
+   "frozenUtc": "2026-12-31T18:04:12.242Z",
+   "sha256": "0ab37ac5ca4486e0326722cc3c5966712ae32c7e3bb964a72fb7a56ef3d947d2",
+   "excerptSha256": "0ab37ac5ca4486e0326722cc3c5966712ae32c7e3bb964a72fb7a56ef3d947d2",
+   "images": [
+    "17.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R09": {
+  "model": 17,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:57:43.975Z",
+   "frozenUtc": "2026-12-31T17:59:25.004Z",
+   "sha256": "ad0d636dc6aede2da5a5da6db6f393252be74168904b228474de776f37595bdb",
+   "excerptSha256": "ad0d636dc6aede2da5a5da6db6f393252be74168904b228474de776f37595bdb",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:00:09.198Z",
+   "frozenUtc": "2026-12-31T18:04:19.448Z",
+   "sha256": "22cd6c6f3c0c6ac5943487c16ce7f8391715a874e9f75d087877b8a6dc2dec63",
+   "excerptSha256": "22cd6c6f3c0c6ac5943487c16ce7f8391715a874e9f75d087877b8a6dc2dec63",
+   "images": [
+    "17.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D24": {
+  "model": 18,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:02:35.660Z",
+   "frozenUtc": "2026-12-31T17:04:31.975Z",
+   "sha256": "557efd52ae3dec2a986b29b1f15135c99a075e85f4d3c8b7ed007950dfb34a5e",
+   "excerptSha256": "ea699a1f07167644abec303d27d976bcc04feb9b4f2f1d816cb4e3891038a875",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:04:57.315Z",
+   "frozenUtc": "2026-12-31T17:08:49.976Z",
+   "sha256": "aa1b08ae287cc959364bc927905f41ff7115f3d7238505546bd99a7785bc090d",
+   "excerptSha256": "aa1b08ae287cc959364bc927905f41ff7115f3d7238505546bd99a7785bc090d",
+   "images": [
+    "18.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R21": {
+  "model": 18,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:02:43.694Z",
+   "frozenUtc": "2026-12-31T17:04:30.099Z",
+   "sha256": "6863181c9f7426a9af490b07db84e25e6b1ef50469e5c09aa8985cb8502661c1",
+   "excerptSha256": "f7b34de169e081ec49a4389ca254f68d14f6376fea8408c64e49b27101aa3f40",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:04:58.442Z",
+   "frozenUtc": "2026-12-31T17:08:56.302Z",
+   "sha256": "dd8f914f165d8e5b9fdb4956b5a23a936e7fa1cbb214c935abfa6321243a11c0",
+   "excerptSha256": "dd8f914f165d8e5b9fdb4956b5a23a936e7fa1cbb214c935abfa6321243a11c0",
+   "images": [
+    "18.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D07": {
+  "model": 19,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:58:31.526Z",
+   "frozenUtc": "2026-12-31T17:59:48.265Z",
+   "sha256": "b4a1a425958641a2ac44ec302b56fb62a4037d09efdd475dafbff76c09f344f3",
+   "excerptSha256": "b4a1a425958641a2ac44ec302b56fb62a4037d09efdd475dafbff76c09f344f3",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:00:10.530Z",
+   "frozenUtc": "2026-12-31T18:04:32.294Z",
+   "sha256": "ff7077559aaa10de701ab6eff66b1dacefc4d7fd6167bb440f82d06a3bd3042c",
+   "excerptSha256": "ff7077559aaa10de701ab6eff66b1dacefc4d7fd6167bb440f82d06a3bd3042c",
+   "images": [
+    "19.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R06": {
+  "model": 19,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:58:39.697Z",
+   "frozenUtc": "2026-12-31T17:59:50.244Z",
+   "sha256": "883be562b6181a462a061d6aa41f0cf1444b4459ac5e123dbe1732b3014b8622",
+   "excerptSha256": "883be562b6181a462a061d6aa41f0cf1444b4459ac5e123dbe1732b3014b8622",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:00:11.674Z",
+   "frozenUtc": "2026-12-31T18:04:20.061Z",
+   "sha256": "daf4b7641065764269a738f2b09a771cb0ba95b2a8c9c20c1438445700b417c2",
+   "excerptSha256": "daf4b7641065764269a738f2b09a771cb0ba95b2a8c9c20c1438445700b417c2",
+   "images": [
+    "19.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D20": {
+  "model": 20,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:59:19.571Z",
+   "frozenUtc": "2026-12-31T18:00:41.356Z",
+   "sha256": "21b1c8a2dcc311a4ed58648e5b3928e0a406138d393d2490610d50bfe66ed4b2",
+   "excerptSha256": "21b1c8a2dcc311a4ed58648e5b3928e0a406138d393d2490610d50bfe66ed4b2",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:03:11.837Z",
+   "frozenUtc": "2026-12-31T18:08:05.934Z",
+   "sha256": "08715272098579ec069a106adba0c59e179832d61934523ff28c1938dd13c54a",
+   "excerptSha256": "08715272098579ec069a106adba0c59e179832d61934523ff28c1938dd13c54a",
+   "images": [
+    "20.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R13": {
+  "model": 20,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:59:35.092Z",
+   "frozenUtc": "2026-12-31T18:00:49.214Z",
+   "sha256": "3cf2cf30d8b620f791de33377a01c5b3b1d48d1aa05b4aceb302f8d62de635e2",
+   "excerptSha256": "3cf2cf30d8b620f791de33377a01c5b3b1d48d1aa05b4aceb302f8d62de635e2",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:03:13.120Z",
+   "frozenUtc": "2026-12-31T18:07:55.555Z",
+   "sha256": "aa87aa3fb2671d5097bcb4752d72a1232782aa14c596fcc19006a6d6e18a2732",
+   "excerptSha256": "aa87aa3fb2671d5097bcb4752d72a1232782aa14c596fcc19006a6d6e18a2732",
+   "images": [
+    "20.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D18": {
+  "model": 21,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T18:00:24.561Z",
+   "frozenUtc": "2026-12-31T18:01:53.218Z",
+   "sha256": "59880cb1a7b17d96a3516cf8968ade7b63fabb4bf19e6e82514023020a2a9694",
+   "excerptSha256": "59880cb1a7b17d96a3516cf8968ade7b63fabb4bf19e6e82514023020a2a9694",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:04:40.484Z",
+   "frozenUtc": "2026-12-31T18:09:18.126Z",
+   "sha256": "765ca87544dd23a1d96364bc224f9cb72ccae4273ac25b6d255e5b2d555be41d",
+   "excerptSha256": "765ca87544dd23a1d96364bc224f9cb72ccae4273ac25b6d255e5b2d555be41d",
+   "images": [
+    "21.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R02": {
+  "model": 21,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T18:02:36.459Z",
+   "frozenUtc": "2026-12-31T18:04:13.128Z",
+   "sha256": "ffffdda7f8a167f5eb3f9026fd5770b741573651a1a4c88868e07a07aa300564",
+   "excerptSha256": "ffffdda7f8a167f5eb3f9026fd5770b741573651a1a4c88868e07a07aa300564",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:04:39.251Z",
+   "frozenUtc": "2026-12-31T18:08:52.228Z",
+   "sha256": "54e145fc3831fe1e3d0d7959972634ab2406d3c544851609b47dab8e4ba906b3",
+   "excerptSha256": "54e145fc3831fe1e3d0d7959972634ab2406d3c544851609b47dab8e4ba906b3",
+   "images": [
+    "21.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D22": {
+  "model": 22,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:46:46.091Z",
+   "frozenUtc": "2026-12-31T17:47:48.410Z",
+   "sha256": "b9cdcfb02e9b7262cfc3d0b5f19a7fd39884f50a89acba818bb669f68abb3975",
+   "excerptSha256": "b9cdcfb02e9b7262cfc3d0b5f19a7fd39884f50a89acba818bb669f68abb3975",
+   "images": [
+    "01.png",
+    "02.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:31.243Z",
+   "frozenUtc": "2026-12-31T17:52:26.411Z",
+   "sha256": "3b11723a4417bff56952338625792fbfa94f2373674aec3f9c9a2b49b27709b5",
+   "excerptSha256": "3b11723a4417bff56952338625792fbfa94f2373674aec3f9c9a2b49b27709b5",
+   "images": [
+    "22.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R10": {
+  "model": 22,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:46:52.730Z",
+   "frozenUtc": "2026-12-31T17:48:18.231Z",
+   "sha256": "d2cd155f3c0af97c79a17f9b891c8496d4e546bd34cc8d1dd3cc40d215e894a0",
+   "excerptSha256": "d2cd155f3c0af97c79a17f9b891c8496d4e546bd34cc8d1dd3cc40d215e894a0",
+   "images": [
+    "01.png",
+    "02.png",
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:48:32.424Z",
+   "frozenUtc": "2026-12-31T17:52:02.496Z",
+   "sha256": "75027a3decd7d6ad0228d2770b8d2be6fbca492b2aeba4e5d48acec25c82a236",
+   "excerptSha256": "75027a3decd7d6ad0228d2770b8d2be6fbca492b2aeba4e5d48acec25c82a236",
+   "images": [
+    "22.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D06": {
+  "model": 23,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T18:02:46.101Z",
+   "frozenUtc": "2026-12-31T18:03:58.020Z",
+   "sha256": "3d0ebb20fec0724d5f86a97e80ec0b264408d92d4aeca8a4fa862b88a25da26b",
+   "excerptSha256": "3d0ebb20fec0724d5f86a97e80ec0b264408d92d4aeca8a4fa862b88a25da26b",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:04:41.806Z",
+   "frozenUtc": "2026-12-31T18:08:51.748Z",
+   "sha256": "d208206246bceaabc5e38d2ad957da40099ccfb27616ad331e470a2cfd3ec79a",
+   "excerptSha256": "d208206246bceaabc5e38d2ad957da40099ccfb27616ad331e470a2cfd3ec79a",
+   "images": [
+    "23.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R15": {
+  "model": 23,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T18:02:53.438Z",
+   "frozenUtc": "2026-12-31T18:04:09.471Z",
+   "sha256": "d18dc0520926ab4aff7773098ac374efe8cf31f668fcc8db0e2e4b7f51b9626e",
+   "excerptSha256": "d18dc0520926ab4aff7773098ac374efe8cf31f668fcc8db0e2e4b7f51b9626e",
+   "images": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T18:04:42.987Z",
+   "frozenUtc": "2026-12-31T18:09:14.037Z",
+   "sha256": "0bdae24c01cfb7902800e62c892eee39a3efe906b9843276656422571f0ae4d3",
+   "excerptSha256": "0bdae24c01cfb7902800e62c892eee39a3efe906b9843276656422571f0ae4d3",
+   "images": [
+    "23.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "D05": {
+  "model": 24,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:01:57.608Z",
+   "frozenUtc": "2026-12-31T17:04:14.229Z",
+   "sha256": "e700d666b9b406f1e52c512bc8c6e8c6b378bc88e7a3f37060ff48127afd43cf",
+   "excerptSha256": "16792df4574a80612963576d5d683190846bb3f2b3833612a7628aeb00311938",
+   "images": [
+    "01.png",
+    "02.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:04:20.128Z",
+   "frozenUtc": "2026-12-31T17:10:50.541Z",
+   "sha256": "63d5033ce1b275a29577b6486b426e371c59c53d069e13f9e505a0e7785469e0",
+   "excerptSha256": "63d5033ce1b275a29577b6486b426e371c59c53d069e13f9e505a0e7785469e0",
+   "images": [
+    "24.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ },
+ "R17": {
+  "model": 24,
+  "reader": "gemini-4-neon-high",
+  "blind": {
+   "startUtc": "2026-12-31T17:02:04.007Z",
+   "frozenUtc": "2026-12-31T17:03:34.493Z",
+   "sha256": "b8daab74af3f5e07c351fce71f252fd5b3f7cee2794d27b406849140af3a9c54",
+   "excerptSha256": "cf86deb328656db400bfd12eaa748160bc21d85af9fbd19281899215e6e32a5e",
+   "images": [
+    "01.png",
+    "02.png",
+    "a.png",
+    "b.png",
+    "c.png"
+   ]
+  },
+  "final": {
+   "startUtc": "2026-12-31T17:04:21.328Z",
+   "frozenUtc": "2026-12-31T17:07:20.605Z",
+   "sha256": "96081a5b00f187ae6c76d23c00a210ead1686fa745d9210a93e2ed402d59433e",
+   "excerptSha256": "96081a5b00f187ae6c76d23c00a210ead1686fa745d9210a93e2ed402d59433e",
+   "images": [
+    "24.png",
+    "shuangjin-dark.png",
+    "field.webp",
+    "street.webp"
+   ]
+  }
+ }
+}

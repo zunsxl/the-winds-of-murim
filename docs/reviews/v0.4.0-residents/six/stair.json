@@ -1,0 +1,282 @@
+{
+ "note": "Inspection only. The feet are occluded by firewood. Ground access is estimated offline, with no live traversal.",
+ "access": {
+  "connection": "ST-39 / watch-stair",
+  "startCm": [
+   -4980,
+   20370,
+   2196.1
+  ],
+  "gridCm": 15,
+  "capsuleRadiusCm": 34,
+  "estimatedRouteLengthMCentre": 11.59,
+  "shoulder": "left",
+  "largestGridRiseCm": 8.51,
+  "status": "Offline estimate only",
+  "sweepSamples": 101,
+  "spacingCm": 2,
+  "largestHeightChangeCm": 0.117,
+  "leastLaneCm": 35.056,
+  "leastCapsuleGapCm": 1.087
+ },
+ "build": {
+  "commit": "d5210a1130af0db050c8dcdacde601802ee7f4f0",
+  "gameModuleSha256": "9d8cb6e5d0cf9d35e0b7517622e2a9cdce8be2e3720f53e02057787f9194345d",
+  "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+  "sharedSha256": "556df70ddf0fa953a9bdfa0f83efe4ed0edc82828b9b13a32bb8a720a243db38"
+ },
+ "frames": [
+  {
+   "view": "skirt-edge1-prime",
+   "raw": "epic/24_Watchman/skirt-edge1-prime__noon.png",
+   "record": "epic/24_Watchman/skirt-edge1-prime__noon.json",
+   "sha256": "b15660f8759642d8539820534b9d8f787511a748280f2ad81585f82080a1dbae",
+   "frameSeal": "dc14908aff65225cdb86ca410e0237554b92c2346ec8dd21e16fb9db7ef4f7b2",
+   "nativeCrop": "native/skirt-edge1-prime.png",
+   "cropSha256": "c59a26e2af698f31354039e00b6d3c04919630df789dd94bdc5b8e548bf7c760",
+   "cropRectangle": [
+    1138,
+    251,
+    1394,
+    443
+   ],
+   "viewport": [
+    2560,
+    1440
+   ],
+   "cameraPose": {
+    "posXCm": -5002.485,
+    "posYCm": 21650.607,
+    "posZCm": 2285.184,
+    "yawDeg": 235.262,
+    "pitchDeg": -9,
+    "activeSessionSpeedCmPerSec": 600,
+    "eyeXCm": -5002.485000000001,
+    "eyeYCm": 21650.607,
+    "eyeZCm": 2285.184,
+    "eyeYawDeg": -124.73800000000001,
+    "eyePitchDeg": -8.999999999999995,
+    "eyeRollDeg": 0,
+    "fovDeg": 75
+   },
+   "distanceCm": 3100.0,
+   "runId": "cba744d5eef94a4f9340a9c399fcb38a",
+   "frameId": 362,
+   "ev100": -0.2500005066394806,
+   "method": "offscreenViewport",
+   "lod": 1,
+   "garmentLod": 1,
+   "forcedLod": -1
+  },
+  {
+   "view": "skirt-edge1-low",
+   "raw": "epic/24_Watchman/skirt-edge1-low__noon.png",
+   "record": "epic/24_Watchman/skirt-edge1-low__noon.json",
+   "sha256": "c3a3742690065b98fbdcf02169e1c8911b2113ae463b7b27a9d5d8f759072429",
+   "frameSeal": "2d407bb33f24ed496d06c54922253f12e5cb6f4ece2e1cd244f920ba84db2b4a",
+   "nativeCrop": "native/skirt-edge1-low.png",
+   "cropSha256": "07484a9ed8acc84f68744475073daaf4748ae734335b0a5d18a4f7dc2a18c255",
+   "cropRectangle": [
+    1138,
+    253,
+    1394,
+    445
+   ],
+   "viewport": [
+    2560,
+    1440
+   ],
+   "cameraPose": {
+    "posXCm": -4950.333,
+    "posYCm": 21726.487,
+    "posZCm": 2283.022,
+    "yawDeg": 235.269,
+    "pitchDeg": -9,
+    "activeSessionSpeedCmPerSec": 600,
+    "eyeXCm": -4950.333,
+    "eyeYCm": 21726.487,
+    "eyeZCm": 2283.022,
+    "eyeYawDeg": -124.73100000000004,
+    "eyePitchDeg": -8.999999999999996,
+    "eyeRollDeg": -8.050501739108952e-16,
+    "fovDeg": 75
+   },
+   "distanceCm": 3192.0,
+   "runId": "cba744d5eef94a4f9340a9c399fcb38a",
+   "frameId": 440,
+   "ev100": -0.2500005066394806,
+   "method": "offscreenViewport",
+   "lod": 1,
+   "garmentLod": 1,
+   "forcedLod": -1
+  },
+  {
+   "view": "skirt-edge1-high",
+   "raw": "epic/24_Watchman/skirt-edge1-high__noon.png",
+   "record": "epic/24_Watchman/skirt-edge1-high__noon.json",
+   "sha256": "468de119e007f38934f081dbbf981e74d647646339909e9015c775d17469df8e",
+   "frameSeal": "3551c816177d8266d02df95c8546ebe082e50b69fddb02797b4351980b3a4306",
+   "nativeCrop": "native/skirt-edge1-high.png",
+   "cropSha256": "1ab2cdbc7f29f42e54a566eafb0437ab1b9652fffd68b4315647efa866dc88de",
+   "cropRectangle": [
+    1138,
+    254,
+    1394,
+    446
+   ],
+   "viewport": [
+    2560,
+    1440
+   ],
+   "cameraPose": {
+    "posXCm": -4941.266,
+    "posYCm": 21739.681,
+    "posZCm": 2282.6,
+    "yawDeg": 235.26999999999998,
+    "pitchDeg": -9,
+    "activeSessionSpeedCmPerSec": 600,
+    "eyeXCm": -4941.266,
+    "eyeYCm": 21739.681,
+    "eyeZCm": 2282.6,
+    "eyeYawDeg": -124.73000000000003,
+    "eyePitchDeg": -8.999999999999996,
+    "eyeRollDeg": 0,
+    "fovDeg": 75
+   },
+   "distanceCm": 3208.0,
+   "runId": "cba744d5eef94a4f9340a9c399fcb38a",
+   "frameId": 518,
+   "ev100": -0.2500005066394806,
+   "method": "offscreenViewport",
+   "lod": 2,
+   "garmentLod": 2,
+   "forcedLod": -1
+  },
+  {
+   "view": "skirt-edge1-far",
+   "raw": "epic/24_Watchman/skirt-edge1-far__noon.png",
+   "record": "epic/24_Watchman/skirt-edge1-far__noon.json",
+   "sha256": "14d830fc7726eb547b72a63d655361c2595c9003b5860c4a11b671bc30aa5c0b",
+   "frameSeal": "fa9adf4ab5d0eb52847a14d63d00bfb50ba74bb342bbe63a104774987cdc8d69",
+   "nativeCrop": "native/skirt-edge1-far.png",
+   "cropSha256": "0ae34e13b0e6429bc0e715b2da8dc39faa01f021bb44424e9081db2b7c8b2b17",
+   "cropRectangle": [
+    1139,
+    256,
+    1395,
+    448
+   ],
+   "viewport": [
+    2560,
+    1440
+   ],
+   "cameraPose": {
+    "posXCm": -4889.086,
+    "posYCm": 21815.603,
+    "posZCm": 2281.271,
+    "yawDeg": 235.277,
+    "pitchDeg": -9,
+    "activeSessionSpeedCmPerSec": 600,
+    "eyeXCm": -4889.086,
+    "eyeYCm": 21815.603,
+    "eyeZCm": 2281.271,
+    "eyeYawDeg": -124.72299999999998,
+    "eyePitchDeg": -8.999999999999995,
+    "eyeRollDeg": -8.050501739108952e-16,
+    "fovDeg": 75
+   },
+   "distanceCm": 3300.0,
+   "runId": "cba744d5eef94a4f9340a9c399fcb38a",
+   "frameId": 596,
+   "ev100": -0.2500005066394806,
+   "method": "offscreenViewport",
+   "lod": 2,
+   "garmentLod": 2,
+   "forcedLod": -1
+  },
+  {
+   "view": "skirt-edge1-1",
+   "raw": "epic/24_Watchman/skirt-edge1-1__noon.png",
+   "record": "epic/24_Watchman/skirt-edge1-1__noon.json",
+   "sha256": "f4f0124583b4bce5c4a12c4c737aa7fa9843ac8a9002c1de633eefa77b114755",
+   "frameSeal": "a5247cf94147306caaaf088c1be2f2f344273da227e5d1d7dc217c63b43d1129",
+   "nativeCrop": "native/skirt-edge1-1.png",
+   "cropSha256": "43e672c413862f21b904714bb54d9f6d9c98aa29a788f3d15c4dcba36fffec46",
+   "cropRectangle": [
+    1138,
+    253,
+    1394,
+    445
+   ],
+   "viewport": [
+    2560,
+    1440
+   ],
+   "cameraPose": {
+    "posXCm": -4945.8,
+    "posYCm": 21733.084,
+    "posZCm": 2282.81,
+    "yawDeg": 235.26999999999998,
+    "pitchDeg": -9,
+    "activeSessionSpeedCmPerSec": 600,
+    "eyeXCm": -4945.8,
+    "eyeYCm": 21733.084,
+    "eyeZCm": 2282.81,
+    "eyeYawDeg": -124.73000000000003,
+    "eyePitchDeg": -8.999999999999996,
+    "eyeRollDeg": 0,
+    "fovDeg": 75
+   },
+   "distanceCm": 3200.0,
+   "runId": "cba744d5eef94a4f9340a9c399fcb38a",
+   "frameId": 674,
+   "ev100": -0.2500005066394806,
+   "method": "offscreenViewport",
+   "lod": 1,
+   "garmentLod": 1,
+   "forcedLod": 1
+  },
+  {
+   "view": "skirt-edge1-2",
+   "raw": "epic/24_Watchman/skirt-edge1-2__noon.png",
+   "record": "epic/24_Watchman/skirt-edge1-2__noon.json",
+   "sha256": "389d2b9c3060ac1fbf0478a9b749748d4f40d282c1749cfff168ec2c1e6e4e76",
+   "frameSeal": "9e6fd04df5d824407288c9a4552bbe5c1a38798ff6ac496b6535ade5f9a2e61f",
+   "nativeCrop": "native/skirt-edge1-2.png",
+   "cropSha256": "d6e71a90e502f34f482a4df2f48f87551a741a43b22d74c48cafb5562c820c29",
+   "cropRectangle": [
+    1138,
+    253,
+    1394,
+    445
+   ],
+   "viewport": [
+    2560,
+    1440
+   ],
+   "cameraPose": {
+    "posXCm": -4945.8,
+    "posYCm": 21733.084,
+    "posZCm": 2282.81,
+    "yawDeg": 235.26999999999998,
+    "pitchDeg": -9,
+    "activeSessionSpeedCmPerSec": 600,
+    "eyeXCm": -4945.8,
+    "eyeYCm": 21733.084,
+    "eyeZCm": 2282.81,
+    "eyeYawDeg": -124.73000000000003,
+    "eyePitchDeg": -8.999999999999996,
+    "eyeRollDeg": 0,
+    "fovDeg": 75
+   },
+   "distanceCm": 3200.0,
+   "runId": "cba744d5eef94a4f9340a9c399fcb38a",
+   "frameId": 710,
+   "ev100": -0.2500005066394806,
+   "method": "offscreenViewport",
+   "lod": 2,
+   "garmentLod": 2,
+   "forcedLod": 2
+  }
+ ]
+}

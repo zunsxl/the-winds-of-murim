@@ -1,0 +1,254 @@
+[
+ {
+  "id": 22,
+  "record": "round-five/epic/22_Attendant/lod780__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 10970,
+  "runId": "5d8350bdd92f4edcbbdd1cd4308e533a",
+  "sha256": "4333cca6a9236ef1f447b3ab8c5410a46ea6fc8c5cb6e1fd8ad91e8ee1e06323",
+  "box": [
+   1064,
+   448,
+   1496,
+   862
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 780.0,
+  "ev100": -3.3918,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 22,
+  "record": "captures/epic/22_Attendant/lod780__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 10970,
+  "runId": "55bf086e9f294642a616e7c1022de736",
+  "sha256": "10f9fe2aa1e41b7b38d6ac3831b3b76897400aaad2d2f553534ae4fb0e9b7cd0",
+  "box": [
+   1064,
+   448,
+   1496,
+   862
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 780.0,
+  "ev100": -3.3918,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 22,
+  "record": "round-five/epic/22_Attendant/lod820__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 11048,
+  "runId": "5d8350bdd92f4edcbbdd1cd4308e533a",
+  "sha256": "63bf38ee055aa4397df249677950e6f6c4576f30b968fc8e050e0d367be36e5b",
+  "box": [
+   1064,
+   448,
+   1496,
+   862
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 820.0,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 1,
+  "force": -1
+ },
+ {
+  "id": 22,
+  "record": "captures/epic/22_Attendant/lod820__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 11048,
+  "runId": "55bf086e9f294642a616e7c1022de736",
+  "sha256": "91ef4d5e4a9ab5e8f3a962d5b2bfe53c54fd14a4aaf1b744704e89abe3b54015",
+  "box": [
+   1064,
+   448,
+   1496,
+   862
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 820.0,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 1,
+  "force": -1
+ },
+ {
+  "id": 22,
+  "record": "round-five/epic/22_Attendant/level0__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 11126,
+  "runId": "5d8350bdd92f4edcbbdd1cd4308e533a",
+  "sha256": "12ae8c8f38f3f5fa52e077fefc91689923d8e8044e7ec660960127b1cb1a1db2",
+  "box": [
+   1064,
+   458,
+   1496,
+   872
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 802.2,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": 0
+ },
+ {
+  "id": 22,
+  "record": "captures/epic/22_Attendant/level0__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 11126,
+  "runId": "55bf086e9f294642a616e7c1022de736",
+  "sha256": "263595e5f12c5b149133e30c5434ade72e924a605a7d4485bedf6fdf047e5d91",
+  "box": [
+   1064,
+   458,
+   1496,
+   872
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 802.2,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": 0
+ },
+ {
+  "id": 22,
+  "record": "round-five/epic/22_Attendant/level1__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 11162,
+  "runId": "5d8350bdd92f4edcbbdd1cd4308e533a",
+  "sha256": "150653b0fa3bff121c2fc8c5b57c41cebeca7d4151b19d054497e0a745a22190",
+  "box": [
+   1064,
+   458,
+   1496,
+   872
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 802.2,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 1,
+  "force": 1
+ },
+ {
+  "id": 22,
+  "record": "captures/epic/22_Attendant/level1__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 11162,
+  "runId": "55bf086e9f294642a616e7c1022de736",
+  "sha256": "f08d7766e7762cc76cf6075479bb4d8ef94c6685ef55df4e095eaf6a3adaef47",
+  "box": [
+   1064,
+   458,
+   1496,
+   872
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 802.2,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 1,
+  "force": 1
+ },
+ {
+  "id": 22,
+  "record": "round-five/epic/22_Attendant/level2__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 11198,
+  "runId": "5d8350bdd92f4edcbbdd1cd4308e533a",
+  "sha256": "dd24d0b54d45a3a3355d380987691b4ad5f8e9a07ad27073dba89038345c9738",
+  "box": [
+   1064,
+   458,
+   1496,
+   872
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 802.2,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 2,
+  "force": 2
+ },
+ {
+  "id": 22,
+  "record": "captures/epic/22_Attendant/level2__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 11198,
+  "runId": "55bf086e9f294642a616e7c1022de736",
+  "sha256": "d48ace1a71c4ae552caf00cea417643b6929e9568f9799e77386935030e06f1f",
+  "box": [
+   1064,
+   458,
+   1496,
+   872
+  ],
+  "sideDeg": -12,
+  "lens": 75,
+  "cm": 802.2,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 2,
+  "force": 2
+ },
+ {
+  "id": 10,
+  "record": "round-five/epic/10_Scribe/shoulder__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 5725,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "fa0024861fcd13466d9b9515c7c8df4f9131ce6fe6a47938af7a60bd1b31922c",
+  "box": [
+   1064,
+   433,
+   1496,
+   847
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 213.3,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 10,
+  "record": "captures/epic/10_Scribe/shoulder__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 5803,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "5c566b787b7804d98f325191d11f3f74cca615886888b636106881ae67476d02",
+  "box": [
+   1064,
+   433,
+   1496,
+   847
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 213.3,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ }
+]

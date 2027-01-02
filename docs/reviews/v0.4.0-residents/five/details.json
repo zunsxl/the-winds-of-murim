@@ -1,0 +1,121 @@
+{
+ "follow-up.png": {
+  "sha256": "d1d88331e74248d2f381731e1791870024e247507d46361a40304c52a543011c",
+  "source": "work/editions/five/follow-up.png"
+ },
+ "follow-up.json": {
+  "sha256": "43962b317aa419e3878de056de1d1b6093ec6cb1dd080e0078474a8534d25548",
+  "source": "work/editions/five/follow-up.json"
+ },
+ "relief.json": {
+  "sha256": "616a06f46d2f5264fa9976dd884ddd50647eeccc360d6aa1a0339f4daf636e8f",
+  "source": "work/editions/five/relief.json"
+ },
+ "survey.json": {
+  "sha256": "7095c1bc2c2ac269d22980799685d72902a9402d28fe614bd348908693db67c3",
+  "source": "work/editions/five/survey.json"
+ },
+ "aim.json": {
+  "sha256": "758c8f7ee7170b6a6d76e9b90dee7887efca08188080c7b7ad33ea9efa6eb479",
+  "source": "work/editions/five/aim.json"
+ },
+ "cloth-sections.png": {
+  "sha256": "0cf1faf103779990433e8221811898dff8679c8ed816fa95404a50b95f9b4fa0",
+  "source": "work/seams/cape/cloth-sections.png"
+ },
+ "cloth-sections.json": {
+  "sha256": "146f1244f4fd645be1f815653df838adf4e2ef28f37b521636def46755ac1969",
+  "source": "work/seams/cape/cloth-sections.json"
+ },
+ "check4.json": {
+  "sha256": "78c2bf3d4585efef1521147dbfa013cc2c61acf1b4d845f72972511e678f50f9",
+  "source": "work/seams/cape/check4.json"
+ },
+ "offsets.json": {
+  "sha256": "ada4d6d4e2369f6c508812421e7786f6bb624b9b860281ab2614b224790694ef",
+  "source": "work/seams/cape/offsets.json"
+ },
+ "shoulder-rays.svg": {
+  "sha256": "0cdfa5e8e4f5c58e95c8cc14b2868dcc59a547c82fd68ebeeb1c861cb9dba6a5",
+  "source": "work/steel/shoulder/shoulder-rays.svg"
+ },
+ "24-stair.png": {
+  "sha256": "4f6d62c4c8d75a930c2c666c6a6ad92b2a6cd19a007028bce66d3d04daaf63d9",
+  "source": "work/path24/skirt-five/24.png"
+ },
+ "24-stair.json": {
+  "sha256": "39b0b177bda8fb5ef22b7b380e5d66085069fa831a3ae786759ada2f944ff24e",
+  "source": "work/path24/skirt-five/observations.json"
+ },
+ "skin/current_sides.json": {
+  "sha256": "3ffcd382dcc8d44d767856de445a9a84a1da3f55bc28ebdf2e2350ddb2fcf930",
+  "source": "work/skin/check5/current_sides.json"
+ },
+ "skin/measurements.json": {
+  "sha256": "f7af576c51d14fa13c293aee4871880172f499a9453e90478e0fac37c0b7ae9a",
+  "source": "work/skin/check5/measurements.json"
+ },
+ "skin/pal.json": {
+  "sha256": "89d56aa9e68e29a8b0315a16e82eca3ee70223cb8278519860b1110dc0f790c6",
+  "source": "work/skin/check5/pal.json"
+ },
+ "skin/sources.json": {
+  "sha256": "c269ffcd744409fc8ca51cc0534c209cc8c01f8ae1e60c8b1a8c83bcc9d5c5aa",
+  "source": "work/skin/check5/sources.json"
+ },
+ "skin/strip.json": {
+  "sha256": "5f16282432788532bcc0efbfbe86ef662debc0fc775fd310873376916c59f37a",
+  "source": "work/skin/check5/strip.json"
+ },
+ "skin/summary.json": {
+  "sha256": "b2aa6536f4b847d5109a5f444c840daf4332e1d968dccc40de3fe23a972569e5",
+  "source": "work/skin/check5/summary.json"
+ },
+ "skin/water.json": {
+  "sha256": "d0d0ba0758373636ec39e1e0c297bbce7aa7f254d6caf9b08979e9030ab18c5e",
+  "source": "work/skin/check5/water.json"
+ },
+ "skin/wrist_colour.json": {
+  "sha256": "361f396f6a08a13990bf94a75ee5b81ddfc77b5617d442bf48d130169759bce5",
+  "source": "work/skin/check5/wrist_colour.json"
+ },
+ "skin/FACTS.md": {
+  "sha256": "4121b28df1bbc3d5e1cda8902d35e13f55715a250268fe5f56218a8d6336e710",
+  "source": "work/skin/check5/FACTS.md"
+ },
+ "approach.png": {
+  "sha256": "33877b138f9f3e612e56f031b5bf8d3befb88d768b4ed469a9ed26d6c8a856f9",
+  "source": "compare-walk-five/heads.png"
+ },
+ "approach.json": {
+  "sha256": "5aa5c434d23569ecab0e2ae449dbfd3c0bc8ac46129105d55d965848558bab12",
+  "source": "compare-walk-five/summary.json"
+ },
+ "06-continuous.png": {
+  "sha256": "d44c6233af349248142e713203e041fecce424ad2fb9ad07d594b5e0dda0ccbf",
+  "source": "continuous-five/panels/06.png"
+ },
+ "16-continuous.png": {
+  "sha256": "df9e3315ebc936cd6278d2bd89fde98f5cadb91d262110a290589208f81f03c6",
+  "source": "continuous-five/panels/16.png"
+ },
+ "22-continuous.png": {
+  "sha256": "ca08c7cd2d28c4883c17b6571f01831de961fb0461ee3ff513c5b3000876b8d1",
+  "source": "continuous-five/panels/22.png"
+ },
+ "continuous.json": {
+  "sha256": "a52595d512162d890e3d61dc321c52618d78b95e0a503415ac3bed59b00f2ccc",
+  "source": "continuous-five/observations.json"
+ },
+ "22-temple.png": {
+  "sha256": "3d68d2d3c336558564cf878c4cdb93189897c49a38209977dbc51f70d5636c1d",
+  "source": "temple-five/temple.png"
+ },
+ "22-temple.json": {
+  "sha256": "79f02f0c1aa811f869474df66ec4375b58bf7876a293b0058a3f6d64b3dbb6a1",
+  "source": "temple-five/observations.json"
+ },
+ "README.md": {
+  "sha256": "2ee1a10f9c5da67d80e35220f2c04ee2f5f29aeebceaa29c8c77ba4d76e302dc"
+ }
+}

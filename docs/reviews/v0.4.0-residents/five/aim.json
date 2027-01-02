@@ -1,0 +1,277 @@
+{
+ "test": "MurimGame.Runtime.Residents.T_ENG_63_Aim",
+ "editorTestsPassed": 204,
+ "filter": "Residents+Hero+Camera+Hook",
+ "log": "Saved/Crossings/logs/residents-e.log",
+ "logSha256": "7b67ff5d5f8b398fb42c658750ab615da15ecb0614049843f98e926eaf05523f",
+ "sourceSha256": "7ba2ce7743b1ff16f027e53826ce6f78b5c047d23743f7f4db4aedddc54d196a",
+ "scope": "Both pupils on the full mesh in the Unreal test world. Applied shape weights, transformed by the drawn head, for the last 30 frames of each target. Separate from the live camera.",
+ "targetsDistanceCmAndAngleDeg": [
+  [
+   300,
+   0
+  ],
+  [
+   250,
+   -45
+  ],
+  [
+   250,
+   45
+  ],
+  [
+   100,
+   15
+  ],
+  [
+   790,
+   25
+  ]
+ ],
+ "targetHeightCm": 157,
+ "framesPerTarget": 30,
+ "limitExclusiveDeg": 1.5,
+ "worstDeg": 0.287,
+ "angularErrorDeg": [
+  {
+   "id": 1,
+   "worstPerTargetDeg": [
+    0.102,
+    0.065,
+    0.128,
+    0.13,
+    0.115
+   ]
+  },
+  {
+   "id": 2,
+   "worstPerTargetDeg": [
+    0.086,
+    0.096,
+    0.081,
+    0.085,
+    0.08
+   ]
+  },
+  {
+   "id": 3,
+   "worstPerTargetDeg": [
+    0.158,
+    0.153,
+    0.172,
+    0.158,
+    0.166
+   ]
+  },
+  {
+   "id": 4,
+   "worstPerTargetDeg": [
+    0.129,
+    0.153,
+    0.101,
+    0.111,
+    0.103
+   ]
+  },
+  {
+   "id": 5,
+   "worstPerTargetDeg": [
+    0.189,
+    0.21,
+    0.203,
+    0.19,
+    0.2
+   ]
+  },
+  {
+   "id": 6,
+   "worstPerTargetDeg": [
+    0.169,
+    0.188,
+    0.183,
+    0.162,
+    0.164
+   ]
+  },
+  {
+   "id": 7,
+   "worstPerTargetDeg": [
+    0.128,
+    0.135,
+    0.134,
+    0.153,
+    0.134
+   ]
+  },
+  {
+   "id": 8,
+   "worstPerTargetDeg": [
+    0.171,
+    0.124,
+    0.207,
+    0.188,
+    0.196
+   ]
+  },
+  {
+   "id": 9,
+   "worstPerTargetDeg": [
+    0.199,
+    0.235,
+    0.172,
+    0.202,
+    0.181
+   ]
+  },
+  {
+   "id": 10,
+   "worstPerTargetDeg": [
+    0.221,
+    0.236,
+    0.209,
+    0.207,
+    0.208
+   ]
+  },
+  {
+   "id": 11,
+   "worstPerTargetDeg": [
+    0.221,
+    0.263,
+    0.201,
+    0.24,
+    0.205
+   ]
+  },
+  {
+   "id": 12,
+   "worstPerTargetDeg": [
+    0.121,
+    0.117,
+    0.147,
+    0.129,
+    0.135
+   ]
+  },
+  {
+   "id": 13,
+   "worstPerTargetDeg": [
+    0.225,
+    0.208,
+    0.246,
+    0.23,
+    0.238
+   ]
+  },
+  {
+   "id": 14,
+   "worstPerTargetDeg": [
+    0.2,
+    0.187,
+    0.209,
+    0.187,
+    0.204
+   ]
+  },
+  {
+   "id": 15,
+   "worstPerTargetDeg": [
+    0.19,
+    0.224,
+    0.17,
+    0.19,
+    0.18
+   ]
+  },
+  {
+   "id": 16,
+   "worstPerTargetDeg": [
+    0.166,
+    0.162,
+    0.168,
+    0.169,
+    0.166
+   ]
+  },
+  {
+   "id": 17,
+   "worstPerTargetDeg": [
+    0.244,
+    0.238,
+    0.269,
+    0.287,
+    0.264
+   ]
+  },
+  {
+   "id": 18,
+   "worstPerTargetDeg": [
+    0.194,
+    0.166,
+    0.227,
+    0.195,
+    0.223
+   ]
+  },
+  {
+   "id": 19,
+   "worstPerTargetDeg": [
+    0.178,
+    0.206,
+    0.167,
+    0.179,
+    0.17
+   ]
+  },
+  {
+   "id": 20,
+   "worstPerTargetDeg": [
+    0.085,
+    0.08,
+    0.097,
+    0.111,
+    0.095
+   ]
+  },
+  {
+   "id": 21,
+   "worstPerTargetDeg": [
+    0.219,
+    0.213,
+    0.228,
+    0.235,
+    0.226
+   ]
+  },
+  {
+   "id": 22,
+   "worstPerTargetDeg": [
+    0.144,
+    0.135,
+    0.171,
+    0.183,
+    0.167
+   ]
+  },
+  {
+   "id": 23,
+   "worstPerTargetDeg": [
+    0.209,
+    0.198,
+    0.237,
+    0.249,
+    0.229
+   ]
+  },
+  {
+   "id": 24,
+   "worstPerTargetDeg": [
+    0.21,
+    0.194,
+    0.219,
+    0.201,
+    0.216
+   ]
+  }
+ ]
+}

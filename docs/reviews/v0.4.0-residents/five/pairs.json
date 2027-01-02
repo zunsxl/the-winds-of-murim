@@ -1,0 +1,506 @@
+[
+ {
+  "sheet": "workrooms",
+  "id": 5,
+  "view": "figure",
+  "condition": "night",
+  "source": "round-four",
+  "sha256": "d1c532c972d55f2ad46c2c870e20627df1fcc8cf8f8f90f19601ff74bf5123ba",
+  "commit": "abd10cf61651833dee565966807262656b08d58b",
+  "sideDeg": 12,
+  "ev100": -1.636831283569336,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   25,
+   122
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 5,
+  "view": "figure",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "f71e1866d9fe1699fd3ca9843a51d891eca6ad72c1a1a2683f0bb8876181c938",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.859307050704956,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   392,
+   122
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 7,
+  "view": "figure",
+  "condition": "night",
+  "source": "round-four",
+  "sha256": "c8d8f5722e2c667456e68ea783aae515907ad3316cc5dbb2cf1e3d78210f9a06",
+  "commit": "abd10cf61651833dee565966807262656b08d58b",
+  "sideDeg": 0,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   779,
+   122
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 7,
+  "view": "figure",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "9b8a4635fa7430d63c08afb5e0842fc279553b2e9aa828cd3107df4251660517",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   1146,
+   122
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 8,
+  "view": "figure",
+  "condition": "night",
+  "source": "round-four",
+  "sha256": "cd05d53bf05046ef4ae47bc30d44a5124b2181c4a8674698b5b45a19de2f8217",
+  "commit": "abd10cf61651833dee565966807262656b08d58b",
+  "sideDeg": 25,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   25,
+   350
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 8,
+  "view": "figure",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "d7f8d3b65394377246487bd5ec5c9163867a32b21eaa4ee5352282e6ed0fa64c",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 25,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   392,
+   350
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 9,
+  "view": "figure",
+  "condition": "night",
+  "source": "round-four",
+  "sha256": "c94416927952015c9b37d9855a8e3a6dba309e2f3e8610cbb3e22bbc082edf6b",
+  "commit": "abd10cf61651833dee565966807262656b08d58b",
+  "sideDeg": 0,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   779,
+   350
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 9,
+  "view": "figure",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "407c47fb03b0c3693f54f839a6075fb48e79f20063e54d98878f248d409bc4cc",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   1146,
+   350
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 10,
+  "view": "figure",
+  "condition": "night",
+  "source": "round-four",
+  "sha256": "77d707d5592516b8c9c1eeaef74b9ef1e73447aeff2b28cb3f8796a166c97ff2",
+  "commit": "abd10cf61651833dee565966807262656b08d58b",
+  "sideDeg": -25,
+  "ev100": -1.7559276819229126,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   25,
+   578
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 10,
+  "view": "figure",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "423b141a85bbc66c8d5943b9c6af57639634d2557a6da663b3461019e97b0a79",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 25,
+  "ev100": -1.8699984550476074,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   392,
+   578
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 12,
+  "view": "figure",
+  "condition": "night",
+  "source": "round-four",
+  "sha256": "5d89fc0b20fb1723201ae5d7a7068381e84bc1bc75bc207c6df1c155bd770b29",
+  "commit": "abd10cf61651833dee565966807262656b08d58b",
+  "sideDeg": 0,
+  "ev100": -1.8696061372756958,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   779,
+   578
+  ]
+ },
+ {
+  "sheet": "workrooms",
+  "id": 12,
+  "view": "figure",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "6f26801b055de8b610b8146b74db96dba05bb0ba832dda719918c8c46f03bf0a",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.8696061372756958,
+  "box": [
+   1098,
+   936,
+   1463,
+   1112
+  ],
+  "xy": [
+   1146,
+   578
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 15,
+  "view": "shoulder",
+  "condition": "noon",
+  "source": "controls-f0839f65a",
+  "sha256": "05b230cb1a3678685d6ce79411cc4530521b2af10cdec06faa8feeb40c9d6db2",
+  "commit": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+  "sideDeg": 0,
+  "ev100": -0.2500005066394806,
+  "box": [
+   1122,
+   414,
+   1458,
+   770
+  ],
+  "xy": [
+   28,
+   147
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 15,
+  "view": "shoulder",
+  "condition": "noon",
+  "source": "captures",
+  "sha256": "70747a8c76a66b7ca10f1cc22e006098d53da8676feb176c9781fb10485688df",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -0.2500005066394806,
+  "box": [
+   1122,
+   414,
+   1458,
+   770
+  ],
+  "xy": [
+   366,
+   147
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 15,
+  "view": "shoulder",
+  "condition": "night",
+  "source": "controls-f0839f65a",
+  "sha256": "1c94a6099ab8f6e9f33191df8981f178dd6612f01b85bbab0dc5be097ae48a15",
+  "commit": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+  "sideDeg": 0,
+  "ev100": -1.4599984884262085,
+  "box": [
+   1122,
+   414,
+   1458,
+   770
+  ],
+  "xy": [
+   736,
+   147
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 15,
+  "view": "shoulder",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "4d201d92962c9bb112304b2cfd908f0b5725baf720a8d2bd1d3b08172c3d98eb",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.4599984884262085,
+  "box": [
+   1122,
+   414,
+   1458,
+   770
+  ],
+  "xy": [
+   1074,
+   147
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 16,
+  "view": "shoulder",
+  "condition": "noon",
+  "source": "controls-f0839f65a",
+  "sha256": "0c2e7e8d9d61b89afa7f6e871debc15fb039de6e2bd54089178fb55b20fbdd89",
+  "commit": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+  "sideDeg": 0,
+  "ev100": -0.2500005066394806,
+  "box": [
+   1047,
+   414,
+   1383,
+   770
+  ],
+  "xy": [
+   28,
+   545
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 16,
+  "view": "shoulder",
+  "condition": "noon",
+  "source": "captures",
+  "sha256": "0c94d6691c0d6a61a499d943571674db86c6b2c565a1f00860af896d890f7e3d",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -0.2500005066394806,
+  "box": [
+   1047,
+   414,
+   1383,
+   770
+  ],
+  "xy": [
+   366,
+   545
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 16,
+  "view": "shoulder",
+  "condition": "night",
+  "source": "controls-f0839f65a",
+  "sha256": "4c91dfa0ea2e95adeb9ee061e4be4acea2755bd159ac24965472b34097752a5a",
+  "commit": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+  "sideDeg": 0,
+  "ev100": -1.4599984884262085,
+  "box": [
+   1047,
+   414,
+   1383,
+   770
+  ],
+  "xy": [
+   736,
+   545
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 16,
+  "view": "shoulder",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "d6e279ecf773b7ffbf96bf8f7ad90839e3a71873023ecab56be5f6cb71595570",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.4599984884262085,
+  "box": [
+   1047,
+   414,
+   1383,
+   770
+  ],
+  "xy": [
+   1074,
+   545
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 23,
+  "view": "shoulder",
+  "condition": "noon",
+  "source": "controls-f0839f65a",
+  "sha256": "180b2f041a38327e05525f27bcc25e855c810d03e52dbab1f626d5563593fe2e",
+  "commit": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+  "sideDeg": 0,
+  "ev100": -2.4333879947662354,
+  "box": [
+   1125,
+   373,
+   1461,
+   729
+  ],
+  "xy": [
+   28,
+   943
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 23,
+  "view": "shoulder",
+  "condition": "noon",
+  "source": "captures",
+  "sha256": "658659cd56ba9eec64bfd547ce8adf32fadd6986ce3718757f1a8f918bfcd6ea",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -0.2500005066394806,
+  "box": [
+   1125,
+   373,
+   1461,
+   729
+  ],
+  "xy": [
+   366,
+   943
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 23,
+  "view": "shoulder",
+  "condition": "night",
+  "source": "controls-f0839f65a",
+  "sha256": "6f16fe0a56aebc8b5b6d8c9a04b72f2bb4e001775d7a38b0d5fbe1bf105bece5",
+  "commit": "f0839f65a9075de8c5fc8d91e35a63bf9897cf7f",
+  "sideDeg": 0,
+  "ev100": -1.7588914632797241,
+  "box": [
+   1125,
+   373,
+   1461,
+   729
+  ],
+  "xy": [
+   736,
+   943
+  ]
+ },
+ {
+  "sheet": "faces",
+  "id": 23,
+  "view": "shoulder",
+  "condition": "night",
+  "source": "captures",
+  "sha256": "fa68babb09107e68595ddae5b9577002b5d7d405a77dd82940fa6f4c30ef0366",
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "sideDeg": 0,
+  "ev100": -1.4599984884262085,
+  "box": [
+   1125,
+   373,
+   1461,
+   729
+  ],
+  "xy": [
+   1074,
+   943
+  ]
+ }
+]

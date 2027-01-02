@@ -1,0 +1,254 @@
+[
+ {
+  "id": 14,
+  "record": "round-five/epic/14_LanternMaker/figure__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 9122,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "c364b85ab058ff23f793cb1f71dd73ec17c90665e89ae9dcce55b8d1d3a4154c",
+  "box": [
+   1064,
+   361,
+   1496,
+   775
+  ],
+  "sideDeg": 12,
+  "lens": 75,
+  "cm": 454.5,
+  "ev100": -3.45,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 14,
+  "record": "captures/epic/14_LanternMaker/figure__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 9122,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "1f7331949b8dd432720576f6081303959d7807ec6488bae8704cc98bc340ac4d",
+  "box": [
+   1064,
+   361,
+   1496,
+   775
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 454.5,
+  "ev100": -0.25,
+  "shelter": false,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 14,
+  "record": "round-five/epic/14_LanternMaker/figure__night.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 11299,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "7ca32fe744ea4307892f99c86a7cdc05b71db59d2ec5f7014788e5ddb8be4fc0",
+  "box": [
+   1064,
+   361,
+   1496,
+   775
+  ],
+  "sideDeg": 12,
+  "lens": 75,
+  "cm": 454.5,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 14,
+  "record": "captures/epic/14_LanternMaker/figure__night.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 11299,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "c7d27f001af24194537b20653828526917301b54d012b9e7ce3cd045b5fa8f8c",
+  "box": [
+   1064,
+   361,
+   1496,
+   775
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 454.5,
+  "ev100": -1.46,
+  "shelter": false,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 8,
+  "record": "round-five/epic/08_Cook/shoulder__night.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 7178,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "d9430439b103651c954a4c91a876652962a25c4c8aa0338504c5bb508f51d7f0",
+  "box": [
+   783,
+   756,
+   1215,
+   1170
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 213.2,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 8,
+  "record": "captures/epic/08_Cook/shoulder__night.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 7178,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "de0cf4b5be0fcc3dc19c1269b8d99d5a6ad9d8258e79f8f2a8088bdf1c5213d9",
+  "box": [
+   783,
+   756,
+   1215,
+   1170
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 213.2,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 6,
+  "record": "round-five/epic/06_FishSeller/shoulder__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 2250,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "a5c1da7aed049b6646cafde42373e7f312dbeb10f359f8bc8da9abebec138b76",
+  "box": [
+   1064,
+   476,
+   1496,
+   890
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 212.0,
+  "ev100": -2.0637,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 6,
+  "record": "captures/epic/06_FishSeller/shoulder__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 2328,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "66d97fedaf24ce5dc2de41447977c1b7312e9af92fd17b9b1004eed088efcbc6",
+  "box": [
+   1064,
+   476,
+   1496,
+   890
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 212.0,
+  "ev100": -1.6333,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 11,
+  "record": "round-five/epic/11_Constable/shoulder__noon.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 6087,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "cffaa330af412be651df037abeb39db726f0cf273c58676fae01f2bee65e7c1a",
+  "box": [
+   1064,
+   748,
+   1496,
+   1162
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 209.6,
+  "ev100": -0.25,
+  "shelter": false,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 11,
+  "record": "captures/epic/11_Constable/shoulder__noon.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 6165,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "7026e4f65bc22b7a0c447555ba99b2ecfeec75754e87f242b8f8c85d974d3794",
+  "box": [
+   1064,
+   748,
+   1496,
+   1162
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 209.6,
+  "ev100": -0.25,
+  "shelter": false,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 12,
+  "record": "round-five/epic/12_Broker/shoulder__night.png",
+  "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "frameId": 8392,
+  "runId": "f333da55ded44ccd9cd9bce4c4152f2e",
+  "sha256": "2489368798384445aaae1bd64021358e46a59bc61898948a21f8923eeccc0adb",
+  "box": [
+   1094,
+   508,
+   1526,
+   922
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 212.5,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ },
+ {
+  "id": 12,
+  "record": "captures/epic/12_Broker/shoulder__night.png",
+  "revision": "5a34cd3263e017b743bc8476179f7979fa61863d",
+  "frameId": 8392,
+  "runId": "4d19b6aa170e4bce9f50504cfcf20009",
+  "sha256": "8db749da200664e5ff16b498a01f70ccc90ca30cdd001f7131712d931f61a897",
+  "box": [
+   1094,
+   508,
+   1526,
+   922
+  ],
+  "sideDeg": 0,
+  "lens": 75,
+  "cm": 212.5,
+  "ev100": -1.87,
+  "shelter": true,
+  "lod": 0,
+  "force": -1
+ }
+]

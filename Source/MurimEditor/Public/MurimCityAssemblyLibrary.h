@@ -153,4 +153,12 @@ public:
 	/** Loads all streaming sublevels in the editor world for read-only inspection or shelter baking. */
 	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|City")
 	static void EnsureStreamingSublevelsLoaded(UWorld* World);
+
+	/** Flood the surveyed streets and buildings with a resident-sized body. Writes only to Saved/Crossings. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|City")
+	static bool SurveyFootpaths(UWorld* World, int32 PitchCm, const TArray<FVector>& Seeds);
+
+	/** Returns the indices of straight runs that fail a live sweep in either direction. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|City")
+	static TArray<int32> CheckFootpathRuns(UWorld* World, const TArray<FVector>& Points, const TArray<FIntPoint>& Runs);
 };

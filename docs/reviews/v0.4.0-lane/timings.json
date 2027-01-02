@@ -1,0 +1,1009 @@
+{
+  "build": {
+    "commit": "92d7c93bbe3f9459bbc6c740fbdae6d3418209c6",
+    "gameModuleSha256": "ac34d6eab9f15249cfec123020288106f70dcec596f082cdd8593d251dca4c36",
+    "citySha256": "1a41dd693a2a3805859f1f1183a5c44629ef41c6467afe4475c9926064166e35",
+    "sharedSha256": "5027b791e80643e0ca3e2f84a3e1febd2b0c54541afa8e50c32abe49c61a418a",
+    "catalogueSha256": "b7bb6d0a0729b2f6a634bb34ee445927bb12693117a4ce7dcbcebbbfae1d0a76",
+    "residentAssetsSha256": "62569330228742f8a5497b6bdc6e38ce90393b923e6417a5f0d64555b78921c6",
+    "sourceSha256": "3e80c427f988511935de2d670082a52a696ea767cb349ebe4951dbec01f2b3c3",
+    "captureSha256": "eeafe8d63bdc39197208b34c5aa90c7d25b133f9dd38f27ce7ef580fc476d745"
+  },
+  "toolSha256": "dd8f600e4c40dc69309a4e99d9ef8e432805b49167ba264f73935023a9ea55f7",
+  "seed": 20260101,
+  "simulationHz": 60,
+  "scenes": [
+    {
+      "name": "Terrace",
+      "reportId": "4820c2e0b687",
+      "reportSha256": "b508367806720093d51de294ea5751c1b3784b5af929070018761f15fc54bfe9",
+      "camera": [
+        18030,
+        -15320,
+        3077,
+        -120,
+        -13
+      ],
+      "hour": 10.0,
+      "leadSeconds": 0,
+      "runs": [
+        {
+          "id": "XL-4b0c9c1e5c27",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 93.29998066586657,
+          "meanMs": 10.718115833070543,
+          "p50Ms": 10.717898607254028,
+          "p95Ms": 11.316198855638504,
+          "frames": 720,
+          "seconds": 7.717043399810791,
+          "endTick": 18240,
+          "telemetrySha256": "995c1c40cee6ae6ec3bcdc733340cb338a0394f4492844490c6da060424164c4",
+          "frameSha256": "f64b1aa64452864cc1dd76afb3d46714833e9326e9d2955b7b4719ecbd64c339",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.8158198336291743,
+            "meanRenderThreadMs": 3.6191054091539527,
+            "meanGpuMs": 10.157232309677399,
+            "peakDrawCalls": 528,
+            "p99WallFrameMs": 11.678099632263184,
+            "peakWallFrameMs": 12.8059983253479,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-f3c2d9b60e41",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 85.65629230749224,
+          "meanMs": 11.674565558011333,
+          "p50Ms": 11.677999049425125,
+          "p95Ms": 12.246198952198029,
+          "frames": 720,
+          "seconds": 8.40568720176816,
+          "endTick": 18240,
+          "telemetrySha256": "6e3d01b37c2b781a2935a187e46f08e3cd8fa181f5b47db6207735f02b92a829",
+          "frameSha256": "5a8d115ebd207b9cb07ae4040e12d05e50a3329d8c29092126c4fe961502ed9f",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.9134195563531947,
+            "meanRenderThreadMs": 3.380721220527046,
+            "meanGpuMs": 11.124439132362397,
+            "peakDrawCalls": 593,
+            "p99WallFrameMs": 12.654002755880356,
+            "peakWallFrameMs": 13.277899473905563,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-178fe079c8f7",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 85.8567639795925,
+          "meanMs": 11.647305973908967,
+          "p50Ms": 11.649399995803833,
+          "p95Ms": 12.25840300321579,
+          "frames": 720,
+          "seconds": 8.386060301214457,
+          "endTick": 18240,
+          "telemetrySha256": "6916a8d9e89eef33b481323a073dc11dd2c24af3702312e008075e5fef8f0753",
+          "frameSha256": "fbd14749159e62eda4942f9874eba9ac1783a46deac38a8db1d1d0de2e7eccc5",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.8783816926687666,
+            "meanRenderThreadMs": 3.4890776699029127,
+            "meanGpuMs": 11.100064346429875,
+            "peakDrawCalls": 593,
+            "p99WallFrameMs": 12.735899537801743,
+            "peakWallFrameMs": 13.35880160331726,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-b9f8985c0d9f",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 93.3182294369689,
+          "meanMs": 10.716019860572285,
+          "p50Ms": 10.71229949593544,
+          "p95Ms": 11.35290041565895,
+          "frames": 720,
+          "seconds": 7.715534299612045,
+          "endTick": 18240,
+          "telemetrySha256": "be9c4ec9a3f34334a4d473965d9f725b3387eb129f1c8743b6272516aadcea15",
+          "frameSha256": "a20ad472c6c01e76d53a15308021227c9252ef1ae51ba8d4e6e8cc4743e366ba",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.8056255211115876,
+            "meanRenderThreadMs": 3.445735090152566,
+            "meanGpuMs": 10.1601402227161,
+            "peakDrawCalls": 528,
+            "p99WallFrameMs": 11.812299489974976,
+            "peakWallFrameMs": 14.330100268125534,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-25e4b58a5aea",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 93.33179337800256,
+          "meanMs": 10.714462497788999,
+          "p50Ms": 10.725900530815125,
+          "p95Ms": 11.203300207853317,
+          "frames": 720,
+          "seconds": 7.714412998408079,
+          "endTick": 18240,
+          "telemetrySha256": "b46868e5750fcfa72ff83536f94094513c41cabaa61fce7bfccce17b2ea7933a",
+          "frameSha256": "8f5923931a938818a587b14e0cf843fe9e3182ff5c74d1ffb9b0ff2d56a2e61c",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7851649093727133,
+            "meanRenderThreadMs": 3.1856796116504853,
+            "meanGpuMs": 10.15648972673985,
+            "peakDrawCalls": 528,
+            "p99WallFrameMs": 11.440899223089218,
+            "peakWallFrameMs": 12.186598032712936,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-0b6aaa6cfe07",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 85.56234023756427,
+          "meanMs": 11.687384861417943,
+          "p50Ms": 11.6955004632473,
+          "p95Ms": 12.208599597215652,
+          "frames": 720,
+          "seconds": 8.414917100220919,
+          "endTick": 18240,
+          "telemetrySha256": "60074720469a66666aa438681be29ab6fd8fd5733ac4400b272c3230fd58b08f",
+          "frameSha256": "5a540d97bcd74714a7ff7969a77ab0feb80236f39987801f418a636a12a61ab2",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.9066446617803693,
+            "meanRenderThreadMs": 3.294036061026352,
+            "meanGpuMs": 11.13477627678817,
+            "peakDrawCalls": 593,
+            "p99WallFrameMs": 12.537501752376556,
+            "peakWallFrameMs": 13.200398534536362,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-8669187bc30e",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 85.63905488108884,
+          "meanMs": 11.676915414217445,
+          "p50Ms": 11.677999049425125,
+          "p95Ms": 12.293297797441483,
+          "frames": 720,
+          "seconds": 8.40737909823656,
+          "endTick": 18240,
+          "telemetrySha256": "5a956f958e8583f71e5be1fcad4ad1c76104af42907e1596120b88ba18b5b4bd",
+          "frameSha256": "6dce5b4b0c90f604e2235ad3bd077de7aa20ecf189debfdb4317c85c346a8c4c",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.9597162253813671,
+            "meanRenderThreadMs": 3.1856796116504853,
+            "meanGpuMs": 11.120096379940122,
+            "peakDrawCalls": 593,
+            "p99WallFrameMs": 12.767001986503601,
+            "peakWallFrameMs": 13.498499989509583,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-32e49216b398",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 93.27032943253022,
+          "meanMs": 10.721523190538088,
+          "p50Ms": 10.728001594543457,
+          "p95Ms": 11.252697557210922,
+          "frames": 720,
+          "seconds": 7.719496697187424,
+          "endTick": 18240,
+          "telemetrySha256": "27d2e177d5908065e43792cb5e4bda9fe916f5171effc755d90e98b18ad825a9",
+          "frameSha256": "9e477f3b77a88a895eb4862bebfd87b11b399d8b3d1f108ac1f4a6bd3f71cff3",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.748611234262813,
+            "meanRenderThreadMs": 3.1206657420249653,
+            "meanGpuMs": 10.168036771713448,
+            "peakDrawCalls": 528,
+            "p99WallFrameMs": 11.583101004362106,
+            "peakWallFrameMs": 12.065000832080841,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-346d0b6ca863",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 157.46981350350512,
+          "meanMs": 6.350423473243912,
+          "p50Ms": 6.341099739074707,
+          "p95Ms": 6.7322999238967896,
+          "frames": 720,
+          "seconds": 4.572304900735617,
+          "endTick": 18240,
+          "telemetrySha256": "02f728b810b1794a295cfc3dbf3ca630845e4adf1b467f62ff5679a045bf2421",
+          "frameSha256": "6b41f76f71e8cb34f1b8746d0008355bc2e99e531d09de6250f323bf7beffcff",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7491263525661251,
+            "meanRenderThreadMs": 2.513869625520111,
+            "meanGpuMs": 5.800400284887518,
+            "peakDrawCalls": 417,
+            "p99WallFrameMs": 6.9268010556697845,
+            "peakWallFrameMs": 7.601898163557053,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-7781bc13ef77",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 144.8827007604628,
+          "meanMs": 6.902135277373923,
+          "p50Ms": 6.900601089000702,
+          "p95Ms": 7.293101400136948,
+          "frames": 720,
+          "seconds": 4.969537399709225,
+          "endTick": 18240,
+          "telemetrySha256": "562e15cdeaa09d2a2961b0902d6f365ef1cfc6d1d5f0150522432ae5d84b7aad",
+          "frameSha256": "e761c99583906880fc451fc764b532e200adc2a1a6dc1c7b53970b3c91bf2c5d",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.8572110945407957,
+            "meanRenderThreadMs": 2.470527045769764,
+            "meanGpuMs": 6.362652281947671,
+            "peakDrawCalls": 476,
+            "p99WallFrameMs": 7.578097283840179,
+            "peakWallFrameMs": 9.059600532054901,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-53c57154f50b",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 144.91490282805376,
+          "meanMs": 6.900601528791918,
+          "p50Ms": 6.907500326633453,
+          "p95Ms": 7.267601788043976,
+          "frames": 720,
+          "seconds": 4.968433100730181,
+          "endTick": 18240,
+          "telemetrySha256": "aec8e80fdb20fcffdd5fa425cd02d3cc52083986e3239570fedb18a78bcc8d53",
+          "frameSha256": "9aad8ebda8909648dd5b1b6a55751b83b3bac23962fa3b1abd63e1aeecc4618b",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.8605920942745658,
+            "meanRenderThreadMs": 2.2104715672676836,
+            "meanGpuMs": 6.356528291424501,
+            "peakDrawCalls": 476,
+            "p99WallFrameMs": 7.55620002746582,
+            "peakWallFrameMs": 8.708398789167404,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-5998a6d98f60",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 157.74739519543195,
+          "meanMs": 6.339248890678088,
+          "p50Ms": 6.3254982233047485,
+          "p95Ms": 6.799902766942978,
+          "frames": 720,
+          "seconds": 4.564259201288223,
+          "endTick": 18240,
+          "telemetrySha256": "7c1b393829c954fe11c89c71647ccef7560e18b3b1dbd82fd686072cf92300a4",
+          "frameSha256": "d53fbad819991f2434a18245119cf5555814dc96563943a46969033aacfaa9ca",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.73292732313172,
+            "meanRenderThreadMs": 2.4271844660194173,
+            "meanGpuMs": 5.790585302281479,
+            "peakDrawCalls": 417,
+            "p99WallFrameMs": 7.077198475599289,
+            "peakWallFrameMs": 8.33900272846222,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-23468ccb1be3",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 157.72247337396698,
+          "meanMs": 6.340250559151173,
+          "p50Ms": 6.339401006698608,
+          "p95Ms": 6.7215003073215485,
+          "frames": 720,
+          "seconds": 4.564980402588844,
+          "endTick": 18240,
+          "telemetrySha256": "d1b8ea481346a7dca9d5b4005fcbe4a69e1d1ec132e6ffd1b2d89fa670d7d772",
+          "frameSha256": "4ea4d4e7ca6368dc53589d616243b07185da2380ea5d015b7efb399d7fddd38c",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.747442024921412,
+            "meanRenderThreadMs": 2.383841886269071,
+            "meanGpuMs": 5.790820677303573,
+            "peakDrawCalls": 417,
+            "p99WallFrameMs": 6.881099194288254,
+            "peakWallFrameMs": 8.227299898862839,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-fa4deda12b4c",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 144.59828115247444,
+          "meanMs": 6.915711528725094,
+          "p50Ms": 6.908699870109558,
+          "p95Ms": 7.418997585773468,
+          "frames": 720,
+          "seconds": 4.979312300682068,
+          "endTick": 18240,
+          "telemetrySha256": "be7571b7f5645a1077382c5ee98807402c6ac4e50469ea32a09df0e628895967",
+          "frameSha256": "27b15b771d9e301e63f3434f6096eccc2bbed9ed73ce1e64edb797c496e01118",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.9055196943792324,
+            "meanRenderThreadMs": 2.4921983356449378,
+            "meanGpuMs": 6.378736893446204,
+            "peakDrawCalls": 476,
+            "p99WallFrameMs": 7.981397211551666,
+            "peakWallFrameMs": 8.741401135921478,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-782fceb41ce8",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 144.97336573149497,
+          "meanMs": 6.897818747286995,
+          "p50Ms": 6.886102259159088,
+          "p95Ms": 7.507301867008209,
+          "frames": 720,
+          "seconds": 4.966429498046637,
+          "endTick": 18240,
+          "telemetrySha256": "ad5a905b63c56d19b7f1122aa1af8ff3433f5d217230c814be268b6a7ea57bd8",
+          "frameSha256": "7acefc6772860c0376314d51a78600d3a13b3a4c85fb94297eb8eca3ffc21bff",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.9053425807066665,
+            "meanRenderThreadMs": 2.557212205270458,
+            "meanGpuMs": 6.355899028407717,
+            "peakDrawCalls": 476,
+            "p99WallFrameMs": 7.793597877025604,
+            "peakWallFrameMs": 8.71020182967186,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-fa7bbe5e5e7f",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 157.74426749926718,
+          "meanMs": 6.339374583007561,
+          "p50Ms": 6.3276998698711395,
+          "p95Ms": 6.765499711036682,
+          "frames": 720,
+          "seconds": 4.564349699765444,
+          "endTick": 18240,
+          "telemetrySha256": "e0b99c18c6fd2141c26c82c9461a39f368f5a8e89605a0edb270071b9d17ca3d",
+          "frameSha256": "15430acc5d9eca674dd4e131049a63b26d8e6d226494a7fd593687c7472e8795",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7284635229348806,
+            "meanRenderThreadMs": 2.405513176144244,
+            "meanGpuMs": 5.786948271498766,
+            "peakDrawCalls": 417,
+            "p99WallFrameMs": 7.019199430942535,
+            "peakWallFrameMs": 8.794199675321579,
+            "hitchCount33ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doorway",
+      "reportId": "db2935025969",
+      "reportSha256": "37a6fd487319792972404081191a4f49d1223a44efdf9e5df5c3659b7a04d0b8",
+      "camera": [
+        16400,
+        -15850,
+        3189,
+        35,
+        -16
+      ],
+      "hour": 7.3,
+      "leadSeconds": 7.25,
+      "runs": [
+        {
+          "id": "XL-3901de93bbe9",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 104.54226712689884,
+          "meanMs": 9.565509027904934,
+          "p50Ms": 9.55750048160553,
+          "p95Ms": 10.040901601314545,
+          "frames": 720,
+          "seconds": 6.887166500091553,
+          "endTick": 13525,
+          "telemetrySha256": "c3a2c1093c6cf4a2e20560df25d94ea32a8cc18f9575499281027cfded637ecc",
+          "frameSha256": "8757be347f4a4d1bdbbbccb62fbb5fcd32d53190978c2f97657549903ec00bc7",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7719140064369128,
+            "meanRenderThreadMs": 2.9689667128987516,
+            "meanGpuMs": 9.027573380490116,
+            "peakDrawCalls": 461,
+            "p99WallFrameMs": 10.468099266290665,
+            "peakWallFrameMs": 12.046899646520615,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-b5bb09fbc8be",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 93.42627188116143,
+          "meanMs": 10.703627361605564,
+          "p50Ms": 10.693702846765518,
+          "p95Ms": 11.678997427225113,
+          "frames": 720,
+          "seconds": 7.706611700356007,
+          "endTick": 13525,
+          "telemetrySha256": "a8406c87cb14af355e7b56adc1cb63663134a43de4ac4d712cdc368693da5ee8",
+          "frameSha256": "e846c2fb0dc10347fa7bc0e3f5038654844da496f43978c181e359d2d4418a1a",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.1155414697036004,
+            "meanRenderThreadMs": 3.5540915395284327,
+            "meanGpuMs": 10.1607052595374,
+            "peakDrawCalls": 566,
+            "p99WallFrameMs": 12.14899867773056,
+            "peakWallFrameMs": 14.524299651384354,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-bb2238deca18",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 93.46012755689108,
+          "meanMs": 10.699750001852712,
+          "p50Ms": 10.696902871131897,
+          "p95Ms": 11.69239729642868,
+          "frames": 720,
+          "seconds": 7.703820001333952,
+          "endTick": 13525,
+          "telemetrySha256": "55ef54fa745ecf413014fa2ee664271ce771f61eb6d09f50baedb59172725d89",
+          "frameSha256": "2b32b5c7699653bbfca3eb275c3ee69186089e00584d2af654fe266a36558778",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.0796852987285461,
+            "meanRenderThreadMs": 3.445735090152566,
+            "meanGpuMs": 10.155818981535722,
+            "peakDrawCalls": 566,
+            "p99WallFrameMs": 12.25459948182106,
+            "peakWallFrameMs": 13.759501278400421,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-7934bfd5eb3f",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 104.41404277901216,
+          "meanMs": 9.577255830582645,
+          "p50Ms": 9.566102176904678,
+          "p95Ms": 10.051801800727844,
+          "frames": 720,
+          "seconds": 6.8956241980195045,
+          "endTick": 13525,
+          "telemetrySha256": "af4b6708ff4cc5b7e9366cb0fa7190c27d95c07522a09f60d786a88c720349ff",
+          "frameSha256": "c69ad88ff350617f966db7c57b3bd17e49c1c8ac0967fda2e4f731fa9c943574",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7508823858385443,
+            "meanRenderThreadMs": 3.272364771151179,
+            "meanGpuMs": 9.04626270008484,
+            "peakDrawCalls": 461,
+            "p99WallFrameMs": 10.490499436855316,
+            "peakWallFrameMs": 12.022197246551514,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-c998ca896c95",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 104.31662182072057,
+          "meanMs": 9.58619999906255,
+          "p50Ms": 9.57699865102768,
+          "p95Ms": 10.099098086357117,
+          "frames": 720,
+          "seconds": 6.902063999325037,
+          "endTick": 13525,
+          "telemetrySha256": "fc096e56fcc447233588b8e3240a78a555ca12c51cdd1236a3d2dc1558053e40",
+          "frameSha256": "932d66c067c32ca8609b36ff11c67e841e6dd185bc63771cafe01edebed8f43a",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7766321775155987,
+            "meanRenderThreadMs": 3.142337031900139,
+            "meanGpuMs": 9.048069759480004,
+            "peakDrawCalls": 461,
+            "p99WallFrameMs": 10.400399565696716,
+            "peakWallFrameMs": 12.019198387861252,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-f3cfddec058b",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 93.37401640051345,
+          "meanMs": 10.709617499055135,
+          "p50Ms": 10.698199272155762,
+          "p95Ms": 11.630699038505554,
+          "frames": 720,
+          "seconds": 7.710924599319696,
+          "endTick": 13525,
+          "telemetrySha256": "ed4141f8a98d9a0ce12a0ef214a018af7331bc4dc1051bee8109fedfd2f83660",
+          "frameSha256": "53848da0caf158c447bcb721ddc51b30e3e1afec252aae4413bf558eac9db167",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.1118291252694414,
+            "meanRenderThreadMs": 3.5540915395284327,
+            "meanGpuMs": 10.165002084803483,
+            "peakDrawCalls": 566,
+            "p99WallFrameMs": 12.375801801681519,
+            "peakWallFrameMs": 13.744901865720749,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-6110398b6836",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 93.32323574430438,
+          "meanMs": 10.715445001713103,
+          "p50Ms": 10.683801025152206,
+          "p95Ms": 11.769499629735947,
+          "frames": 720,
+          "seconds": 7.715120401233435,
+          "endTick": 13525,
+          "telemetrySha256": "20f9df6a1b3779622e0c9be82ac16a46c830dbaf4553953fb5dfdb7bc00be8d6",
+          "frameSha256": "a682e8d1757dd054dbf6052059760db6da777c68057957ba54bdb5675ff97268",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.138247713797962,
+            "meanRenderThreadMs": 3.6841192787794728,
+            "meanGpuMs": 10.171557712158119,
+            "peakDrawCalls": 566,
+            "p99WallFrameMs": 12.342602014541626,
+            "peakWallFrameMs": 14.156199991703033,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-656f81c88de2",
+          "preset": "epic",
+          "resolution": [
+            2560,
+            1440
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 104.00109999051836,
+          "meanMs": 9.61528291615347,
+          "p50Ms": 9.608801454305649,
+          "p95Ms": 10.137200355529785,
+          "frames": 720,
+          "seconds": 6.923003699630499,
+          "endTick": 13525,
+          "telemetrySha256": "fcb28fde049bda7757fd4133a447e7ab4f771ea786a364d84eab78bf791058da",
+          "frameSha256": "6820803b63a162995f32a324c89763d1f0eb71e0c1f52b9baba0693752bc0a9c",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7735402222810605,
+            "meanRenderThreadMs": 3.2506934812760058,
+            "meanGpuMs": 9.079712767210813,
+            "peakDrawCalls": 461,
+            "p99WallFrameMs": 10.458998382091522,
+            "peakWallFrameMs": 12.142900377511978,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-ae47afddf177",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 179.21136252326002,
+          "meanMs": 5.580003331932756,
+          "p50Ms": 5.580201745033264,
+          "p95Ms": 6.064202636480331,
+          "frames": 720,
+          "seconds": 4.017602398991585,
+          "endTick": 13525,
+          "telemetrySha256": "867b57f2ead7176e394be1c420c248aa939e0265a17240c214182423b0935e76",
+          "frameSha256": "2335d8f6f62f897d785e920e47ab8801c80f8716f5a4d5d2ade333a87cccf1d7",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7129058257551365,
+            "meanRenderThreadMs": 2.4271844660194173,
+            "meanGpuMs": 5.017553396926012,
+            "peakDrawCalls": 383,
+            "p99WallFrameMs": 6.410200148820877,
+            "peakWallFrameMs": 7.6000019907951355,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-445d1d82ee81",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 154.79604914801692,
+          "meanMs": 6.460113197358118,
+          "p50Ms": 6.434798240661621,
+          "p95Ms": 7.148198783397675,
+          "frames": 720,
+          "seconds": 4.651281502097845,
+          "endTick": 13525,
+          "telemetrySha256": "1b029bce5f6e4ef6c7cf514413a9773fc48ec5aa9cdb6fe0c4bb6d90ec3fc2da",
+          "frameSha256": "cc2e88a31a647d4621ff59b2e9c60d2887ec15a69911e08808f30a54d0b6d505",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.0524617200420237,
+            "meanRenderThreadMs": 2.470527045769764,
+            "meanGpuMs": 5.88940831989918,
+            "peakDrawCalls": 494,
+            "p99WallFrameMs": 7.894899696111679,
+            "peakWallFrameMs": 9.45580005645752,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-049ace86f6e9",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 154.91093808802384,
+          "meanMs": 6.455322085983223,
+          "p50Ms": 6.419897079467773,
+          "p95Ms": 7.282499223947525,
+          "frames": 720,
+          "seconds": 4.647831901907921,
+          "endTick": 13525,
+          "telemetrySha256": "685671ffeec557aecc942edd1ab32699260943dfd95b339f085eb58d023b9961",
+          "frameSha256": "ac8940a9de7346405d20476e354cf5f8d987ded9e97fdacdf643cf6b8d2a86d8",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.1181497916930592,
+            "meanRenderThreadMs": 2.7305825242718447,
+            "meanGpuMs": 5.8793314835896275,
+            "peakDrawCalls": 494,
+            "p99WallFrameMs": 8.12850147485733,
+            "peakWallFrameMs": 10.482799261808395,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-4159cf78b06c",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 179.49220745468617,
+          "meanMs": 5.571272503584623,
+          "p50Ms": 5.576800554990768,
+          "p95Ms": 5.961600691080093,
+          "frames": 720,
+          "seconds": 4.011316202580929,
+          "endTick": 13525,
+          "telemetrySha256": "b2072dbfcd56e1cf90ef8ebfd837ad812e822b2acaa574c421bcac3cd8ffcda6",
+          "frameSha256": "cab4b0e87e146331fdc460ab080390fe30cc7297464db9ce7afbdd88765f6ef6",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7310760057584257,
+            "meanRenderThreadMs": 2.232142857142857,
+            "meanGpuMs": 5.0099325920771625,
+            "peakDrawCalls": 383,
+            "p99WallFrameMs": 6.2137991189956665,
+            "peakWallFrameMs": 7.347099483013153,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-31c7c5f663e0",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 179.42540804273378,
+          "meanMs": 5.573346667612593,
+          "p50Ms": 5.563899874687195,
+          "p95Ms": 6.007097661495209,
+          "frames": 720,
+          "seconds": 4.0128096006810665,
+          "endTick": 13525,
+          "telemetrySha256": "5849c3e9f581de3754563401d5b8af43fbe8f76420158e88d63a5c34c7cbb8cc",
+          "frameSha256": "cb08b188c9961807eb341cc0a63c56cb51ed9e5a07782f08f1d287800c9fa315",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.731454368603213,
+            "meanRenderThreadMs": 2.1888002773925104,
+            "meanGpuMs": 5.00970346421706,
+            "peakDrawCalls": 383,
+            "p99WallFrameMs": 6.5046995878219604,
+            "peakWallFrameMs": 7.245101034641266,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-e58ccbbf99aa",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 154.79204238144288,
+          "meanMs": 6.46028041632639,
+          "p50Ms": 6.446298211812973,
+          "p95Ms": 7.16790184378624,
+          "frames": 720,
+          "seconds": 4.651401899755001,
+          "endTick": 13525,
+          "telemetrySha256": "0fb7d562415f61ab2ac9f30d7e31d0f4c52c4b6adceca383cf6a574d1731af0b",
+          "frameSha256": "91150e541f69b71c1452a5f4cae4ec77e6da00fd5c3dced6bf0176d1d59d69d4",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.0340837732102106,
+            "meanRenderThreadMs": 2.405513176144244,
+            "meanGpuMs": 5.893757828065658,
+            "peakDrawCalls": 494,
+            "p99WallFrameMs": 7.895097136497498,
+            "peakWallFrameMs": 9.330801665782928,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-ae8a2770638c",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "lane",
+          "people": 27,
+          "fps": 154.99789754206572,
+          "meanMs": 6.451700415669216,
+          "p50Ms": 6.449002772569656,
+          "p95Ms": 7.145900279283524,
+          "frames": 720,
+          "seconds": 4.645224299281836,
+          "endTick": 13525,
+          "telemetrySha256": "62caf9deb2cc679ece37c7612d5b30d93beb5e8a95b39b177e30bea18de82b49",
+          "frameSha256": "86168a95ff55a6acbcfaaa0f751e21da13fed319ff7b879675b5841f50dd89ab",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 1.032765049626857,
+            "meanRenderThreadMs": 2.557212205270458,
+            "meanGpuMs": 5.886835788060161,
+            "peakDrawCalls": 494,
+            "p99WallFrameMs": 7.853899151086807,
+            "peakWallFrameMs": 9.433500468730927,
+            "hitchCount33ms": 0
+          }
+        },
+        {
+          "id": "XL-1cf9d1634516",
+          "preset": "low",
+          "resolution": [
+            1920,
+            1080
+          ],
+          "mode": "standing",
+          "people": 24,
+          "fps": 179.42872133805457,
+          "meanMs": 5.573243751294083,
+          "p50Ms": 5.579601973295212,
+          "p95Ms": 6.03180006146431,
+          "frames": 720,
+          "seconds": 4.01273550093174,
+          "endTick": 13525,
+          "telemetrySha256": "abe6414e1636f0a289c723cbce821b267d4c8a0b6c6e2064c5446ba0dcd26ab0",
+          "frameSha256": "eed10f5268d25d5a7887da2491709f7789e3960a6bd7288173ba7416d1678288",
+          "engine": {
+            "frameCount": 721,
+            "validGpuSampleCount": 721,
+            "meanGameThreadMs": 0.7326443803789877,
+            "meanRenderThreadMs": 2.4921983356449378,
+            "meanGpuMs": 5.008140220060097,
+            "peakDrawCalls": 383,
+            "p99WallFrameMs": 6.26629963517189,
+            "peakWallFrameMs": 7.32870027422905,
+            "hitchCount33ms": 0
+          }
+        }
+      ]
+    }
+  ]
+}

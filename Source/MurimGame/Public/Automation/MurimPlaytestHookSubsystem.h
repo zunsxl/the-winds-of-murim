@@ -28,6 +28,8 @@ struct FMurimPlaytestStep
 	FString Op;
 	FString Target;
 	FString OutputName;
+	int32 ResidentId = 0; // Optional subject of capture_screenshot
+	int32 LookId = INDEX_NONE; // Required by resident_look
 	double DurationSec = 0.0;
 	int32 WaitFrames = 0;
 	int32 Ticks = 0;
@@ -311,6 +313,7 @@ private:
 	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
 	/** Diagnosis for the capture scripts: one named layer of the picture on or off, and a scale figure. */
 	bool DispatchDiagnosticStep(const FMurimPlaytestStep& Step);
+	bool HandleResidentStep(const FMurimPlaytestStep& Step);
 	bool HandleMeasureAirStep(const FMurimPlaytestStep& Step);
 	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
 	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);

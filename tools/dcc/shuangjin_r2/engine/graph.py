@@ -64,8 +64,8 @@ class Graph:
                                f'{list(EDIT.get_material_expression_input_names(node))}, outputs are '
                                f'{list(EDIT.get_material_expression_output_names(wire.node))}')
 
-    def scalar(self, name, value, group='Look'):
-        return Wire(self.node('ScalarParameter', parameter_name=name, default_value=value, group=group))
+    def scalar(self, name, value, group='Look', **fields):
+        return Wire(self.node('ScalarParameter', parameter_name=name, default_value=value, group=group, **fields))
 
     def vector(self, name, value, group='Look'):
         return Wire(self.node('VectorParameter', parameter_name=name, group=group,

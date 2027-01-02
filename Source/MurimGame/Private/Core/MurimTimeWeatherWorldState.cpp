@@ -28,6 +28,7 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CoreDelegates.h"
+#include "Residents/MurimResidentLaneSubsystem.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "NiagaraActor.h"
@@ -1518,6 +1519,10 @@ void UMurimTimeWeatherSubsystem::ExecutePassTime(EMurimPassTimePreset Preset, in
 	}
 	const uint64 DeltaTicks = ClockModel.ComputePassTimeDeltaTicks(Preset, CustomHours);
 	WeatherModel.AdvanceForPassTime(ClockModel, DeltaTicks);
+	if (auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>())
+	{
+		Lane->OnTimeJump();
+	}
 	const FMurimWorldEnvironmentSnapshot& DestSnap = WeatherModel.GetSnapshot();
 	MotionModel.OnPassTimeSkip(static_cast<int64>(ClockModel.GetTotalTicks()), DestSnap.RainIntensity,
 	                           DestSnap.WindGustStrength, ClockModel.GetSeason() != EMurimSeason::Winter);
@@ -1633,6 +1638,10 @@ void UMurimTimeWeatherSubsystem::ForceClockState(int32 Year, EMurimSeason Season
 	const bool bKeepPaused = ClockModel.IsPaused();
 	ClockModel.Configure(OverrideCfg);
 	ClockModel.SetPaused(bKeepPaused);
+	if (auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>())
+	{
+		Lane->OnTimeJump();
+	}
 	WeatherModel.SyncAfterClockOverride(ClockModel);
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();

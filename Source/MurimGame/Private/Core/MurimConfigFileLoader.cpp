@@ -695,27 +695,38 @@ void UMurimConfigFileLoader::SelectCityDataForWorld(const UWorld* World)
 }
 
 bool UMurimConfigFileLoader::LoadBoundedJsonFromDisk(const FString& FullPath, const FString& SafeDisplayName,
-                                                     TSharedPtr<FJsonObject>& OutObject, FString& OutWarning)
+                                                     TSharedPtr<FJsonObject>& OutObject, FString& OutWarning,
+                                                     const FString* ExpectedSha256)
 {
-	const int64 FileSize = IFileManager::Get().FileSize(*FullPath);
-	if (FileSize < 0)
+	TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*FullPath, FILEREAD_Silent));
+	if (!File)
 	{
 		OutWarning = TEXT("file missing");
 		return false;
 	}
-	if (FileSize == 0 || FileSize > MurimConfigLimits::MaxJsonFileBytes)
+	const int64 FileSize = File->TotalSize();
+	if (FileSize <= 0 || FileSize > MurimConfigLimits::MaxJsonFileBytes)
 	{
 		OutWarning = TEXT("file size exceeds 64 KiB cap or is empty");
 		return false;
 	}
 
-	FString JsonText;
-	if (!FFileHelper::LoadFileToString(JsonText, *FullPath))
+	TArray<uint8> Bytes;
+	Bytes.SetNumUninitialized(static_cast<int32>(FileSize));
+	File->Serialize(Bytes.GetData(), FileSize);
+	if (!File->Close())
 	{
 		OutWarning = TEXT("unable to read UTF-8 text");
 		return false;
 	}
+	if (ExpectedSha256 && !PageSha256(Bytes).Equals(*ExpectedSha256, ESearchCase::CaseSensitive))
+	{
+		OutWarning = TEXT("page hash mismatch");
+		return false;
+	}
 
+	FString JsonText;
+	FFileHelper::BufferToString(JsonText, Bytes.GetData(), Bytes.Num());
 	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonText);
 	if (!FJsonSerializer::Deserialize(Reader, OutObject) || !OutObject.IsValid())
 	{
@@ -993,11 +1004,17 @@ void CompressSha256Block(const uint8* Block, uint32 (&H)[8])
 	H[7] += h;
 }
 
-FString ComputeSha256Hex(const uint8* Data, int32 Length)
+} // namespace
+
+FString UMurimConfigFileLoader::PageSha256(TConstArrayView<uint8> Bytes)
 {
+	if (Bytes.IsEmpty() || Bytes.Num() > MurimConfigLimits::MaxJsonFileBytes)
+	{
+		return {};
+	}
 	uint32 H[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
 	               0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
-	const TArray<uint8> Padded = PadSha256Message(Data, Length);
+	const TArray<uint8> Padded = PadSha256Message(Bytes.GetData(), Bytes.Num());
 	for (int32 Off = 0; Off < Padded.Num(); Off += 64)
 	{
 		CompressSha256Block(Padded.GetData() + Off, H);
@@ -1012,6 +1029,8 @@ FString ComputeSha256Hex(const uint8* Data, int32 Length)
 	return Hex;
 }
 
+namespace
+{
 bool IsAllowedV2PartKind(const FString& Kind, bool bIsDoorsRoot)
 {
 	if (bIsDoorsRoot)
@@ -1074,7 +1093,7 @@ bool LoadAndVerifyV2PageObject(const FString& BaseDir, const FV2PartDescriptor& 
 	{
 		return false;
 	}
-	if (!ComputeSha256Hex(RawBytes.GetData(), RawBytes.Num()).Equals(Desc.ExpectedSha, ESearchCase::IgnoreCase))
+	if (!UMurimConfigFileLoader::PageSha256(RawBytes).Equals(Desc.ExpectedSha, ESearchCase::IgnoreCase))
 	{
 		return false;
 	}

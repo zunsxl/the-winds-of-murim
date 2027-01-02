@@ -1,0 +1,965 @@
+{
+ "method": "Epic 75 degree figure at the identical camera, centred on the eye point. Lens shelter describes the camera. World wetness excludes local exposure. No actor wetness reading.",
+ "records": [
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "9ef1fa2be67d0d50a72052b449804cce74e9536c9cd4b54d95f68955c05707d6",
+   "sidecar": "913b15f817d1e2ea0617c1b592ffddab4e2e9ea4bafa44426ef721e3569d7df6",
+   "time": "noon",
+   "crop": [
+    1201,
+    354,
+    1457,
+    622
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 0,
+   "sheetXY": [
+    0,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "cdeee465b8b82b7ed092073b16cd37ab18123c9f67f64e0a3bc0845e6ada8fbc",
+   "sidecar": "543101e628e32dcae9c440a6068f947e82c2f4877d832c5a0ab58a14dc7ce35e",
+   "time": "rainnoon",
+   "crop": [
+    1201,
+    354,
+    1457,
+    622
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 0,
+   "sheetXY": [
+    256,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "cd008d3e2175217c6c463ced0a5692a6092b884ae4c264eb1054d8985c00f66b",
+   "sidecar": "1657c8f362e235eb3342c45a11486b096bdd377a4e3a6471c9a2ce8efc1a3f88",
+   "time": "noon",
+   "crop": [
+    1162,
+    376,
+    1418,
+    644
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 0,
+   "sheetXY": [
+    524,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "845194f533c1cc97103aaac1af6a514cb2559dcd12c7d43456f0e4d3e1977c83",
+   "sidecar": "6fcd7f8ce6d5e67c09ff192619ba2f46d0f5464edcf6c78279967827a15de78e",
+   "time": "rainnoon",
+   "crop": [
+    1162,
+    376,
+    1418,
+    644
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 0,
+   "sheetXY": [
+    780,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "b46ffa1d87a6f51b9041601818dfc90637868b06ac609b21455509685a618ef9",
+   "sidecar": "8062a69f9d542a0a267cba8f84d9d701706c56908453ec49ce01cfa3c301bec9",
+   "time": "noon",
+   "crop": [
+    1129,
+    388,
+    1385,
+    656
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 0,
+   "sheetXY": [
+    1048,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "9ce7ddf760792a8a7b018b163b21815fe8b594edb58b1a942d3b2121cd0d1014",
+   "sidecar": "041bbe06115e92444273b974ecb47e801ea4274fe0da9c1544570c2329590ae3",
+   "time": "rainnoon",
+   "crop": [
+    1129,
+    388,
+    1385,
+    656
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 0,
+   "sheetXY": [
+    1304,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "481d3d1c5e9ba60fe1b7ad638175829594ff46d495a573530d30e0d39b0cc0d5",
+   "sidecar": "e7d00e57273d6e86ca4d51fc5dda23645d8f8dd718e5c7b65c651bed4d63c389",
+   "time": "noon",
+   "crop": [
+    1132,
+    387,
+    1388,
+    655
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 0,
+   "sheetXY": [
+    0,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "d2a569703150d5043591cb4e2812ed73b2d7c01427d81284d46d117dc2601465",
+   "sidecar": "e812d431a976f367eb3a7888045c4321f48606535aa72515c9978a0963a2ba98",
+   "time": "rainnoon",
+   "crop": [
+    1132,
+    387,
+    1388,
+    655
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 0,
+   "sheetXY": [
+    256,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "83f1c68bc9b4c42de8111dd294421eb47fea0cfb0d650d0077b4e3ba794ec18d",
+   "sidecar": "e33ebd149574e44fe681c6a41f13ba9a2b338bcc6eb810f79df630c9193707c0",
+   "time": "noon",
+   "crop": [
+    1152,
+    385,
+    1408,
+    653
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 0,
+   "sheetXY": [
+    524,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "165a5bdc415ff3eb2a1363b7bb6032ed7df5243bcb0506a140e557036b1006ad",
+   "sidecar": "503bff0b8a35d464016f52ff68975d0a033d21eedd18bd6c1139b3188c2a1767",
+   "time": "rainnoon",
+   "crop": [
+    1152,
+    385,
+    1408,
+    653
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 0,
+   "sheetXY": [
+    780,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "44a7285bef4bb6511c7dbff6256e9d16f702565f8b64adecc9dcef1d3bfbfff5",
+   "sidecar": "a7041044d9f09ea2f204245b3bbf0787277ec52db60ec92f8a5df01a4cad1d54",
+   "time": "noon",
+   "crop": [
+    1195,
+    371,
+    1451,
+    639
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 0,
+   "sheetXY": [
+    1048,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "c5acb87ce9a03660b03f97f3574b592bec572475b57d69d45228832710ac868e",
+   "sidecar": "aa1f8396ea50288b18847cef31e34d0ad2b6980bdc7ac6701a8a021f26092ed1",
+   "time": "rainnoon",
+   "crop": [
+    1195,
+    371,
+    1451,
+    639
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 0,
+   "sheetXY": [
+    1304,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "9da8d536abed1728409f63a25d3caa3ebf36bf69902d608f746510225b984b6c",
+   "sidecar": "b2fcc88f8342ccca08dcbd9325931f89050b3934adb6452d4bbc38cea0348f0a",
+   "time": "noon",
+   "crop": [
+    1137,
+    392,
+    1393,
+    660
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 1,
+   "sheetXY": [
+    0,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "ef3c23f55c85996b85e107f2b2767f5b89b36dd6b2073825f04e18bb46df63d4",
+   "sidecar": "d7969ff122505f819acf67fb4a586444ed3cca0d6876a7a11c595f2abea4358e",
+   "time": "rainnoon",
+   "crop": [
+    1137,
+    392,
+    1393,
+    660
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 1,
+   "sheetXY": [
+    256,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "ff1dd286116bc19679aaf9eef7006c6bb4bfafcce1ed5b441412940c5af1ffe7",
+   "sidecar": "cb02238065cb571a4c8800957d16f3686b1c4452c33fcf2351e2ef838425eb0d",
+   "time": "noon",
+   "crop": [
+    1170,
+    371,
+    1426,
+    639
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 1,
+   "sheetXY": [
+    524,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "64d8d6438d80ba1f55abbd1f31a7c065a148be6871b5c40757f61442fab4bb0b",
+   "sidecar": "187418e5ea5711395062992a84a1f79eb7b30a8b61128ad930f48df0eda99cdb",
+   "time": "rainnoon",
+   "crop": [
+    1170,
+    371,
+    1426,
+    639
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 1,
+   "sheetXY": [
+    780,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "167d41eaec8f8a89450eeb72a68d5ddc407e81a27b9328e6ea8c80e04ce6a6c4",
+   "sidecar": "5ea6e973ad91172325f2f05124706454edae936d2107eaee597ac89982041a02",
+   "time": "noon",
+   "crop": [
+    1162,
+    357,
+    1418,
+    625
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 1,
+   "sheetXY": [
+    1048,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "bb5eace5a1b35f62071d69354b95bb1691fd745252719cbeb40071ee078fa170",
+   "sidecar": "c95e172b42f3b19bcdce276c9f40c2f0b1a5e190cbfa1c227bf5642f620040aa",
+   "time": "rainnoon",
+   "crop": [
+    1162,
+    357,
+    1418,
+    625
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 1,
+   "sheetXY": [
+    1304,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "38536d02a242d67b1ad8557794c712a974e5f63a0c6b91666c7e51b276203ba1",
+   "sidecar": "05a2dc11b8460d48bf32e02dbb28f216908a8f6e2967ea0a8d1eff9a3efa13ea",
+   "time": "noon",
+   "crop": [
+    1177,
+    391,
+    1433,
+    659
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 1,
+   "sheetXY": [
+    0,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "ed6c4056f3f27d0990ba05fb2cf5a12369ba8878b3109886991eeb9c24e61311",
+   "sidecar": "8f53a59a1669fc505e81350e72cfc1612abf12e9fa79ef88514a4017303f8a85",
+   "time": "rainnoon",
+   "crop": [
+    1177,
+    391,
+    1433,
+    659
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 1,
+   "sheetXY": [
+    256,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "e81c83130cf1f679fc393bcaec88b2db64e0a06c45225565c9e9ea1379c61115",
+   "sidecar": "a04e8f1a68c2806d71455375adb9af367d8844bd425c73a62e770ba6706b36c0",
+   "time": "noon",
+   "crop": [
+    1148,
+    364,
+    1404,
+    632
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 1,
+   "sheetXY": [
+    524,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "83772749197c8fd82bf2b122cd21810eaa27627d513f19a520c777c3cb084de4",
+   "sidecar": "ce42dd3feb9e564702c59f5e291d024b0d5cedaec9cc0c697eeaf90430b23636",
+   "time": "rainnoon",
+   "crop": [
+    1148,
+    364,
+    1404,
+    632
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 1,
+   "sheetXY": [
+    780,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "54d11c70007649f527a26117913d6a36bc3f8cc1683c39d572af9ebe9df5d69c",
+   "sidecar": "c61c36345fb4bea4f8741103af970a36db87cc7437c5859e1baf40c7b5747211",
+   "time": "noon",
+   "crop": [
+    1166,
+    380,
+    1422,
+    648
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 1,
+   "sheetXY": [
+    1048,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "9ba61b7ebe80cbd28a13baef0b3aae830dad27d7b7efc8cc31c9be02ff0ff860",
+   "sidecar": "0e4027f1d280b1687e05a577a83f4dc3240eaad02359ddec7a9ce5634a22d78c",
+   "time": "rainnoon",
+   "crop": [
+    1166,
+    380,
+    1422,
+    648
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 1,
+   "sheetXY": [
+    1304,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "24d5a3ae08681fb4c7888f3cc37ec422af3fd672a485efc78ee8a24a702fc8dd",
+   "sidecar": "d35b8f2d7ce780d2abef11e9573cee5057205c470752c7502004d395f3268c4f",
+   "time": "noon",
+   "crop": [
+    1147,
+    380,
+    1403,
+    648
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 2,
+   "sheetXY": [
+    0,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "5991dd5b379d874b1390ee0bc98e75851aac76220c1deb34da057b8fa073cf40",
+   "sidecar": "0e25e7cdc63c79e73ad522f1d682ddb26e1727fc12d406fb84801cabbcfeebab",
+   "time": "rainnoon",
+   "crop": [
+    1147,
+    380,
+    1403,
+    648
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 2,
+   "sheetXY": [
+    256,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "c364b85ab058ff23f793cb1f71dd73ec17c90665e89ae9dcce55b8d1d3a4154c",
+   "sidecar": "0fb530ad6234d01d7be206f40ef90f9bf143dbd4e83fc8e8688dfa55a98919c7",
+   "time": "noon",
+   "crop": [
+    1189,
+    382,
+    1445,
+    650
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 2,
+   "sheetXY": [
+    524,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "ff8aeb0900546370d944da09e0297a141ed930150a8a1f4e6d5fce6238f7204c",
+   "sidecar": "64d36210fc9b2847f900a47b6073b5aa614c65bd376d4e55bc149c953d3f2fbb",
+   "time": "rainnoon",
+   "crop": [
+    1189,
+    382,
+    1445,
+    650
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 2,
+   "sheetXY": [
+    780,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "77f6c0006a8f04f418036ec347e6bc6574905c859b3976748e31bd385fc0d9dd",
+   "sidecar": "65085439e4293a1e56a04f26bf7c619700f8ea6bd53da01b8b628358f1597a96",
+   "time": "noon",
+   "crop": [
+    1190,
+    363,
+    1446,
+    631
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 2,
+   "sheetXY": [
+    1048,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "040af32526fd412979de333971a3d03d9cc540f82ff2881784533813af97e8a8",
+   "sidecar": "fd6be4bdb998c0a2f6fc2c1d96ea017d1f768bc50ff9545d14b701fca70f59a1",
+   "time": "rainnoon",
+   "crop": [
+    1190,
+    363,
+    1446,
+    631
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 2,
+   "sheetXY": [
+    1304,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "4e5f61f84d32534f79c197d8b92f6bbb2cada8a65e23ac7eeedfdc40150b133e",
+   "sidecar": "85aa1d6167d6643ef1d1ea936b91df22c2950dc44ecb4f23902b0b9015cf2f61",
+   "time": "noon",
+   "crop": [
+    1124,
+    359,
+    1380,
+    627
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 2,
+   "sheetXY": [
+    0,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "0316894a61fb77db58ea6e4cfdc64a1f700878a83d5f905b3e62bc0f289af788",
+   "sidecar": "58852db6fedfc820264aa8de9081334b1dbab2e59a7c2741f1ddc4e0473b1f80",
+   "time": "rainnoon",
+   "crop": [
+    1124,
+    359,
+    1380,
+    627
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 2,
+   "sheetXY": [
+    256,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "b3336ace0e4195c69b18b6a19097a58e702a4877dec89cd8ff7bd454f209ff75",
+   "sidecar": "cd345dfae1172c3438516916ece274ea091a8679ce63e8c9eade44e4605a2e98",
+   "time": "noon",
+   "crop": [
+    1167,
+    389,
+    1423,
+    657
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 2,
+   "sheetXY": [
+    524,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "0b2937d94e6a4b86f5ae9e2764d6d460a179a65582be38b0a15039201734e168",
+   "sidecar": "0809db836a2dddf00f80e183ad4d3bac9f4548e94269bd78ea6ee31a064e2c8a",
+   "time": "rainnoon",
+   "crop": [
+    1167,
+    389,
+    1423,
+    657
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 2,
+   "sheetXY": [
+    780,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "49dc932e3a92c4be0727d7042bf16d5de50184bb535618c661ccc15c78d1a7c5",
+   "sidecar": "5fc295fc622a5d35b28ffc619b958b3334aac26e47b05bde208bafe3ed2eccec",
+   "time": "noon",
+   "crop": [
+    1153,
+    395,
+    1409,
+    663
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 2,
+   "sheetXY": [
+    1048,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "1ca13453c2215e9ccbc526a679d9067f5984965561baf8b4091373c646f3f340",
+   "sidecar": "60d9923a81212e8dfa8693867983e2b4987d0e8230ffa85386ac8825322b5440",
+   "time": "rainnoon",
+   "crop": [
+    1153,
+    395,
+    1409,
+    663
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 2,
+   "sheetXY": [
+    1304,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "1c7d8a227d516033c8274add8a6876a7aae90a8d49676dbb931f9c4a620da922",
+   "sidecar": "5cd3f622781169c92919c3f62946cd6c0a911c1052335545db39f37691e4ce21",
+   "time": "noon",
+   "crop": [
+    1133,
+    392,
+    1389,
+    660
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 3,
+   "sheetXY": [
+    0,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "6db5e43362baeca2ea019d56c262f1a3e1d8be203ad90e9bea76e8c70b909fbd",
+   "sidecar": "60cdbdd0c6649406bbb652dac34028a19d5162abacdff0525ec504b8f19fb46d",
+   "time": "rainnoon",
+   "crop": [
+    1133,
+    392,
+    1389,
+    660
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 3,
+   "sheetXY": [
+    256,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "af84c76b5f7ee1bd59b6bb7ceacc66685b73df4d7432f4d7e8456d0720b9fa73",
+   "sidecar": "739db22273d0bd7c44a50d9042fbc317d35783a3e65bdf35d15ecfcabeb5537c",
+   "time": "noon",
+   "crop": [
+    1181,
+    362,
+    1437,
+    630
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 3,
+   "sheetXY": [
+    524,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "a469cd174b5909486f56a5b881aa185a8fb6d1b04cb54327c8870bd5aacb4750",
+   "sidecar": "b78c5c87f64738785c372d480e2995779586c8c70c1ef0704b6cbc829c1f1378",
+   "time": "rainnoon",
+   "crop": [
+    1181,
+    362,
+    1437,
+    630
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 3,
+   "sheetXY": [
+    780,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "1a9f53db934783fb7b210729d26dab1a056a942b3a0fe77e7dc251d45b1d301b",
+   "sidecar": "071c6d013a1356d4f857fa01a52d0118a6425ebb5453241d378c98f8988e0a1d",
+   "time": "noon",
+   "crop": [
+    1123,
+    374,
+    1379,
+    642
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 3,
+   "sheetXY": [
+    1048,
+    30
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "fdffc7f45a5cfceb458eedf3e85ee9993f50a0d66c3de80ee1e0a5b2927abc03",
+   "sidecar": "24311f03556a6e3f5b2c30cd1f25dbcfdc151f1b51faa454c43d479555b5f9da",
+   "time": "rainnoon",
+   "crop": [
+    1123,
+    374,
+    1379,
+    642
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 3,
+   "sheetXY": [
+    1304,
+    30
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "d429c30bca4db54f4bffe96975c89e447e63a61abeae50724f9de08e3b5b6106",
+   "sidecar": "11603f3493e636045a3d772b10d555aaccabcce4003bd6b489de25dd8d919511",
+   "time": "noon",
+   "crop": [
+    1133,
+    367,
+    1389,
+    635
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 3,
+   "sheetXY": [
+    0,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "47d9828237e405bbf15b8b7827e83cc2b33b6c4f164298f06464dc3834fe080b",
+   "sidecar": "10cf9d097fec5a2a872970d6cede873601c1cfaf19c8551fc6ac3eca0fba550a",
+   "time": "rainnoon",
+   "crop": [
+    1137,
+    366,
+    1393,
+    634
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 3,
+   "sheetXY": [
+    256,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "d01c95bc587239cb0db7e3a5397b14698198a34782c12ba9d8e469ff71e3a633",
+   "sidecar": "bad05d60b14127df5e1aba6368410b978ee8eb78b727802144a9edea7e45fa21",
+   "time": "noon",
+   "crop": [
+    1157,
+    352,
+    1413,
+    620
+   ],
+   "lensShelter": false,
+   "worldWetness": 0,
+   "atlas": 3,
+   "sheetXY": [
+    524,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "68d9eb97bd8c6f5e0b2e8e0e76d57fded3ca9fe00b100a435ae500c0a01719b9",
+   "sidecar": "2397bb98ca2bdb86ee7c695ee151cf10c358338e4e9419207c4e17b5099c8b2a",
+   "time": "rainnoon",
+   "crop": [
+    1157,
+    352,
+    1413,
+    620
+   ],
+   "lensShelter": false,
+   "worldWetness": 1,
+   "atlas": 3,
+   "sheetXY": [
+    780,
+    334
+   ]
+  },
+  {
+   "file": "figure__noon.png",
+   "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+   "sha256": "21a7ff496d40be8d50c39dcae0c140be526860539d82ab9c988cf1da8f7638d5",
+   "sidecar": "1a3bfdf43ff9bb8956e6e26300c60f8faebc4e0a6fb987747f9989295799d4ed",
+   "time": "noon",
+   "crop": [
+    1179,
+    396,
+    1435,
+    664
+   ],
+   "lensShelter": true,
+   "worldWetness": 0,
+   "atlas": 3,
+   "sheetXY": [
+    1048,
+    334
+   ]
+  },
+  {
+   "file": "figure__rainnoon.png",
+   "run": "ad57347b1fc046ddba329804c376fc72",
+   "sha256": "89e77f785f1890085ef5763b366aa19db49e4e6f0895d014cb27cf1b915d9332",
+   "sidecar": "c91bd6e0ffab5c50c01af2e788de1f7a78f6c4ce3b87e2145ce8a757f12ba071",
+   "time": "rainnoon",
+   "crop": [
+    1175,
+    396,
+    1431,
+    664
+   ],
+   "lensShelter": true,
+   "worldWetness": 1,
+   "atlas": 3,
+   "sheetXY": [
+    1304,
+    334
+   ]
+  }
+ ]
+}

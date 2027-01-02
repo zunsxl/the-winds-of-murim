@@ -1,0 +1,685 @@
+{
+ "note": "Fifth on left and seventh on right. Same native rectangles in both. Compare absolute differences of 8-bit Pillow L over each 362 by 334 crop. The central region is 120 by 120. Coordinates include the environment. Small, sharp faults may occupy very few pixels. Comparisons bound change in the view, not quality.",
+ "panels": [
+  {
+   "id": 7,
+   "box": [
+    969,
+    641,
+    1331,
+    975
+   ],
+   "label": "Dyer, inner lapel",
+   "meanAbsY": 0.091,
+   "medianAbsY": 0.0,
+   "p95AbsY": 1,
+   "centralMeanAbsY": 0.052,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "arc-five/epic/07_Dyer/minus__night.png",
+     "sha256": "509f1272f2636ac7842db0da8379b6fbba9a06430ad8df3e4bf686d53a36d811",
+     "sidecarSha256": "82822bbc92662953754e96d09ef3e343d05a799cbc6ea124480adec26a663d4d",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "9111fd32767249cfadf461f76d07252a",
+     "frame": 5316,
+     "cm": 213.2,
+     "side": -30,
+     "ev": -1.8699984550476074,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -10392.99783983723,
+      3195.971784903138,
+      538.5790541231842
+     ],
+     "camera": {
+      "posXCm": -10206.94,
+      "posYCm": 3231.38,
+      "posZCm": 548.3,
+      "yawDeg": 194,
+      "pitchDeg": -6.66,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -10206.94,
+      "eyeYCm": 3231.380000000001,
+      "eyeZCm": 548.3,
+      "eyeYawDeg": -166.00000000000003,
+      "eyePitchDeg": -6.660000000000023,
+      "eyeRollDeg": -1.0006760409345288e-16,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "arc-seven/epic/07_Dyer/minus__night.png",
+     "sha256": "61cc6fd08569c22c1eeae2fb284fa1820d486cc67f915f4ff295e2ae7df025aa",
+     "sidecarSha256": "2c95b206f5e84f0bd4fa500a791d0c540911168124c4bfd5f56e96aeedfaf3c4",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "3b0110a8c90945d0b390ecce61d79c7c",
+     "frame": 5316,
+     "cm": 213.2,
+     "side": -30,
+     "ev": -1.8699984550476074,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -10392.99783983723,
+      3195.971784903138,
+      538.5790541231842
+     ],
+     "camera": {
+      "posXCm": -10206.94,
+      "posYCm": 3231.38,
+      "posZCm": 548.3,
+      "yawDeg": 194,
+      "pitchDeg": -6.66,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -10206.94,
+      "eyeYCm": 3231.380000000001,
+      "eyeZCm": 548.3,
+      "eyeYawDeg": -166.00000000000003,
+      "eyePitchDeg": -6.660000000000023,
+      "eyeRollDeg": -1.0006760409345288e-16,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "box": [
+    1146,
+    640,
+    1508,
+    974
+   ],
+   "label": "Inspector, lifted cuff",
+   "meanAbsY": 0.856,
+   "medianAbsY": 1.0,
+   "p95AbsY": 3,
+   "centralMeanAbsY": 0.939,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "arc-five/epic/09_Inspector/plus__noon.png",
+     "sha256": "5cebf4b4264dd8e6360b547136ef8930c7bc49c79f4108d66887f27effaa4292",
+     "sidecarSha256": "8a53cdfe0cea957df54b0f3107c679f5596daffd616f4f075f01e59979e032df",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "9111fd32767249cfadf461f76d07252a",
+     "frame": 4241,
+     "cm": 210.1,
+     "side": 30,
+     "ev": -3.450000047683716,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -7411.925995886292,
+      -22057.579875121774,
+      1189.9634392293574
+     ],
+     "camera": {
+      "posXCm": -7237.74,
+      "posYCm": -22131.52,
+      "posZCm": 1181.1,
+      "yawDeg": 155,
+      "pitchDeg": -2.27,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -7237.74,
+      "eyeYCm": -22131.52,
+      "eyeZCm": 1181.1,
+      "eyeYawDeg": 155.00000000000003,
+      "eyePitchDeg": -2.2699999999999827,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "arc-seven/epic/09_Inspector/plus__noon.png",
+     "sha256": "f1841760570af2b48f0d1f8a4ae67d5440ec837efe0c6d02e7b1e0e48bc65d0b",
+     "sidecarSha256": "7d4a0cd25e56f1f47f5822004feb059acf0874225f377bf0027fde05d4757d03",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "3b0110a8c90945d0b390ecce61d79c7c",
+     "frame": 4241,
+     "cm": 210.1,
+     "side": 30,
+     "ev": -3.450000047683716,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -7411.925995886292,
+      -22057.579875121774,
+      1189.9634392293574
+     ],
+     "camera": {
+      "posXCm": -7237.74,
+      "posYCm": -22131.52,
+      "posZCm": 1181.1,
+      "yawDeg": 155,
+      "pitchDeg": -2.27,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -7237.74,
+      "eyeYCm": -22131.52,
+      "eyeZCm": 1181.1,
+      "eyeYawDeg": 155.00000000000003,
+      "eyePitchDeg": -2.2699999999999827,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "box": [
+    1029,
+    658,
+    1391,
+    992
+   ],
+   "label": "Weaver, armhole",
+   "meanAbsY": 0.318,
+   "medianAbsY": 0.0,
+   "p95AbsY": 1,
+   "centralMeanAbsY": 0.177,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "arc-five/epic/18_Weaver/plus__noon.png",
+     "sha256": "09d08f6534b941ad130baf75847fe9ea7107ef588550a337f6368ab56043e322",
+     "sidecarSha256": "d0ce7e5522a574aa73232301205a49dfa6c8ed492367cff981f52a68ea56c1d5",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "9111fd32767249cfadf461f76d07252a",
+     "frame": 8460,
+     "cm": 214.0,
+     "side": 30,
+     "ev": -0.2500005066394806,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      12631.31880596217,
+      -16245.646908670802,
+      2707.7603578236726
+     ],
+     "camera": {
+      "posXCm": 12625,
+      "posYCm": -16056,
+      "posZCm": 2720.6,
+      "yawDeg": 270,
+      "pitchDeg": -7.72,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 12625,
+      "eyeYCm": -16056,
+      "eyeZCm": 2720.6,
+      "eyeYawDeg": -90,
+      "eyePitchDeg": -7.720000000000029,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "arc-seven/epic/18_Weaver/plus__noon.png",
+     "sha256": "4019ae3f633710c6c5312e5f54796e076e6b4fde4e0629b2529ab296caf8fb17",
+     "sidecarSha256": "4937ac29c1d90a0e04da0300772bd43c7a91df767fbac704c308eaa5e24effc0",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "3b0110a8c90945d0b390ecce61d79c7c",
+     "frame": 8460,
+     "cm": 214.0,
+     "side": 30,
+     "ev": -0.2500005066394806,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      12631.31880596217,
+      -16245.646908670802,
+      2707.7603578236726
+     ],
+     "camera": {
+      "posXCm": 12625,
+      "posYCm": -16056,
+      "posZCm": 2720.6,
+      "yawDeg": 270,
+      "pitchDeg": -7.72,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 12625,
+      "eyeYCm": -16056,
+      "eyeZCm": 2720.6,
+      "eyeYawDeg": -90,
+      "eyePitchDeg": -7.720000000000029,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "box": [
+    1214,
+    570,
+    1576,
+    904
+   ],
+   "label": "Carrier, collarbone",
+   "meanAbsY": 0.33,
+   "medianAbsY": 0.0,
+   "p95AbsY": 1,
+   "centralMeanAbsY": 0.215,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 6.8e-05,
+   "records": [
+    {
+     "file": "arc-five/epic/20_WaterCarrier/plus__noon.png",
+     "sha256": "d98326f7be6dff9d23ff2641db0ad1931ceb4ab5edab751c5d4d4da717ef9887",
+     "sidecarSha256": "f2eff18e1be14527aeb0f2e169bd8d15cf47eeda89c74260a9c158308fba68b1",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "9111fd32767249cfadf461f76d07252a",
+     "frame": 10845,
+     "cm": 210.9,
+     "side": 30,
+     "ev": -1.9194241762161255,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      8742.599204620485,
+      -12034.774511661308,
+      1798.621141458844
+     ],
+     "camera": {
+      "posXCm": 8630.44,
+      "posYCm": -12193.21,
+      "posZCm": 1793.8,
+      "yawDeg": 50,
+      "pitchDeg": -3.52,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 8630.44,
+      "eyeYCm": -12193.21,
+      "eyeZCm": 1793.8,
+      "eyeYawDeg": 50.000000000000014,
+      "eyePitchDeg": -3.5199999999999805,
+      "eyeRollDeg": 3.9832079618261815e-16,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "arc-seven/epic/20_WaterCarrier/plus__noon.png",
+     "sha256": "51f8e764c3b729f1c48428786643a851e707753307f1b92501b8c8ef0ec6e043",
+     "sidecarSha256": "62a9fd32ded9386e5dd30a6be4aef592c8617272ed461dc417909d48dd3e27d2",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "3b0110a8c90945d0b390ecce61d79c7c",
+     "frame": 10845,
+     "cm": 210.9,
+     "side": 30,
+     "ev": -1.9193564653396606,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      8742.599204620485,
+      -12034.774511661308,
+      1798.621141458844
+     ],
+     "camera": {
+      "posXCm": 8630.44,
+      "posYCm": -12193.21,
+      "posZCm": 1793.8,
+      "yawDeg": 50,
+      "pitchDeg": -3.52,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 8630.44,
+      "eyeYCm": -12193.21,
+      "eyeZCm": 1793.8,
+      "eyeYawDeg": 50.000000000000014,
+      "eyePitchDeg": -3.5199999999999805,
+      "eyeRollDeg": 3.9832079618261815e-16,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "box": [
+    968,
+    628,
+    1330,
+    962
+   ],
+   "label": "Florist, binding",
+   "meanAbsY": 0.254,
+   "medianAbsY": 0.0,
+   "p95AbsY": 1,
+   "centralMeanAbsY": 0.283,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "arc-five/epic/21_Florist/minus__night.png",
+     "sha256": "24de20eaa0816aaec3821438d5633dde5fe8dc2f8c8d1500e90dd686854a3e5f",
+     "sidecarSha256": "5d24ffc3ddd02538e7760cf5d474ddb72092eef86684edfdc54fc3080723102b",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "9111fd32767249cfadf461f76d07252a",
+     "frame": 12706,
+     "cm": 213.4,
+     "side": -30,
+     "ev": -1.4599984884262085,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -3323.3269514140757,
+      10199.827066066488,
+      739.7125727389817
+     ],
+     "camera": {
+      "posXCm": -3176.17,
+      "posYCm": 10079.28,
+      "posZCm": 745.4,
+      "yawDeg": 145,
+      "pitchDeg": -6.96,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -3176.17,
+      "eyeYCm": 10079.279999999999,
+      "eyeZCm": 745.3999999999999,
+      "eyeYawDeg": 145,
+      "eyePitchDeg": -6.959999999999981,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "arc-seven/epic/21_Florist/minus__night.png",
+     "sha256": "f19d65fcaac0775967ffa10942f5bf624cfabab26e1199e267e036adc7306804",
+     "sidecarSha256": "367238765ffb679e18dddeff82e7c0eeed7c138d45cec7090833fc6fce078f34",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "3b0110a8c90945d0b390ecce61d79c7c",
+     "frame": 12706,
+     "cm": 213.4,
+     "side": -30,
+     "ev": -1.4599984884262085,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -3323.3269514140757,
+      10199.827066066488,
+      739.7125727389817
+     ],
+     "camera": {
+      "posXCm": -3176.17,
+      "posYCm": 10079.28,
+      "posZCm": 745.4,
+      "yawDeg": 145,
+      "pitchDeg": -6.96,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -3176.17,
+      "eyeYCm": 10079.279999999999,
+      "eyeZCm": 745.3999999999999,
+      "eyeYawDeg": 145,
+      "eyePitchDeg": -6.959999999999981,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "box": [
+    1099,
+    543,
+    1461,
+    877
+   ],
+   "label": "Keeper, jaw",
+   "meanAbsY": 0.064,
+   "medianAbsY": 0.0,
+   "p95AbsY": 1,
+   "centralMeanAbsY": 0.055,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "round-five/epic/23_SignalKeeper/shoulder__night.png",
+     "sha256": "fa68babb09107e68595ddae5b9577002b5d7d405a77dd82940fa6f4c30ef0366",
+     "sidecarSha256": "116f3e1ee53f79d929625dbe85ce50fe2fd6b22bd243912f9fe0b3dae4ce6a4a",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "f333da55ded44ccd9cd9bce4c4152f2e",
+     "frame": 16362,
+     "cm": 212.3,
+     "side": 0,
+     "ev": -1.4599984884262085,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -2741.917423997376,
+      19541.385318754128,
+      1911.3999094818907
+     ],
+     "camera": {
+      "posXCm": -2620.44,
+      "posYCm": 19398.79,
+      "posZCm": 1908.4,
+      "yawDeg": 130,
+      "pitchDeg": -5.48,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -2620.44,
+      "eyeYCm": 19398.79,
+      "eyeZCm": 1908.4,
+      "eyeYawDeg": 129.99999999999997,
+      "eyePitchDeg": -5.480000000000017,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "round-seven/epic/23_SignalKeeper/shoulder__night.png",
+     "sha256": "2c7c6ac0f8894da7abbc51da828faa1bfd4be9d3068ff096c39ed78b85691f6b",
+     "sidecarSha256": "3c46528059212a1883d2927bef78f700b72ab031f19f47cc5d21b0b819b807b6",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "4d19b6aa170e4bce9f50504cfcf20009",
+     "frame": 16362,
+     "cm": 212.3,
+     "side": 0,
+     "ev": -1.4599984884262085,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      -2741.917423997376,
+      19541.385318754128,
+      1911.3999094818907
+     ],
+     "camera": {
+      "posXCm": -2620.44,
+      "posYCm": 19398.79,
+      "posZCm": 1908.4,
+      "yawDeg": 130,
+      "pitchDeg": -5.48,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": -2620.44,
+      "eyeYCm": 19398.79,
+      "eyeZCm": 1908.4,
+      "eyeYawDeg": 129.99999999999997,
+      "eyePitchDeg": -5.480000000000017,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "box": [
+    1099,
+    554,
+    1461,
+    888
+   ],
+   "label": "Instructor, 7.98 m",
+   "meanAbsY": 0.873,
+   "medianAbsY": 1.0,
+   "p95AbsY": 2,
+   "centralMeanAbsY": 0.981,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "edges-five/epic/15_Instructor/switch-edge0-low__noon.png",
+     "sha256": "8853a406cd8e7790e5d88755d3efa5a9e6cb41ed5c817aa88c7bf003d6b9b732",
+     "sidecarSha256": "905b1cbba9ff5307c45896fb8535dccccb3a80cd594bfaf5daa11bb839d517c4",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "6f460d80947342229f04a91526077713",
+     "frame": 7418,
+     "cm": 798.0,
+     "side": 60,
+     "ev": -0.2500005066394806,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      7778.912163057082,
+      -2173.651108944266,
+      1162.3817395903766
+     ],
+     "camera": {
+      "posXCm": 7250.07,
+      "posYCm": -1608.22,
+      "posZCm": 1149.8,
+      "yawDeg": 312.3,
+      "pitchDeg": -3.68,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 7250.07,
+      "eyeYCm": -1608.22,
+      "eyeZCm": 1149.8,
+      "eyeYawDeg": -47.699999999999996,
+      "eyePitchDeg": -3.6800000000000073,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "edges-seven/epic/15_Instructor/switch-edge0-low__noon.png",
+     "sha256": "6da59a0c96f63209a57436a573e57fc0bcae73ded316932ba9aa600f600c48a7",
+     "sidecarSha256": "d0ffefdc15ba18c145fab46a09b99efa7b93896c5f17d90d8dc5a446594fb31e",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "8ed83792c6b04c7f9ac332d2a6bbfa82",
+     "frame": 7698,
+     "cm": 798.0,
+     "side": 60,
+     "ev": -0.2500005066394806,
+     "lod": 0,
+     "forced": -1,
+     "eye": [
+      7778.912163057082,
+      -2173.651108944266,
+      1162.3817395903766
+     ],
+     "camera": {
+      "posXCm": 7250.07,
+      "posYCm": -1608.22,
+      "posZCm": 1149.8,
+      "yawDeg": 312.3,
+      "pitchDeg": -3.68,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 7250.07,
+      "eyeYCm": -1608.22,
+      "eyeZCm": 1149.8,
+      "eyeYawDeg": -47.699999999999996,
+      "eyePitchDeg": -3.6800000000000073,
+      "eyeRollDeg": 0,
+      "fovDeg": 75
+     }
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "box": [
+    1099,
+    554,
+    1461,
+    888
+   ],
+   "label": "Instructor, 8.02 m",
+   "meanAbsY": 0.91,
+   "medianAbsY": 1.0,
+   "p95AbsY": 2,
+   "centralMeanAbsY": 1.007,
+   "maxAbsEyeAxisCm": 0.0,
+   "cameraDrift": 0.0,
+   "evDelta": 0.0,
+   "records": [
+    {
+     "file": "edges-five/epic/15_Instructor/switch-edge0-high__noon.png",
+     "sha256": "167cd867e9752dfbd8acecfecb80ff8c487dae4e5d37496d048cb6a8de58a620",
+     "sidecarSha256": "18027a5000968ec202738ac408a903c1b02e9cccc343aa5a5119ea3b4addb140",
+     "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+     "run": "6f460d80947342229f04a91526077713",
+     "frame": 7496,
+     "cm": 802.0,
+     "side": 60,
+     "ev": -0.2500005066394806,
+     "lod": 1,
+     "forced": -1,
+     "eye": [
+      7778.912163057082,
+      -2173.651108944266,
+      1162.3817395903766
+     ],
+     "camera": {
+      "posXCm": 7247.49,
+      "posYCm": -1605.15,
+      "posZCm": 1149.8,
+      "yawDeg": 312.29,
+      "pitchDeg": -3.66,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 7247.49,
+      "eyeYCm": -1605.15,
+      "eyeZCm": 1149.8,
+      "eyeYawDeg": -47.71000000000003,
+      "eyePitchDeg": -3.660000000000023,
+      "eyeRollDeg": 1.99190932011821e-16,
+      "fovDeg": 75
+     }
+    },
+    {
+     "file": "edges-seven/epic/15_Instructor/switch-edge0-high__noon.png",
+     "sha256": "993ffcf8bc54683152765dc069f6f70561f0a4288a0c268858b1cd790225208a",
+     "sidecarSha256": "22b2fe8eb8df0a7edf81f6b96294503216cf70276428c90eb4d76909c4b94d7a",
+     "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+     "run": "8ed83792c6b04c7f9ac332d2a6bbfa82",
+     "frame": 7776,
+     "cm": 802.0,
+     "side": 60,
+     "ev": -0.2500005066394806,
+     "lod": 1,
+     "forced": -1,
+     "eye": [
+      7778.912163057082,
+      -2173.651108944266,
+      1162.3817395903766
+     ],
+     "camera": {
+      "posXCm": 7247.49,
+      "posYCm": -1605.15,
+      "posZCm": 1149.8,
+      "yawDeg": 312.29,
+      "pitchDeg": -3.66,
+      "activeSessionSpeedCmPerSec": 600,
+      "eyeXCm": 7247.49,
+      "eyeYCm": -1605.15,
+      "eyeZCm": 1149.8,
+      "eyeYawDeg": -47.71000000000003,
+      "eyePitchDeg": -3.660000000000023,
+      "eyeRollDeg": 1.99190932011821e-16,
+      "fovDeg": 75
+     }
+    }
+   ]
+  }
+ ]
+}

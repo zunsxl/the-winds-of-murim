@@ -398,10 +398,15 @@ def stone_steps(m, foot, direction, width, n, rise, going, base=0.0, mat="Stone_
             centre = abs(u + w / 2) / half
             c = f + d * ((k - 1) * going + depth / 2 - .02) + s * (u + w / 2) + up * (z - rise / 2 - .05 + r.uniform(-.003, .003))
             g = .55 * max(0, 1 - centre) + .1
-            block(c, (depth + .02, w - .006, rise + .1), mat, yaw + r.uniform(-.15, .15), .02, np.clip(np.asarray(color) + (r.uniform(0, .1), g, 0, 0), 0, 1), (0, 1, 0))
+            bevel = .01 if landing else .02
+            block(c, (depth + .02, w - .006, rise + .1), mat, yaw + r.uniform(-.15, .15), bevel, np.clip(np.asarray(color) + (r.uniform(0, .1), g, 0, 0), 0, 1), (0, 1, 0))
             u += w
         if base:
-            m.box(f + d * ((k - 1) * going + depth / 2 + .08) + up * ((z - rise + base) / 2 - .05), (depth, width - .04, max(.05, z - rise - base)), "Stone_Ashlar", yaw, 0, (.5, 0, .3, 0))
+            # The alley landings have no cheeks. Bed the stones to both walls with a continuous course,
+            # including the joint between opposing flights. Leave the usual overhang on open stoops.
+            setback, bed = (0, width + .06) if landing else (.08, width - .04)
+            m.box(f + d * ((k - 1) * going + depth / 2 + setback) + up * ((z - rise + base) / 2 - .05),
+                  (depth, bed, max(.05, z - rise - base)), "Stone_Ashlar", yaw, 0, (.5, 0, .3, 0))
     if cheeks:
         for sg in (-1, 1):
             o = s * sg * (width / 2 + cheeks / 2)

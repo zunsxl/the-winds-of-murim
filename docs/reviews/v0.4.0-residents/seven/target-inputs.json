@@ -1,0 +1,1087 @@
+{
+ "reference": {
+  "f02": {
+   "sha256": "456556bfbf69af19f849534e7798ff75c90d7c3bf26ee300bb0da0153ffcac80",
+   "source": "f02.jpg",
+   "target": [
+    910,
+    439,
+    116
+   ]
+  },
+  "f10": {
+   "sha256": "9465ecc978f092e52568fde2d4ce254376a712141d894a075403d97f1856c5f7",
+   "source": "f10.jpg",
+   "target": [
+    1045,
+    373,
+    86
+   ]
+  },
+  "f04": {
+   "sha256": "89be70c2a90e4de902a07a2ec7a446e0e193fef4993fc8e7f6353ab27e2a66ca",
+   "source": "f04.jpg",
+   "target": [
+    990,
+    418,
+    108
+   ]
+  },
+  "b01": {
+   "sha256": "8b4c769aa073684593667df8bd7d8e6981fefc5eba707590ba2dd68a966486fe",
+   "source": "b01.jpg",
+   "target": [
+    686,
+    280,
+    194
+   ]
+  },
+  "d01": {
+   "sha256": "2dba34bb016417cc2be8eef73e0da691b83e8d3ba23b8d9697cc967286a5b5f4",
+   "source": "d01.jpg",
+   "target": [
+    690,
+    410,
+    82
+   ]
+  }
+ },
+ "headsPx": [
+  113,
+  79
+ ],
+ "residents": [
+  {
+   "id": 1,
+   "figure": "f04",
+   "sha256": "1ea6225fc11920e42d8810c1e15d774999d6077fe412c9205d8bfb17ea0c96c1",
+   "frames": [
+    {
+     "file": "epic/01_Porter/shoulder__noon.png",
+     "sha256": "ba652585c3600bc2e047d912ad8b3eca14d44f0e70474287d8c48090abbbedba",
+     "eyePx": [
+      1332.322694345988,
+      538.0281061471605
+     ],
+     "headPx": 232.50682365159355
+    },
+    {
+     "file": "epic/01_Porter/shoulder__night.png",
+     "sha256": "ad657dc161efd594752d4880e09ae1abc6c8abdad22df517afae1cce0a9e4eaf",
+     "eyePx": [
+      1332.322694345988,
+      538.0281061471605
+     ],
+     "headPx": 232.50682365159355
+    },
+    {
+     "file": "epic/01_Porter/figure__noon.png",
+     "sha256": "7b2eecc6e4ca4a8251cd1430ba4a5093da31803b39bf508a89eddafada7cf772",
+     "eyePx": [
+      1329.0441346823673,
+      456.72534419772495
+     ],
+     "headPx": 92.93984436395404
+    },
+    {
+     "file": "epic/01_Porter/back__noon.png",
+     "sha256": "253061a41303cedba99eeea7e96380267c134eb6cd6250b9378309870f52e383",
+     "eyePx": [
+      1358.706064593468,
+      363.1719161575229
+     ],
+     "headPx": 118.53411299016066
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "figure": "f04",
+   "sha256": "4a0d5a8e43617b47675e955ff7f997ba61f8728d8b3d70b1556fc24bccb22324",
+   "frames": [
+    {
+     "file": "epic/02_Pilot/shoulder__noon.png",
+     "sha256": "c725f67290e3cf32fd77b8a0b7430d3f6522822afdc8cae4c33ce26538128668",
+     "eyePx": [
+      1253.4041153738222,
+      576.3951748623235
+     ],
+     "headPx": 200.38895779194934
+    },
+    {
+     "file": "epic/02_Pilot/shoulder__night.png",
+     "sha256": "bdc522f2e1956f61986547822007e067c80518fcace98831662f2b64be4e8af2",
+     "eyePx": [
+      1253.4041153738222,
+      576.3951748623235
+     ],
+     "headPx": 200.38895779194934
+    },
+    {
+     "file": "epic/02_Pilot/figure__noon.png",
+     "sha256": "b80b0c4c821638ff37c501a6836c1fad07afc9c586d0dccae1df23c9c9406f29",
+     "eyePx": [
+      1290.4290053264333,
+      478.86136289156605
+     ],
+     "headPx": 87.70292651764207
+    },
+    {
+     "file": "epic/02_Pilot/back__noon.png",
+     "sha256": "b058c5b49366af26e029689ae6686609eee5952311fcf54c65a0bc002ae3d2a7",
+     "eyePx": [
+      1319.202195319336,
+      386.59416547668474
+     ],
+     "headPx": 128.3932176892356
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "figure": "f04",
+   "sha256": "87de4006c281eba80c0e4ef0151b75116d1d0065e18583658932db56672cbd15",
+   "frames": [
+    {
+     "file": "epic/03_Shipwright/shoulder__noon.png",
+     "sha256": "b8a47b7a0c9d014338750faa5cd1a73bc609f760853e476593b4057a03912dda",
+     "eyePx": [
+      1292.551612165341,
+      628.5014026794745
+     ],
+     "headPx": 209.75773192851233
+    },
+    {
+     "file": "epic/03_Shipwright/shoulder__night.png",
+     "sha256": "cb72456f20e4427ebc356f659b9932dfb1c4fc22ef019f34c5f489889e0d1659",
+     "eyePx": [
+      1292.551612165341,
+      628.5014026794745
+     ],
+     "headPx": 209.75773192851233
+    },
+    {
+     "file": "epic/03_Shipwright/figure__noon.png",
+     "sha256": "7f94021c897e1db68d4334c7ff91776cd598af739928d4e52cb5941024ac183f",
+     "eyePx": [
+      1257.24023107336,
+      491.3723112882017
+     ],
+     "headPx": 89.19363805301697
+    },
+    {
+     "file": "epic/03_Shipwright/back__noon.png",
+     "sha256": "d950574bb70df1bc4c8fd24bb6ba5fc6598b7a99aaf954ea135bd35c8f5c58a5",
+     "eyePx": [
+      1326.025825981907,
+      408.6106591785065
+     ],
+     "headPx": 124.05178384954871
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "figure": "f10",
+   "sha256": "077738dded14c7d21116078770b6199191746062f9accbe8ffaec35cc179ea27",
+   "frames": [
+    {
+     "file": "epic/04_Runner/shoulder__noon.png",
+     "sha256": "62202d4d7721e7874deccf24ccde451ceb743074a8f9792706c6450954e5feaa",
+     "eyePx": [
+      1205.5756266069793,
+      604.7986921735668
+     ],
+     "headPx": 205.84388414097964
+    },
+    {
+     "file": "epic/04_Runner/shoulder__night.png",
+     "sha256": "96ec58313ef61c53ac18c8114d13b6a4587382dcae045315a2817a8b7562e853",
+     "eyePx": [
+      1205.5756266069793,
+      604.7986921735668
+     ],
+     "headPx": 205.84388414097964
+    },
+    {
+     "file": "epic/04_Runner/figure__noon.png",
+     "sha256": "75a0df35e75942f7c68ed21efc8eeb18413e639fe590385a57145e927a834458",
+     "eyePx": [
+      1260.242814328536,
+      490.46014458702086
+     ],
+     "headPx": 89.00231291044268
+    },
+    {
+     "file": "epic/04_Runner/back__noon.png",
+     "sha256": "d62807ee42530f90d916b8268d276d2454cbd615975ed548896a112a9be3a3ca",
+     "eyePx": [
+      1365.5807807124277,
+      403.8400817407503
+     ],
+     "headPx": 132.42274025180143
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "figure": "f10",
+   "sha256": "5dc0bf8c4a44b7eb12b3fddb52d18a9082f058514f037bcc66b9e2909a4a7390",
+   "frames": [
+    {
+     "file": "epic/05_TeaFactor/shoulder__noon.png",
+     "sha256": "a8b7e2d96bd8a0a35b60192a707c13a7665ec3fe09bfd698ab02fb868090f585",
+     "eyePx": [
+      1280.8404748695957,
+      582.2513644222728
+     ],
+     "headPx": 204.8801208143066
+    },
+    {
+     "file": "epic/05_TeaFactor/shoulder__night.png",
+     "sha256": "a168d69485f93e2ff1ad93192e051b020eec512af52ef4f07568fa8300b8c79c",
+     "eyePx": [
+      1280.8404748695957,
+      582.2513644222728
+     ],
+     "headPx": 204.8801208143066
+    },
+    {
+     "file": "epic/05_TeaFactor/figure__noon.png",
+     "sha256": "feeca9eb4b74ec73272e02914345caeb1450a6285c007c2c06d46773037ba9b7",
+     "eyePx": [
+      1280.3852518624767,
+      487.8058869946646
+     ],
+     "headPx": 88.52269087201618
+    },
+    {
+     "file": "epic/05_TeaFactor/back__noon.png",
+     "sha256": "c89a21ebb9c49264daa38abd497d4d4a1171ca93aca3abbc1b9b9ca85952cdfe",
+     "eyePx": [
+      1227.1564472331156,
+      398.10711426609834
+     ],
+     "headPx": 126.8977760274068
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "figure": "f04",
+   "sha256": "cc0b05f8356a992090e8a5a07269e972125cb2608fef080ecc23cbd57d6260f5",
+   "frames": [
+    {
+     "file": "epic/06_FishSeller/shoulder__noon.png",
+     "sha256": "66d97fedaf24ce5dc2de41447977c1b7312e9af92fd17b9b1004eed088efcbc6",
+     "eyePx": [
+      1339.2329934318946,
+      577.8463957407072
+     ],
+     "headPx": 202.15417422841256
+    },
+    {
+     "file": "epic/06_FishSeller/shoulder__night.png",
+     "sha256": "130c1e300ad45ed69cefdd042e950a100a6d04a3cc15fa24343baf15f4d1fde4",
+     "eyePx": [
+      1339.2329934318946,
+      577.8463957407072
+     ],
+     "headPx": 202.15417422841256
+    },
+    {
+     "file": "epic/06_FishSeller/figure__noon.png",
+     "sha256": "ed2ab280af3959d3b0a151fa24889bbd19987649e48a9aea95b196612c5c9138",
+     "eyePx": [
+      1322.5549092897909,
+      473.95743838191856
+     ],
+     "headPx": 86.74351895596409
+    },
+    {
+     "file": "epic/06_FishSeller/back__noon.png",
+     "sha256": "5bc1fb1a4db8c56cc73169b013eda74edd4b29fe05126727b40b3ee3b80797e2",
+     "eyePx": [
+      1279.7330373540049,
+      381.26072210274924
+     ],
+     "headPx": 125.57970951628525
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "figure": "f10",
+   "sha256": "eca1f5741f48d3c8abb8a3a5c38463db24b3212f9ff5c3479490a1bad04067cc",
+   "frames": [
+    {
+     "file": "epic/07_Dyer/shoulder__noon.png",
+     "sha256": "7a43ecf2681f5253af3fd11acfb41c8931d3bc11f88f999bb0efbfbf99263a80",
+     "eyePx": [
+      1245.9817080329458,
+      613.4162214197055
+     ],
+     "headPx": 207.26514261845315
+    },
+    {
+     "file": "epic/07_Dyer/shoulder__night.png",
+     "sha256": "c8c1b352fea938d4382830e260b839cb54cd3b4b66579cd28e9336e1e3d34d76",
+     "eyePx": [
+      1245.9817080329458,
+      613.4162214197055
+     ],
+     "headPx": 207.26514261845315
+    },
+    {
+     "file": "epic/07_Dyer/figure__noon.png",
+     "sha256": "ad8e52cf66d0ad0c17823172d7e38b9d6a8afe88f2d40c5a998eea8ba7b3ccfe",
+     "eyePx": [
+      1265.4289470675799,
+      494.9508345424423
+     ],
+     "headPx": 88.95054579558442
+    },
+    {
+     "file": "epic/07_Dyer/back__noon.png",
+     "sha256": "760b576baffa110a789905b0f1af121fbcc99574a96f086c669f4d8349e1994f",
+     "eyePx": [
+      1215.3964297417208,
+      410.18062539912853
+     ],
+     "headPx": 126.01560824930729
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "figure": "f04",
+   "sha256": "09ac231bac7fee01c3b3020027b1b532d717d4be456a7c94bddbb09d23770923",
+   "frames": [
+    {
+     "file": "epic/08_Cook/shoulder__noon.png",
+     "sha256": "9acb922eb61b29cc119d843bcc4bcb13ea662adc158e4bf8a33e027bbcb5c239",
+     "eyePx": [
+      1252.292548211968,
+      565.3613706375129
+     ],
+     "headPx": 211.1237448420349
+    },
+    {
+     "file": "epic/08_Cook/shoulder__night.png",
+     "sha256": "de0cf4b5be0fcc3dc19c1269b8d99d5a6ad9d8258e79f8f2a8088bdf1c5213d9",
+     "eyePx": [
+      1252.292548211968,
+      565.3613706375129
+     ],
+     "headPx": 211.1237448420349
+    },
+    {
+     "file": "epic/08_Cook/figure__noon.png",
+     "sha256": "b0447b8ff12d54bc49c716582711e20028533c735439f0fb24c3e2d2c2ab8e46",
+     "eyePx": [
+      1314.7741837838655,
+      473.9572740120609
+     ],
+     "headPx": 89.22792030482188
+    },
+    {
+     "file": "epic/08_Cook/back__noon.png",
+     "sha256": "42298e2c4207ecd73d2faca5d5d03665cd8facef3cde8758f26f1956d542f472",
+     "eyePx": [
+      1344.982820107412,
+      256.5967059762405
+     ],
+     "headPx": 169.09753779152095
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "figure": "f10",
+   "sha256": "eee5c9debac44f09d9bbe02106159d9134935a0d960688c3477e7d31903791b6",
+   "frames": [
+    {
+     "file": "epic/09_Inspector/shoulder__noon.png",
+     "sha256": "d6df7b36d5fc988bcd6b4e1851b8642fc216d0120a825220c2e7a309e1d704f8",
+     "eyePx": [
+      1302.5787347432156,
+      573.9627575348513
+     ],
+     "headPx": 205.5830344475226
+    },
+    {
+     "file": "epic/09_Inspector/shoulder__night.png",
+     "sha256": "0cdd0bc1fd3df39cf737f937a405a04256fea965761168f1f2a5ce257c1d6af7",
+     "eyePx": [
+      1302.5787347432156,
+      573.9627575348513
+     ],
+     "headPx": 205.5830344475226
+    },
+    {
+     "file": "epic/09_Inspector/figure__noon.png",
+     "sha256": "65ac0e5e4b0d77a1fb49f2761130069f97e0c19706492ebb100c1b68b97cf3e0",
+     "eyePx": [
+      1289.731641431949,
+      459.7198459188186
+     ],
+     "headPx": 88.76654098599401
+    },
+    {
+     "file": "epic/09_Inspector/back__noon.png",
+     "sha256": "8ab50b82ee62ef9d06f33142776ee1604a30d314f771a31f022b072746f9a2b9",
+     "eyePx": [
+      1227.9144411092998,
+      365.2564044850031
+     ],
+     "headPx": 126.70846126295766
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "figure": "f10",
+   "sha256": "b412338f5727057f0282fc84a3447ccc5d4eff677b09ed570d330178f1c8e2a2",
+   "frames": [
+    {
+     "file": "epic/10_Scribe/shoulder__noon.png",
+     "sha256": "5c566b787b7804d98f325191d11f3f74cca615886888b636106881ae67476d02",
+     "eyePx": [
+      1292.9952584138769,
+      610.0346181432503
+     ],
+     "headPx": 204.62846284083412
+    },
+    {
+     "file": "epic/10_Scribe/shoulder__night.png",
+     "sha256": "96f9473e7bb9ca2ab16409afa9991053183fc93382b0c9856a5ea3bd10cd78c1",
+     "eyePx": [
+      1292.9952584138769,
+      610.0346181432503
+     ],
+     "headPx": 204.62846284083412
+    },
+    {
+     "file": "epic/10_Scribe/figure__noon.png",
+     "sha256": "e65964e31b6492ff46b6565e703ff0a062f61e8c774db0ed91196fc5491c0e96",
+     "eyePx": [
+      1305.0702671264212,
+      494.4581426629894
+     ],
+     "headPx": 88.10537918707985
+    },
+    {
+     "file": "epic/10_Scribe/back__noon.png",
+     "sha256": "fc0b31c8cf50f57087ff5cf05c1c113c5048417bfc4a1b65824cd17d116f0afb",
+     "eyePx": [
+      1326.818862268617,
+      409.23189854851177
+     ],
+     "headPx": 126.27546767152849
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "figure": "d01",
+   "sha256": "f45466ab63e2fd5b4f7755770d1036d26523b3ae5124e60a1c667b783100b7c3",
+   "frames": [
+    {
+     "file": "epic/11_Constable/shoulder__noon.png",
+     "sha256": "7026e4f65bc22b7a0c447555ba99b2ecfeec75754e87f242b8f8c85d974d3794",
+     "eyePx": [
+      1270.0825058872142,
+      597.9682733430755
+     ],
+     "headPx": 206.5040688387736
+    },
+    {
+     "file": "epic/11_Constable/shoulder__night.png",
+     "sha256": "812adf782f75b6aa2aed4fad4db99eecf2d5cd5b626ad3462939e6a1fd1beebf",
+     "eyePx": [
+      1270.0825058872142,
+      597.9682733430755
+     ],
+     "headPx": 206.5040688387736
+    },
+    {
+     "file": "epic/11_Constable/figure__noon.png",
+     "sha256": "ad65d006ef8667fb2a7863ab5821594adb09058690eeaa151b6361a9c6a8a0f0",
+     "eyePx": [
+      1275.7296551760764,
+      467.36126318409447
+     ],
+     "headPx": 88.9179838632725
+    },
+    {
+     "file": "epic/11_Constable/back__noon.png",
+     "sha256": "2953faabf1304e049e99b646dab456839f33270b165f636b3f609cda791e193e",
+     "eyePx": [
+      1241.4458212792927,
+      378.1783444964352
+     ],
+     "headPx": 125.34208264614709
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "figure": "f10",
+   "sha256": "6bde371a3f8ef72278ba7e76c467c1f5ec52067c73fda69b78f92b3fd1e16187",
+   "frames": [
+    {
+     "file": "epic/12_Broker/shoulder__noon.png",
+     "sha256": "2ff06edaf18f678927e3127d2c94f204a9ae9f98997c3f21060b83b23c77158c",
+     "eyePx": [
+      1310.8435753408924,
+      591.6282354844583
+     ],
+     "headPx": 195.06400389906096
+    },
+    {
+     "file": "epic/12_Broker/shoulder__night.png",
+     "sha256": "8db749da200664e5ff16b498a01f70ccc90ca30cdd001f7131712d931f61a897",
+     "eyePx": [
+      1310.8435753408924,
+      591.6282354844583
+     ],
+     "headPx": 195.06400389906096
+    },
+    {
+     "file": "epic/12_Broker/figure__noon.png",
+     "sha256": "9ac5e0c83fe1f44652c0325ec871a365033f4d73f33e547b6ca8747afc4b118e",
+     "eyePx": [
+      1293.6888622834401,
+      483.2623370453625
+     ],
+     "headPx": 86.64812055795689
+    },
+    {
+     "file": "epic/12_Broker/back__noon.png",
+     "sha256": "54a2a82061df2919d9747085becffdb96cfeb5996811b6fd980eca2f18d3d463",
+     "eyePx": [
+      1254.6095347762432,
+      393.35833526878577
+     ],
+     "headPx": 130.74132388453836
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "figure": "f10",
+   "sha256": "8c9501b50a26c111e9609908424f5374d226dc625eb75ca7cddf70cf8d171cac",
+   "frames": [
+    {
+     "file": "epic/13_TeaHost/shoulder__noon.png",
+     "sha256": "2263a9a7419bec575ad9371f2ed12fecf35cd4b637ace35fc6ea850a279e7b0b",
+     "eyePx": [
+      1268.1574062767547,
+      592.2980761461184
+     ],
+     "headPx": 199.29920813706428
+    },
+    {
+     "file": "epic/13_TeaHost/shoulder__night.png",
+     "sha256": "f5d088ce6fce133e4d2573b39550112b5c6c32ea902e7d47711d2a72af272486",
+     "eyePx": [
+      1268.1574062767547,
+      592.2980761461184
+     ],
+     "headPx": 199.29920813706428
+    },
+    {
+     "file": "epic/13_TeaHost/figure__noon.png",
+     "sha256": "93c167001f39340d4d02194099f19e558d97689acf55f67492991c11e5486bea",
+     "eyePx": [
+      1274.8024112590708,
+      483.0257955391292
+     ],
+     "headPx": 87.47030798295788
+    },
+    {
+     "file": "epic/13_TeaHost/back__noon.png",
+     "sha256": "f3320a200f805bbc48c48ef104a7a095ac097443c8483943b44556ef0d33d90c",
+     "eyePx": [
+      1308.5857916489322,
+      393.7245649611745
+     ],
+     "headPx": 128.19539350532378
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "figure": "f04",
+   "sha256": "f7e527a086122b90b3b75cd120cb95c8a977b1d1a4fc7ccaf41ba655514cc54c",
+   "frames": [
+    {
+     "file": "epic/14_LanternMaker/shoulder__noon.png",
+     "sha256": "d7a29ca142e5b3abbaa022e49c88de859230dceff20ec460514a62d32d0d6686",
+     "eyePx": [
+      1340.1625366494225,
+      596.7306333972421
+     ],
+     "headPx": 207.99249574863563
+    },
+    {
+     "file": "epic/14_LanternMaker/shoulder__night.png",
+     "sha256": "b2fecf0aa3213005114fb200e658cd7f365ca1b1d80bd94e2497e8c73804adfa",
+     "eyePx": [
+      1340.1625366494225,
+      596.7306333972421
+     ],
+     "headPx": 207.99249574863563
+    },
+    {
+     "file": "epic/14_LanternMaker/figure__noon.png",
+     "sha256": "1f7331949b8dd432720576f6081303959d7807ec6488bae8704cc98bc340ac4d",
+     "eyePx": [
+      1305.7534469120671,
+      484.5656805208885
+     ],
+     "headPx": 89.09545599963276
+    },
+    {
+     "file": "epic/14_LanternMaker/back__noon.png",
+     "sha256": "921ed31a3a320eb4cf196c65d5700c9214a0d0cff4fc7feb142f3170be0f6536",
+     "eyePx": [
+      1297.311064814157,
+      396.6574745303898
+     ],
+     "headPx": 123.59332820148347
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "figure": "f10",
+   "sha256": "2551ebcf12fcd7b19de404bddc63efebe93f9cfa9bb09ceedbffb77571143cf1",
+   "frames": [
+    {
+     "file": "epic/15_Instructor/shoulder__noon.png",
+     "sha256": "1c94e90dde498ecba7eb438409ed51e02b7a88487905e2162daf2ffd6920c1d9",
+     "eyePx": [
+      1289.592533080598,
+      573.7152249605477
+     ],
+     "headPx": 204.1560051240589
+    },
+    {
+     "file": "epic/15_Instructor/shoulder__night.png",
+     "sha256": "b60d7459bb594a18969af3d80e8a829fac9c6a2f0b3b93f18db0ab7a007dab51",
+     "eyePx": [
+      1289.592533080598,
+      573.7152249605477
+     ],
+     "headPx": 204.1560051240589
+    },
+    {
+     "file": "epic/15_Instructor/figure__noon.png",
+     "sha256": "6acf5320e301541895b2657fdaf301ec83afa80b6bce3d8d92745298364e29c3",
+     "eyePx": [
+      1317.803888198498,
+      466.1728095352497
+     ],
+     "headPx": 87.30447596695103
+    },
+    {
+     "file": "epic/15_Instructor/back__noon.png",
+     "sha256": "43fcb800d5fc031de25af526d7283d49d18beccd7968634b26173970b0dee2a8",
+     "eyePx": [
+      1311.063913085908,
+      371.6789471240944
+     ],
+     "headPx": 126.34535371623684
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "figure": "d01",
+   "sha256": "afabf2eec53e2e9be8db19b7847006f67a17eca7bbcfd9fae9a361d5878f97ef",
+   "frames": [
+    {
+     "file": "epic/16_Escort/shoulder__noon.png",
+     "sha256": "c7e6c7cc5d1f7d10003b442eda32a01681348e0f11b30abd465319df549e86a9",
+     "eyePx": [
+      1215.2935300458748,
+      574.100012868317
+     ],
+     "headPx": 207.1364350293528
+    },
+    {
+     "file": "epic/16_Escort/shoulder__night.png",
+     "sha256": "059128d07583f1b850a01622a162642f5c83c7b850cb3128f9b92b765873f5b1",
+     "eyePx": [
+      1215.2935300458748,
+      574.100012868317
+     ],
+     "headPx": 207.1364350293528
+    },
+    {
+     "file": "epic/16_Escort/figure__noon.png",
+     "sha256": "e62165c71e3351087a6af17e6b2346a3050a5427225f2fb71d90ec026bef328e",
+     "eyePx": [
+      1252.18275219137,
+      461.7573597782957
+     ],
+     "headPx": 89.03372876153414
+    },
+    {
+     "file": "epic/16_Escort/back__noon.png",
+     "sha256": "3c30edea48af46e3e9315b8d8f6cc24fa679fc7156d00cd0df5eeb761bdfb34d",
+     "eyePx": [
+      1357.7430866099614,
+      367.3336468203027
+     ],
+     "headPx": 127.36369394656484
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "figure": "f04",
+   "sha256": "3c42a3a8439a1c7d9491924b8695fbeed0fbc0340ce4f791390c5e520ddf3a3f",
+   "frames": [
+    {
+     "file": "epic/17_Orchard/shoulder__noon.png",
+     "sha256": "dc4080c4625ef2e02bd68a66e4a7740abbae44b7434151884efa670f01e90c05",
+     "eyePx": [
+      1316.7941879365287,
+      591.2602396170846
+     ],
+     "headPx": 220.49294429011314
+    },
+    {
+     "file": "epic/17_Orchard/shoulder__night.png",
+     "sha256": "10bbffbca073ca3dfc315633cfcfacb6088249bde2c11f11ce0341f70096f8dd",
+     "eyePx": [
+      1316.7941879365287,
+      591.2602396170846
+     ],
+     "headPx": 220.49294429011314
+    },
+    {
+     "file": "epic/17_Orchard/figure__noon.png",
+     "sha256": "5e1a8966cb90913f1279bf64448488ec013f2de9856c089aa57c522a22afddbb",
+     "eyePx": [
+      1295.2388783648819,
+      491.63091870225617
+     ],
+     "headPx": 91.32054128084387
+    },
+    {
+     "file": "epic/17_Orchard/back__noon.png",
+     "sha256": "8eada973830c1680b495227ed22cc0566e5ffd15fc7e36af768b2092adf8d641",
+     "eyePx": [
+      1341.712316413294,
+      400.1774306448914
+     ],
+     "headPx": 120.7504215727506
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "figure": "f04",
+   "sha256": "bbf03a1f929c0addd549436cd20773f4b53b3eff8d9b6310737f0b715bcd3eec",
+   "frames": [
+    {
+     "file": "epic/18_Weaver/shoulder__noon.png",
+     "sha256": "b951c9857b068da7cb8c36ee45ea667d29f29fefc122e10d1df2e706e1e22526",
+     "eyePx": [
+      1282.6469824067021,
+      608.8964442914762
+     ],
+     "headPx": 204.18736634075188
+    },
+    {
+     "file": "epic/18_Weaver/shoulder__night.png",
+     "sha256": "6120640d225594bbd2d947ab75aa86c9cfec238f78c9e2a3f1defccc27bc7c25",
+     "eyePx": [
+      1282.6469824067021,
+      608.8964442914762
+     ],
+     "headPx": 204.18736634075188
+    },
+    {
+     "file": "epic/18_Weaver/figure__noon.png",
+     "sha256": "d187a192a22de091b9bcb7397162774a480c94e3e951ef89b06facfe09057d5b",
+     "eyePx": [
+      1281.1336077454628,
+      498.11282589250743
+     ],
+     "headPx": 88.3874804138842
+    },
+    {
+     "file": "epic/18_Weaver/back__noon.png",
+     "sha256": "19986d1818a74042eda5daf9662dd3d49e5ada210002a5a89434e661b8db60ce",
+     "eyePx": [
+      1316.737599619782,
+      413.36321677585335
+     ],
+     "headPx": 125.7813037121256
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "figure": "f04",
+   "sha256": "fea43b86ca1ae93e665a9f97507498375bf69a1609a3c50b03b44d008e128e86",
+   "frames": [
+    {
+     "file": "epic/19_Mender/shoulder__noon.png",
+     "sha256": "46847b8b8f96e35bfdfd6af91f8e7a465601d23d2f39a85e8b2e538c68383f08",
+     "eyePx": [
+      1235.5486390045342,
+      614.0147719363243
+     ],
+     "headPx": 213.26124465982656
+    },
+    {
+     "file": "epic/19_Mender/shoulder__night.png",
+     "sha256": "ad1052a1a3f81199494c70b7b44784034cd47732e647a7ba7448d5f5bce4bfbe",
+     "eyePx": [
+      1235.5486390045342,
+      614.0147719363243
+     ],
+     "headPx": 213.26124465982656
+    },
+    {
+     "file": "epic/19_Mender/figure__noon.png",
+     "sha256": "b562f5ee72d188ab608eed122821e4165dd34b6e722a19efc67ccc954f3db932",
+     "eyePx": [
+      1261.2210996913254,
+      495.0544499436629
+     ],
+     "headPx": 90.03460435721175
+    },
+    {
+     "file": "epic/19_Mender/back__noon.png",
+     "sha256": "240360ae9e6fa963757797e61b405b81a784d8c72d634b783fb747b21cb72366",
+     "eyePx": [
+      1363.374802564285,
+      409.52081759174047
+     ],
+     "headPx": 124.42629929041802
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "figure": "f04",
+   "sha256": "8f3a03c023bd9696a50342f6cc1593d7a6b80009622b99fe91be64a92c754eb6",
+   "frames": [
+    {
+     "file": "epic/20_WaterCarrier/shoulder__noon.png",
+     "sha256": "513475aab5498fcd46a5b1aacd153b2daa9900670eed35f53c3839c8eb6b8f7a",
+     "eyePx": [
+      1374.4453967050565,
+      574.0051425347559
+     ],
+     "headPx": 206.57614068730135
+    },
+    {
+     "file": "epic/20_WaterCarrier/shoulder__night.png",
+     "sha256": "cf22a97c02d906c32824a06f6a6d4b960ca3cb2bca2ffff8c18cc4f1a0401835",
+     "eyePx": [
+      1374.4453967050565,
+      574.0051425347559
+     ],
+     "headPx": 206.57614068730135
+    },
+    {
+     "file": "epic/20_WaterCarrier/figure__noon.png",
+     "sha256": "52ff57b45c0f88c4ca558339aea7740d66238f1eb8fbd2023961d4a74ee038fb",
+     "eyePx": [
+      1308.9596013717203,
+      464.733389301942
+     ],
+     "headPx": 89.29334637595595
+    },
+    {
+     "file": "epic/20_WaterCarrier/back__noon.png",
+     "sha256": "d0fe837059467d71fc117e4c74e4e974949cfb5a66951825197884ef7eadfad5",
+     "eyePx": [
+      1275.6733535939022,
+      373.1916591173032
+     ],
+     "headPx": 123.44159246136634
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "figure": "f10",
+   "sha256": "c7cb3673a717ebd2d6696de7654f9c2a759fe91a82f0dcf40d9df8e675bdc860",
+   "frames": [
+    {
+     "file": "epic/21_Florist/shoulder__noon.png",
+     "sha256": "2938675c79c63b7eadbe14633698054175805481d225b3986c46eba009c930be",
+     "eyePx": [
+      1212.955756942044,
+      568.706094599641
+     ],
+     "headPx": 209.34180256797544
+    },
+    {
+     "file": "epic/21_Florist/shoulder__night.png",
+     "sha256": "8aabfb5e92f5cfe30c02fc4269ad3c4a5ff8b1fcba25ebcc24e4e9d7d155c957",
+     "eyePx": [
+      1212.955756942044,
+      568.706094599641
+     ],
+     "headPx": 209.34180256797544
+    },
+    {
+     "file": "epic/21_Florist/figure__noon.png",
+     "sha256": "23b85f2ba483c7813065da4cc76b0b2123e76f47c82766d0a3dbd7284dcfb655",
+     "eyePx": [
+      1251.3814158803573,
+      476.868078749538
+     ],
+     "headPx": 89.34842753697347
+    },
+    {
+     "file": "epic/21_Florist/back__noon.png",
+     "sha256": "6638a3d3b7a23af7a096f1c5d42c3e3985116f3aaf1969d98641630a7c1702e5",
+     "eyePx": [
+      1363.961381170576,
+      383.79894729832466
+     ],
+     "headPx": 126.68588886835028
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "figure": "f10",
+   "sha256": "47471659f9b3c753a920dc5a5399ce06bf6bb13012dc7ae48c098bcf07dd0b80",
+   "frames": [
+    {
+     "file": "epic/22_Attendant/shoulder__noon.png",
+     "sha256": "1418ca36f1f14af7ed235fee069c15ed5d0f0d0669bd8c344018740158dab81a",
+     "eyePx": [
+      1255.5960586588244,
+      584.6289505887778
+     ],
+     "headPx": 203.79286173323146
+    },
+    {
+     "file": "epic/22_Attendant/shoulder__night.png",
+     "sha256": "098dbf592f62d862e7f2fa9912ae2fa23bda473b22bd41384d910264ce7fcb46",
+     "eyePx": [
+      1255.5960586588244,
+      584.6289505887778
+     ],
+     "headPx": 203.79286173323146
+    },
+    {
+     "file": "epic/22_Attendant/figure__noon.png",
+     "sha256": "f613d78bea48aa93706df7a01ae257789858c7110bcc5b8d7ad7900f8448db33",
+     "eyePx": [
+      1260.7982180704341,
+      469.7536336142016
+     ],
+     "headPx": 88.20977736151978
+    },
+    {
+     "file": "epic/22_Attendant/back__noon.png",
+     "sha256": "a34cf3ac86535479aef16b127eeb1b3125caf58e0d7f71b9872eabc320683779",
+     "eyePx": [
+      1257.3268463774657,
+      377.983061325829
+     ],
+     "headPx": 125.95769572368363
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "figure": "d01",
+   "sha256": "a50fd1ef7888c70a768230124caf176cf88414b441d82a0e04661cecd82a8b9d",
+   "frames": [
+    {
+     "file": "epic/23_SignalKeeper/shoulder__noon.png",
+     "sha256": "1513fcf0bb304e44dd59c2b820d8ff2f82937f0953ae4c5e84429cce16d39e8e",
+     "eyePx": [
+      1292.5314108623184,
+      532.962687194347
+     ],
+     "headPx": 206.0790332801692
+    },
+    {
+     "file": "epic/23_SignalKeeper/shoulder__night.png",
+     "sha256": "2c7c6ac0f8894da7abbc51da828faa1bfd4be9d3068ff096c39ed78b85691f6b",
+     "eyePx": [
+      1292.5314108623184,
+      532.962687194347
+     ],
+     "headPx": 206.0790332801692
+    },
+    {
+     "file": "epic/23_SignalKeeper/figure__noon.png",
+     "sha256": "baed65e354d0f00efcff47319eafe2d1e969e5cd52c91e58d80172e8ad5b807a",
+     "eyePx": [
+      1285.3822534474,
+      455.4697114265134
+     ],
+     "headPx": 88.80153994113013
+    },
+    {
+     "file": "epic/23_SignalKeeper/back__noon.png",
+     "sha256": "25164cd01fd1f241563e6e4d55e3fbe3557a9eb9169a068f0623ad90d45efaeb",
+     "eyePx": [
+      1328.6884529103668,
+      354.84556275803516
+     ],
+     "headPx": 126.9340146662235
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "figure": "d01",
+   "sha256": "d37eae8cca55e1eda6de93d60f11e8928d6737ef56ba9a4c78c063eea70887f5",
+   "frames": [
+    {
+     "file": "epic/24_Watchman/shoulder__noon.png",
+     "sha256": "2641336918c13823cf4342311da1e0eafc269fedd57c120b152405d7aae2486f",
+     "eyePx": [
+      1364.2546549514009,
+      706.3943787485271
+     ],
+     "headPx": 202.93590534288217
+    },
+    {
+     "file": "epic/24_Watchman/shoulder__night.png",
+     "sha256": "6ec1deea55f479d5448db8cdbc57c2b1d1874b10cc933636c86dccbc4e557b17",
+     "eyePx": [
+      1364.2546549514009,
+      706.3943787485271
+     ],
+     "headPx": 202.93590534288217
+    },
+    {
+     "file": "epic/24_Watchman/figure__noon.png",
+     "sha256": "d609104fec1b7cc6c0f6e9aff8ee0d6bfc8428ccdcadd9991797235fb93f9f27",
+     "eyePx": [
+      1307.0581647199417,
+      499.41682460525885
+     ],
+     "headPx": 88.4700251698569
+    },
+    {
+     "file": "epic/24_Watchman/back__noon.png",
+     "sha256": "626ee1684df4ad87cc0ad4beb3a7ac177852f363b735427c13e514791b8b933d",
+     "eyePx": [
+      1272.1691231580437,
+      429.55540395810317
+     ],
+     "headPx": 123.63863056546938
+    }
+   ]
+  }
+ ]
+}

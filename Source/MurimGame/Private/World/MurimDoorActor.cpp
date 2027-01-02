@@ -1,10 +1,12 @@
 #include "World/MurimDoorActor.h"
 #include "Camera/MurimGhostCamera.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
@@ -60,7 +62,10 @@ struct FSweptRangeY
 	{
 	}
 
-	bool Contains(double Y) const { return Y > Min && Y < Max; }
+	bool Contains(double Y) const
+	{
+		return Y > Min && Y < Max;
+	}
 };
 
 /** Lets the ghost camera through a door's own leaves while in scope, then restores their responses. */
@@ -102,15 +107,22 @@ struct FLeafSwing
 	double AngleDeg = 0.0;
 	double ReachCm = 0.0; // Radius of the body with its margin
 
-	bool IsTouching(const FVector2D& Point) const { return DistanceToLeaf(Point, LengthCm, AngleDeg) < ReachCm; }
+	bool IsTouching(const FVector2D& Point) const
+	{
+		return DistanceToLeaf(Point, LengthCm, AngleDeg) < ReachCm;
+	}
 	bool IsInPathToClosed(const FVector2D& Point) const
 	{
-		if (DistanceToLeaf(Point, LengthCm, 0.0) < ReachCm)
+		if (Point.SizeSquared() >= FMath::Square(LengthCm + ReachCm))
+		{
+			return false;
+		}
+		if (IsTouching(Point) || DistanceToLeaf(Point, LengthCm, 0.0) < ReachCm)
 		{
 			return true;
 		}
 		const double BodyDeg = FMath::RadiansToDegrees(FMath::Atan2(Point.Y, Point.X));
-		return BodyDeg > 0.0 && BodyDeg < AngleDeg && Point.Size() < LengthCm + ReachCm;
+		return BodyDeg > 0.0 && BodyDeg < AngleDeg;
 	}
 };
 
@@ -208,9 +220,9 @@ void ConfigureSecondaryLeafPair(const FSecondaryLeafLayoutParams& Params, const 
 		{
 			Params.Mesh->SetVisibility(Params.bPaired);
 		}
-		const ECollisionEnabled::Type TargetCollision =
-		    (Params.bPaired && Params.bHasStaticMesh) ? ECollisionEnabled::QueryAndPhysics
-		                                              : ECollisionEnabled::NoCollision;
+		const ECollisionEnabled::Type TargetCollision = (Params.bPaired && Params.bHasStaticMesh)
+		                                                    ? ECollisionEnabled::QueryAndPhysics
+		                                                    : ECollisionEnabled::NoCollision;
 		if (Params.Mesh->GetCollisionEnabled() != TargetCollision)
 		{
 			Params.Mesh->SetCollisionEnabled(TargetCollision);
@@ -333,9 +345,8 @@ void AMurimDoorActor::BeginPlay()
 	Super::BeginPlay();
 	ResolveVariantFromMetadata();
 	DoorModel.Configure(DoorVariant, DoorConfig);
-	DoorModel.ResetToClosed();
 	ConfigureGeometryLayout();
-	ApplyLeafTransforms();
+	ResetDoorToClosed();
 
 	if (UWorld* World = GetWorld())
 	{
@@ -378,6 +389,7 @@ void AMurimDoorActor::ResolveVariantFromMetadata()
 
 void AMurimDoorActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	PassageWalkers.Reset();
 	if (UWorld* World = GetWorld())
 	{
 		if (UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
@@ -390,6 +402,8 @@ void AMurimDoorActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AMurimDoorActor::InitializeFromSpec(const FMurimDoorInstanceSpec& Spec, const FMurimDoorConfig& InDoorConfig)
 {
+	PassageWalkers.Reset();
+	SetLeavesBlockPawns(true);
 	DoorId = Spec.DoorId;
 	BuildingId = Spec.BuildingId;
 	DoorVariant = Spec.Variant;
@@ -461,8 +475,9 @@ void AMurimDoorActor::ConfigureGeometryLayout()
 	const double SlideDistCm = bSliding ? (VCfg.SlideDistanceCm * static_cast<double>(HingeSign)) : 0.0;
 	const double PrimaryBoxCenterX = bSliding ? 0.0 : (LeafWidthCm * 0.5);
 	const FVector LeafExtent(LeafWidthCm * 0.5, HalfThicknessCm, HeightCm * 0.5);
-	ConfigureDoorLeafBox(PrimaryLeafCollisionBox,
-	                     FDoorBoxBoundsSpec{LeafExtent, FVector(PrimaryBoxCenterX, 0.0, HeightCm * 0.5), !bHasStaticMesh});
+	ConfigureDoorLeafBox(
+	    PrimaryLeafCollisionBox,
+	    FDoorBoxBoundsSpec{LeafExtent, FVector(PrimaryBoxCenterX, 0.0, HeightCm * 0.5), !bHasStaticMesh});
 	ConfigureSecondaryLeafPair(
 	    FSecondaryLeafLayoutParams{SecondaryLeafPivot, SecondaryLeafMesh, SecondaryLeafCollisionBox, SpanCm, bPaired,
 	                               bHasStaticMesh},
@@ -492,6 +507,10 @@ void AMurimDoorActor::NotifyRegistryActive()
 
 void AMurimDoorActor::ToggleDoor(AMurimGhostCamera* RequestingCamera)
 {
+	if (!PassageWalkers.IsEmpty())
+	{
+		return; // A close is already due as soon as the last walker crosses.
+	}
 	DoorModel.Toggle();
 	bNudgeAttemptedThisClose = false;
 	NotifyRegistryActive();
@@ -501,14 +520,45 @@ void AMurimDoorActor::ToggleDoor(AMurimGhostCamera* RequestingCamera)
 	}
 }
 
+void AMurimDoorActor::BeginPassage(AActor* Walker)
+{
+	if (!IsValid(Walker) || Walker == this || Walker->GetWorld() != GetWorld() || PassageWalkers.Contains(Walker))
+	{
+		return;
+	}
+	PassageWalkers.Add(Walker);
+	DoorModel.SetTargetState(EMurimDoorTargetState::Open);
+	bNudgeAttemptedThisClose = false;
+	NotifyRegistryActive(); // Even a fully open door has to notice a walker being destroyed.
+}
+
+void AMurimDoorActor::EndPassage(AActor* Walker)
+{
+	ReleaseWalkers(Walker);
+}
+
+void AMurimDoorActor::ReleaseWalkers(AActor* Leaving)
+{
+	const int32 Released = PassageWalkers.RemoveAll([Leaving](const TWeakObjectPtr<AActor>& Walker)
+	                                                { return !Walker.IsValid() || Walker.Get() == Leaving; });
+	if (Released > 0 && PassageWalkers.IsEmpty())
+	{
+		DoorModel.SetTargetState(EMurimDoorTargetState::Closed);
+		bNudgeAttemptedThisClose = false;
+		bPulled = false;
+	}
+}
+
 void AMurimDoorActor::ResetDoorToClosed()
 {
+	PassageWalkers.Reset();
 	const bool bAlreadyClosed = bLeafTransformsSynced && !DoorModel.IsMoving() &&
 	                            DoorModel.GetTargetState() == EMurimDoorTargetState::Closed &&
 	                            FMath::IsNearlyZero(DoorModel.GetCurrentYawOffsetDeg(), 1e-4) &&
 	                            FMath::IsNearlyZero(DoorModel.GetCurrentSlideOffsetCm(), 1e-4);
 	DoorModel.ResetToClosed();
 	bNudgeAttemptedThisClose = false;
+	bPulled = false;
 	if (!bAlreadyClosed)
 	{
 		ApplyLeafTransforms();
@@ -519,44 +569,132 @@ void AMurimDoorActor::ResetDoorToClosed()
 void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
                                double DoorNudgeMarginCm)
 {
-	if (bPaused || !DoorModel.IsMoving())
+	if (!bPaused)
 	{
-		return;
+		StepPassage(DeltaSeconds, nullptr, ActiveCamera, DoorNudgeMarginCm);
 	}
-
-	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && ActiveCamera)
-	{
-		if (!TryNudgeCameraClearOnClose(ActiveCamera, DoorNudgeMarginCm))
-		{
-			// Obstructed: hold door progress and retry next tick rather than committing overlap (§2.3).
-			return;
-		}
-	}
-
-	DoorModel.Step(DeltaSeconds, false);
-	ApplyLeafTransforms();
 }
 
 void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body)
 {
-	if (bPaused)
+	if (!bPaused)
 	{
-		return;
+		StepPassage(DeltaSeconds, &Body, nullptr, 0.0);
 	}
+}
+
+void AMurimDoorActor::StepPassage(float DeltaSeconds, const FMurimDoorBody* Hero, AMurimGhostCamera* ActiveCamera,
+                                  double DoorNudgeMarginCm)
+{
+	ReleaseWalkers();
 	if (DoorModel.IsMoving())
 	{
 		SetLeavesBlockPawns(false);
-		if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && IsBodyInLeafPath(Body, false))
+		if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed &&
+		    (IsAnyoneInLeafPath(Hero, false) || !TryNudgeCameraClearOnClose(ActiveCamera, DoorNudgeMarginCm)))
 		{
 			return;
 		}
-		DoorModel.Step(DeltaSeconds, false);
+		DoorModel.Step(DeltaSeconds * GetPaceShare(), false);
+		bPulled &= !DoorModel.IsFullyOpen();
 		ApplyLeafTransforms();
 	}
-	if (!bLeavesBlockPawns && !DoorModel.IsMoving() && !IsBodyInLeafPath(Body, true))
+	if (!bLeavesBlockPawns && !DoorModel.IsMoving() && !IsAnyoneInLeafPath(Hero, true))
 	{
 		SetLeavesBlockPawns(true);
 	}
+}
+
+bool AMurimDoorActor::EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const
+{
+	return DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && DoorModel.IsMoving() &&
+	       IsBodyInLeafPath(Next, false) && !IsBodyInLeafPath({From, Next.RadiusCm, Next.HeightCm}, false);
+}
+
+bool AMurimDoorActor::OpensTowards(const FVector& Feet) const
+{
+	return DoorVariant != EMurimDoorVariant::SlidingLattice &&
+	       GetActorTransform().InverseTransformPosition(Feet).Y * static_cast<double>(HingeSign) > 0.0;
+}
+
+FVector AMurimDoorActor::LeafNormal(const FVector& Feet, bool bLeftLeaf, double Turned) const
+{
+	const double Face = GetActorTransform().InverseTransformPosition(Feet).Y > 0.0 ? 1.0 : -1.0;
+	const bool bSlides = DoorVariant == EMurimDoorVariant::SlidingLattice;
+	const FMurimDoorVariantConfig& Variant = DoorConfig.Variants[FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3)];
+	const double Yaw = bSlides ? 0.0 : Turned * Variant.OpenAngleDeg * static_cast<double>(HingeSign);
+	FVector Local = FRotator(0.0, Yaw, 0.0).RotateVector(FVector(0.0, Face, 0.0));
+	Local.X *= IsPaired() && bLeftLeaf != (Face > 0.0) ? -1.0 : 1.0;
+	return GetActorTransform().TransformVectorNoScale(Local);
+}
+
+FVector AMurimDoorActor::PalmOnLeaf(const FVector& Feet, bool bLeftLeaf, double HeightCm, double AheadSec,
+                                    double& Turned) const
+{
+	constexpr double EdgeCm = 12.0; // The palm lies this far in from the free edge
+	const FMurimDoorVariantConfig& Variant = DoorConfig.Variants[FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3)];
+	const FVector From = GetActorTransform().InverseTransformPosition(Feet);
+	// Whoever asks ahead of time is about to open it, and slowly if they pull.
+	const double Share = GetPaceShare();
+	const double Goal = AheadSec > 0.0 || DoorModel.GetTargetState() == EMurimDoorTargetState::Open ? 1.0 : 0.0;
+	Turned = FMath::FInterpConstantTo(DoorModel.GetOpenAmount01(), Goal, AheadSec * Share,
+	                                  1.0 / FMath::Max(0.05, Variant.DurationSec));
+	const UStaticMesh* Shape = PrimaryLeafMesh ? PrimaryLeafMesh->GetStaticMesh() : nullptr;
+	const double Half = Shape ? FMath::Min(8.0, Shape->GetBounds().BoxExtent.Y) : 4.0;
+	const double Face = (From.Y > 0.0 ? 1.0 : -1.0) * (Half + PalmCm);
+	const double Sign = static_cast<double>(HingeSign);
+	const double Span = GetSpanCm();
+	if (DoorVariant == EMurimDoorVariant::SlidingLattice)
+	{
+		const double Along = FMath::Clamp(From.X, EdgeCm - 0.5 * Span, 0.5 * Span - EdgeCm);
+		return GetActorTransform().TransformPosition(
+		    FVector(Along + Turned * Variant.SlideDistanceCm * Sign, Face, From.Z + HeightCm));
+	}
+	const FRotator Swing(0.0, Turned * Variant.OpenAngleDeg * Sign, 0.0);
+	const double Leaf = IsPaired() ? 0.5 * Span : Span;
+	FVector Local = Swing.RotateVector(FVector(Leaf - EdgeCm, Face, 0.0));
+	// Seen from +Y the first leaf is the left one, from -Y the right one.
+	if (IsPaired() && bLeftLeaf != (From.Y > 0.0))
+	{
+		Local.X = Span - Local.X;
+	}
+	return GetActorTransform().TransformPosition(FVector(Local.X, Local.Y, From.Z + HeightCm));
+}
+
+bool AMurimDoorActor::IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyTouching) const
+{
+	if (Hero && IsBodyInLeafPath(*Hero, bOnlyTouching))
+	{
+		return true;
+	}
+	const UWorld* World = GetWorld();
+	const auto* Registry = World ? World->GetSubsystem<UMurimDoorRegistrySubsystem>() : nullptr;
+	if (!Registry)
+	{
+		return false;
+	}
+	// A cancelled crossing releases the request immediately, but the walker may still stand in the swing.
+	for (const auto& Entry : Registry->GetWalkingBodies())
+	{
+		const UCapsuleComponent* Capsule = Entry.Get();
+		if (!Capsule || !Capsule->IsRegistered())
+		{
+			continue;
+		}
+		const double Half = Capsule->GetScaledCapsuleHalfHeight();
+		const FVector Feet = Capsule->GetComponentLocation() - FVector::UpVector * Half;
+		if (IsBodyInLeafPath({Feet, Capsule->GetScaledCapsuleRadius(), 2.0 * Half}, bOnlyTouching))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+double AMurimDoorActor::GetPaceShare() const
+{
+	constexpr double SlowUntil = 0.35;
+	return bPulled && DoorModel.GetOpenAmount01() < SlowUntil ? SlowShare : 1.0;
 }
 
 bool AMurimDoorActor::IsPaired() const

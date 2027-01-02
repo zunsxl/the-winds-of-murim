@@ -323,6 +323,15 @@ def build() -> Landmark:
     _roof_frame(n, roof, zs, zn, tie)
     scale(L, f)
     _lamps(L, m, n, f, tie)
+
+    # The waiting room opens above the projecting cap of the plinth.
+    kit.stone_steps(m, (8.05, -7.59 - 3 * .34, g), (0, 1), 2.2, 4, -g / 4, .34, base=-.4, cheeks=0)
+    # Behind the hall, RW-200 leaves just 1.2 m. Climb along the wall
+    # from either end of the alley and turn on the 1.9 m landing.
+    north = L.grade["N"]
+    for side in (-1, 1):
+        foot = (11.9 + side * (.95 + 3 * .32), 8.09, north)
+        kit.stone_steps(m, foot, (-side, 0), 1.10, 4, -north / 4, .32, base=-.4, cheeks=0, landing=.96)
     _finish(L, m, n, f, t, roof, wl, er, g, stair_joints)
     _rooms(L)
     _doors_and_views(L, g)
