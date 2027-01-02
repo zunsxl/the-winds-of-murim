@@ -16,8 +16,46 @@ constexpr double UsualTurnLeftDeg = 30.0;
 constexpr int32 MostLayers = 4;
 constexpr double MostLagSec = 0.12; // Between the rules and a pose that is made in every frame
 
+/** Hold the silk sleeve clear of the rail through the sit, turn and rise. */
+void BlendSilk(FMurimResidentPlayer::FOutcome& Body, EMurimResidentMove Move, double Clip, double Turn, double Weight)
+{
+	double Cuff = 0.0;
+	FVector2D Drape = FVector2D::ZeroVector;
+	if (Move == EMurimResidentMove::SitDownBare)
+	{
+		Cuff = FMath::SmoothStep(0.39, 0.67, Clip);
+	}
+	else if (Move == EMurimResidentMove::StandUpBare)
+	{
+		Cuff = 1.0 - FMath::SmoothStep(0.33, 0.61, Clip);
+	}
+	else if (Move == EMurimResidentMove::SitBare)
+	{
+		Cuff = 1.0;
+	}
+	else if (Move == EMurimResidentMove::GetUp || Move == EMurimResidentMove::LieDown)
+	{
+		Cuff = 1.0 - FMath::SmoothStep(0.08, 0.23, Turn);
+		// The skirt has separate cloth tracks in each direction. Leave room over
+		// the right knee and shin when they pass under the outer folds.
+		if (Move == EMurimResidentMove::GetUp)
+		{
+			Drape =
+			    FVector2D(2.8, 3.4) * FMath::SmoothStep(0.33, 0.43, Turn) * (1.0 - FMath::SmoothStep(0.56, 0.69, Turn));
+		}
+		else
+		{
+			Drape = FVector2D(1.3, 0.85) * FMath::SmoothStep(0.48, 0.56, Turn) *
+			        (1.0 - FMath::SmoothStep(0.59, 0.71, Turn));
+		}
+	}
+	Body.GatherCuff = FMath::Lerp(Body.GatherCuff, Cuff, Weight);
+	Body.DrapeCm = FMath::Lerp(Body.DrapeCm, Drape, Weight);
+}
+
 void BlendBedTurn(FMurimResidentPlayer::FOutcome& Body, EMurimResidentMove Move, double Share, double Weight)
 {
+	const double Clip = Share;
 	if (Move == EMurimResidentMove::GetUp)
 	{
 		// GetUp retraces the LieDown keys with a quicker turn in the middle (moves.py).
@@ -43,12 +81,11 @@ void BlendBedTurn(FMurimResidentPlayer::FOutcome& Body, EMurimResidentMove Move,
 	}
 	else if (Body.Fit == EMurimResidentFit::Silk)
 	{
+		BlendSilk(Body, Move, Clip, Share, Weight);
 		Brace = FMath::SmoothStep(0.115, 0.24, Share) * (1.0 - FMath::SmoothStep(0.59, 0.80, Share));
 		// Arc six centimetres over the hem, then skim the folds at the waist.
 		const double Folds = FMath::SmoothStep(0.755, 0.834, Share) * (1.0 - FMath::SmoothStep(0.84, 0.92, Share));
 		Body.PalmLiftCm = FMath::Lerp(Body.PalmLiftCm, 24.0 * Brace * (1.0 - Brace) + 0.8 * Folds, Weight);
-		// The robe holds her legs up at the calves. Set the heels down after the knees unfold.
-		Body.LowerHeelsCm = FMath::Lerp(Body.LowerHeelsCm, 2.65 * FMath::SmoothStep(0.56, 0.75, Share), Weight);
 	}
 	else
 	{
@@ -62,6 +99,14 @@ void BlendBedTurn(FMurimResidentPlayer::FOutcome& Body, EMurimResidentMove Move,
 		const double T = Share - Side * 0.05;
 		const double Draw = FMath::SmoothStep(0.12, 0.33, T) * (1.0 - FMath::SmoothStep(0.34, 0.55, T));
 		Body.Tuck[Side] = FMath::Lerp(Body.Tuck[Side], Draw, Weight);
+		if (Body.Fit == EMurimResidentFit::Silk)
+		{
+			// Let each foot fall as it clears the hem. Otherwise both sweep round at hip height.
+			const double Swing = FMath::SmoothStep(0.11, 0.22, T) * (1.0 - FMath::SmoothStep(0.22, 0.42, T));
+			// On the pad the robe props up her calves. Rest both heels on the linen.
+			const double Rest = FMath::SmoothStep(0.56, 0.75, Share);
+			Body.LowerHeelCm[Side] = FMath::Lerp(Body.LowerHeelCm[Side], 16.0 * Swing + 2.65 * Rest, Weight);
+		}
 	}
 }
 
@@ -628,7 +673,9 @@ void FMurimResidentPlayer::SampleLayers()
 	Outcome.AtStool = 0.0;
 	Outcome.OnQuilt = 0.0;
 	Outcome.PalmLiftCm = 0.0;
-	Outcome.LowerHeelsCm = 0.0;
+	Outcome.GatherCuff = 0.0;
+	Outcome.DrapeCm = FVector2D::ZeroVector;
+	Outcome.LowerHeelCm[0] = Outcome.LowerHeelCm[1] = 0.0;
 	Outcome.OnBolster = 0.0;
 	Outcome.ThreadTiltDeg = 0.0;
 	Outcome.Tuck[0] = Outcome.Tuck[1] = 0.0;

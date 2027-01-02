@@ -360,6 +360,13 @@ void UMurimResidentAnimInstance::FitBroom(const FQuat& InGrip, double Forward, d
 void UMurimResidentAnimInstance::FitHandwork(EMurimResidentFit Fit)
 {
 	Player->FitHandwork(Fit);
+	if (Fit == EMurimResidentFit::Silk && GetSkelMeshComponent())
+	{
+		if (const auto* Mesh = GetSkelMeshComponent()->GetSkeletalMeshAsset())
+		{
+			GetProxyOnGameThread<FMurimResidentAnimProxy>().Rig.FitSilk(*Mesh);
+		}
+	}
 }
 
 void UMurimResidentAnimInstance::FitCrate(const FTransform& InGrip)

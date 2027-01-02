@@ -66,11 +66,13 @@ public:
 		double WorkTurnDeg = 0.0; // Move the hands and their tools with the shoulders
 		double AtStool = 0.0;     // Adjust the resting hand as the hips settle onto the seat
 		double OnQuilt = 0.0;
+		double GatherCuff = 0.0;
+		FVector2D DrapeCm = FVector2D::ZeroVector;
 		double PalmLiftCm = 0.0;
-		double LowerHeelsCm = 0.0;
 		double OnBolster = 0.0;
 		double ThreadTiltDeg = 0.0;
 		double Tuck[2] = {};
+		double LowerHeelCm[2] = {};
 		EMurimResidentFit Fit{};
 		bool bFeet = false;
 	};

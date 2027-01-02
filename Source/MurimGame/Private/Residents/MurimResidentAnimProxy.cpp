@@ -297,9 +297,9 @@ void FMurimResidentAnimProxy::PlaceFeet(FCompactPose& Pose) const
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const bool bBed = !BedHandCm.IsZero();
-		if (bBed && (Body.Tuck[Side] > 0.0 || Body.LowerHeelsCm > 0.0))
+		if (bBed && (Body.Tuck[Side] > 0.0 || Body.LowerHeelCm[Side] > 0.0))
 		{
-			Rig.TuckLeg(Pose, Side, Body.Tuck[Side], Body.LowerHeelsCm);
+			Rig.TuckLeg(Pose, Side, Body.Tuck[Side], Body.LowerHeelCm[Side]);
 		}
 		Rig.SolveLeg(Pose, Side, Body.Feet[Side], Component, bBed);
 	}
@@ -659,6 +659,12 @@ bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
 	Output.ResetToRefPose();
 	PoseBody(Output);
 	PlaceFeet(Output.Pose);
+	// Sitting at the table shares the same keys, but the sleeve has no bed rail to clear.
+	if ((Body.GatherCuff > 0.0 || !Body.DrapeCm.IsZero()) && !BedHandCm.IsZero() &&
+	    FVector::DistSquared(Component.GetLocation(), BedHandCm) < FMath::Square(150.0))
+	{
+		Rig.GatherSilk(Output.Pose, Component.InverseTransformVector(FVector::UpVector), Body.GatherCuff, Body.DrapeCm);
+	}
 	if ((Body.OnQuilt > 0.0 || Body.PalmLiftCm != 0.0) && !BedHandCm.IsZero())
 	{
 		const FVector Lift = Component.InverseTransformVector(FVector::UpVector * Body.PalmLiftCm);

@@ -386,6 +386,68 @@ void FMurimResidentRig::FitCrate(const USkeletalMesh& Mesh, const UAnimSequence&
 	}
 }
 
+void FMurimResidentRig::FitSilk(const USkeletalMesh& Mesh)
+{
+	const FReferenceSkeleton& Bones = Mesh.GetRefSkeleton();
+	LeftCuff[0] = Bones.FindBoneIndex(TEXT("aux_sleeve_l_a_01"));
+	LeftCuff[1] = Bones.FindBoneIndex(TEXT("aux_sleeve_l_b_01"));
+	// Outer folds on the silk buyer's delivered rig, grouped by where the right leg lifts the cloth.
+	const auto Folds = [&Bones](TArray<int32>& Out, TConstArrayView<int32> Suffixes)
+	{
+		Out.Reset();
+		for (int32 Suffix : Suffixes)
+		{
+			const int32 Joint = Bones.FindBoneIndex(FName(*FString::Printf(TEXT("cloth_%03d"), Suffix)));
+			if (Joint != INDEX_NONE)
+			{
+				Out.Add(Joint);
+			}
+		}
+	};
+	Folds(KneeFolds, {43, 76, 103, 110, 134, 138});
+	Folds(ShinFolds, {10, 23, 34, 44, 93, 104, 123, 128});
+}
+
+void FMurimResidentRig::GatherSilk(FCompactPose& Pose, const FVector& Up, double Cuff, const FVector2D& DrapeCm) const
+{
+	const FBoneContainer& Bones = Pose.GetBoneContainer();
+	if (Cuff > 0.0)
+	{
+		FCompactPoseBoneIndex Arm[4] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0),
+		                                FCompactPoseBoneIndex(0)};
+		if (Find(Pose, {Arms[0][1], Arms[0][2], LeftCuff[0], LeftCuff[1]}, Arm))
+		{
+			// Both halves hang from the forearm. Swing them about its midpoint, leaving the hand alone.
+			const FTransform Elbow = ComponentOf(Pose, Arm[0]);
+			const FVector Middle = 0.5 * (Elbow.GetLocation() + ComponentOf(Pose, Arm[1]).GetLocation());
+			const FQuat Turn(-FVector::YAxisVector, FMath::DegreesToRadians(40.0 * Cuff));
+			const FTransform Lift(Turn, Middle - Turn.RotateVector(Middle) + Up * (11.0 * Cuff));
+			for (int32 Index : {2, 3})
+			{
+				Pose[Arm[Index]] = (Pose[Arm[Index]] * Elbow * Lift).GetRelativeTransform(Elbow);
+			}
+		}
+	}
+	const auto Raise = [&](TConstArrayView<int32> Folds, double Cm)
+	{
+		if (Cm <= 0.0)
+		{
+			return;
+		}
+		for (int32 Joint : Folds)
+		{
+			const FCompactPoseBoneIndex Fold = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Joint));
+			if (Fold.IsValid())
+			{
+				const FTransform Parent = ComponentOf(Pose, Bones.GetParentBoneIndex(Fold));
+				Pose[Fold].AddToTranslation(Parent.InverseTransformVector(Up * Cm));
+			}
+		}
+	};
+	Raise(KneeFolds, DrapeCm.X);
+	Raise(ShinFolds, DrapeCm.Y);
+}
+
 /** Fold the leg in its own plane. Keep the orientation of the ankle through the turn. */
 void FMurimResidentRig::TuckLeg(FCompactPose& Pose, int32 Side, double Share, double LowerHeelCm) const
 {

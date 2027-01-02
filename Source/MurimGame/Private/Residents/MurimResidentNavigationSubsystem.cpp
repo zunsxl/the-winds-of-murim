@@ -823,11 +823,22 @@ FVector UMurimResidentNavigationSubsystem::HeadingOf(const FVector& Feet, const 
 	{
 		const FVector To = Index == Walk.Next ? Walk.Target() : Walk.Legs[Index].To;
 		const double Length = FVector::Dist2D(From, To);
-		const bool bLast = Index + 1 == Walk.Legs.Num() || Walk.Passing.IsSet() || OpensLater(Walk.Legs[Index + 1]);
-		if (Length > Left || bLast || (Walk.bLane && MurimNavigation::Pivots(From, To, Walk.Legs[Index + 1].To)))
+		const bool bLast = Index + 1 == Walk.Legs.Num() || Walk.Passing.IsSet();
+		const bool bDoor = !bLast && OpensLater(Walk.Legs[Index + 1]);
+		if (Length > Left || bLast || bDoor ||
+		    (Walk.bLane && MurimNavigation::Pivots(From, To, Walk.Legs[Index + 1].To)))
 		{
 			const FVector Ahead = Length > Left ? From + (To - From) * (Left / Length) : To;
 			const FVector Way = (Ahead - Feet).GetSafeNormal2D();
+			// Round the stool with a side step. Start turning to the door as the last foot
+			// comes down, without cutting across the furniture or leaving the surveyed path.
+			if (Walk.bLane && bDoor && Length < Left && MurimNavigation::Pivots(From, To, Walk.Legs[Index + 1].To))
+			{
+				const FVector Through = Walk.Legs[Index + 1].To - To;
+				const double Turn = FMath::FindDeltaAngleDegrees((To - From).Rotation().Yaw, Through.Rotation().Yaw);
+				const double Ease = FMath::SmoothStep(0.0, MurimNavigation::LookAheadCm, Left - Length);
+				return Way.RotateAngleAxis(0.28 * Turn * Ease, FVector::UpVector);
+			}
 			return Way.IsZero() ? (Walk.Target() - Feet).GetSafeNormal2D() : Way;
 		}
 		Left -= Length;

@@ -803,6 +803,7 @@ struct FBedWatch
 	FVector Finger = FVector::ZeroVector;
 	double Held = 0.0;
 	double Longest = 0.0;
+	double CuffHeight = MAX_dbl;
 	int32 Braced = 0;
 	int32 Turns = 0;
 	bool bTurning = false;
@@ -820,6 +821,30 @@ struct FBedWatch
 				Held = Longest = 0.0;
 			}
 			return;
+		}
+		// Jin's sleeve used to hang through the lip of the pad and jump as it crossed
+		// the limit of the material's contact correction. Sample before that correction.
+		const double Elapsed = Person.GetMoves().GetSeconds();
+		if (Person.GetPopulationId() == 170 && (Move == EMove::GetUp ? Elapsed > 3.4 : Elapsed < 0.6))
+		{
+			auto& Mesh = *Person.GetMesh();
+			const auto& Lod = Mesh.GetSkeletalMeshAsset()->GetResourceForRendering()->LODRenderData[0];
+			const auto& Bind = Lod.StaticVertexBuffers.PositionVertexBuffer;
+			const TArray<FVector3f> Points = Skin(Mesh);
+			const FVector Scale = Mesh.GetComponentTransform().GetScale3D();
+			for (int32 Index = 0; Index < Points.Num(); ++Index)
+			{
+				const FVector3f Rest = Bind.VertexPosition(Index);
+				if (Rest.X > 40 && Rest.Z > 70) // Left forearm and cuff in the bind pose.
+				{
+					// The pad edge sits 32.3 cm behind the mesh origin, along the bed's long side.
+					const FVector Here = Scale * FVector(Points[Index]);
+					if (FMath::Abs(Here.Y + 32.3) < 3.0)
+					{
+						CuffHeight = FMath::Min(CuffHeight, Here.Z);
+					}
+				}
+			}
 		}
 		const FVector Tip = Person.GetMesh()->GetSocketLocation(TEXT("middle_03_r"));
 		const double Floor = Person.GetActorLocation().Z;
@@ -1258,6 +1283,12 @@ bool Follow(FAutomationTestBase& Test, MurimResidentTravel::FCityWalk& City, uin
 		{
 			Trace.Pose.Check(Test, Who);
 			const auto& Bed = Trace.Pose.Bed;
+			if (Trace.Person->GetPopulationId() == 170)
+			{
+				Test.TestTrue(
+				    *FString::Printf(TEXT("Silk cuff clears the pad edge, lowest point %.2f cm"), Bed.CuffHeight),
+				    Bed.CuffHeight < MAX_dbl && Bed.CuffHeight > 62.1);
+			}
 			Test.TestTrue(Who + TEXT(" braces on the pad at every lying turn"),
 			              Bed.Turns >= 2 && Bed.Braced == (Trace.Person->GetMoveFacts().bDoze ? 0 : Bed.Turns));
 			Trace.Feet->Check(Test, Who, 12.0);
@@ -1455,6 +1486,8 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		double Clearance = MAX_dbl;
 		double Palm = MAX_dbl;
 		double BeforePalm = MAX_dbl;
+		double ApproachYaw = Porter->GetActorRotation().Yaw;
+		double TurnToLeaf = 0.0;
 		double PeakSpeed = 0;
 		double PeakSwing = 0;
 		double LowHip = MAX_dbl;
@@ -1466,6 +1499,7 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		for (int32 Index = 0; Index < Hz * 30; ++Index)
 		{
 			const bool bClosed = Door.IsFullyClosed();
+			const FVector BeforeStep = Porter->GetActorLocation();
 			const FVector Back = Mesh.GetBoneLocation(TEXT("spine_01"));
 			const double Angle = Gate->GetSecondaryLeafPivot()->GetRelativeRotation().Yaw;
 			const bool bLoose = Pack->IsVisible();
@@ -1483,8 +1517,14 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 			}
 			Frame();
 			FeetWatch.Sample(1.0 / Hz);
+			if (bClosed && !bOpened && FVector::DistSquared2D(BeforeStep, Porter->GetActorLocation()) > 0.001)
+			{
+				ApproachYaw = Porter->GetActorRotation().Yaw;
+			}
 			if (Porter->GetMoves().GetMove() == EMurimResidentMove::DoorPull)
 			{
+				const double Pivot = FMath::FindDeltaAngleDegrees(ApproachYaw, Porter->GetActorRotation().Yaw);
+				TurnToLeaf = FMath::Max(TurnToLeaf, FMath::Abs(Pivot));
 				const double Hip = Mesh.GetBoneLocation(TEXT("pelvis")).Z - Porter->GetActorLocation().Z;
 				LowHip = FMath::Min(LowHip, Hip);
 				HighHip = FMath::Max(HighHip, Hip);
@@ -1539,6 +1579,9 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		    FString::Printf(TEXT("Orchard hand %.2f cm, torso clearance %.2f cm, most vertices in a moving leaf %d"),
 		                    Palm, Clearance, Peak));
 		TestTrue(TEXT("Shouldered the pack"), bShouldered);
+		AddInfo(FString::Printf(TEXT("Orchard arrival %.1f degrees to turn, hip travel %.2f cm"), TurnToLeaf,
+		                        HighHip - LowHip));
+		TestTrue(TEXT("Already turning to the door on arrival"), TurnToLeaf < 135.0);
 		TestTrue(TEXT("Fully opened and closed"), bOpened && Door.IsFullyClosed());
 		AddInfo(
 		    FString::Printf(TEXT("Orchard motion spine %.1f cm/s, fastest ankle %.2f cm per 1/60 s, swing %.1f deg/s"),

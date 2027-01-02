@@ -50,6 +50,8 @@ struct MURIMGAME_API FMurimResidentRig
 	              const FVector& ShiftCm) const;
 	void SolveArm(FCompactPose& Pose, const FMurimResidentReach& Reach) const;
 	void FitCrate(const USkeletalMesh& Mesh, const UAnimSequence& PutOn);
+	void FitSilk(const USkeletalMesh& Mesh);
+	void GatherSilk(FCompactPose& Pose, const FVector& Up, double Cuff, const FVector2D& DrapeCm) const;
 	void TakeRope(FCompactPose& Pose, const FTransform& Crate, double Frame) const;
 	void BraceOnBed(FCompactPose& Pose, const FVector& At, double Share, const FVector& Lift) const;
 	void SettlePorter(FCompactPose& Pose, double Share) const;
@@ -120,6 +122,9 @@ private:
 	};
 	TArray<FFinger> CrateGrip;
 	int32 Sash[3] = {INDEX_NONE, INDEX_NONE, INDEX_NONE};
+	int32 LeftCuff[2] = {INDEX_NONE, INDEX_NONE};
+	TArray<int32> KneeFolds;
+	TArray<int32> ShinFolds;
 	int32 Arms[2][3] = {{INDEX_NONE, INDEX_NONE, INDEX_NONE}, {INDEX_NONE, INDEX_NONE, INDEX_NONE}};
 	int32 Knuckles[2][2] = {{INDEX_NONE, INDEX_NONE}, {INDEX_NONE, INDEX_NONE}}; // And the last joint of that finger
 	bool bReady = false;
