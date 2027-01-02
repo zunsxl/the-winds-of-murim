@@ -63,7 +63,7 @@ class Sequence(NamedTuple):
 
 # The capture hook takes another six frames to acknowledge each screenshot.
 PICKUP = Sequence(-2.75, 7)  # Start 3.25 s after the last clock cut, just before the carrier sets off.
-CROSSING = Sequence(11.75, 16)  # Turn, pull, leave the house and let the door close.
+CROSSING = Sequence(12, 16)  # Keep the last frame beyond the close after the carrier steps back.
 OPENING = Sequence(12.55, 1)  # Sample the reach and the swing at seven-frame intervals.
 
 

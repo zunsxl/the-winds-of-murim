@@ -146,7 +146,7 @@ class LaneCost(unittest.TestCase):
 
     def test_door_measurement_starts_from_the_same_live_trip_as_the_sequence(self):
         for crossing, delay in ((None, lane.WINDOW_LEAD), (lane.PICKUP, -2.75),
-                                (lane.CROSSING, 11.75), (lane.OPENING, 12.55)):
+                                (lane.CROSSING, 12), (lane.OPENING, 12.55)):
             plan = lane.script("test", "epic", lane.GATE, [lane.DEPARTURE], bool(crossing), crossing=crossing,
                                gate=not crossing)
             last_cut = max(i for i, s in enumerate(plan["steps"]) if s["op"] == "force_clock")
