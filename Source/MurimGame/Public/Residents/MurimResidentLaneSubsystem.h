@@ -70,6 +70,8 @@ private:
 		double SecondsLeft = 0.0;
 		EStage Stage = EStage::Leaving;
 		double Delay = 0.0;
+		double SettleSec = 0.0;
+		double BatchSec = 0.0;
 		int32 Batch = 0;
 		int32 Passage = 0;
 		bool bPlaying = false;
@@ -95,16 +97,20 @@ private:
 	static bool BindStops(FResident& Row, UMurimResidentSubsystem& Cast, const FMurimFootpaths& Paths);
 	static void FinishSeat(FStreet& Street, FResident& Row);
 	void MakeBeds();
+	using FMoving = TArray<FResident*, TInlineAllocator<5>>;
+	FMoving ReserveStops();
 	void PlaceStreet(FStreet& Street);
 	void Settle(FStreet& Street, FResident& Row);
 	void StepResident(FStreet& Street, FResident& Row, double DeltaSeconds);
 	void Leave(FStreet& Street, FResident& Row);
 	void Arrive(FStreet& Street, FResident& Row);
 	void Act(FStreet& Street, FResident& Row);
+	void StartBatch(FStreet& Street, FResident& Row, int32 Cycles);
+	void Arrange(FStreet& Street, FResident& Row, double DeltaSeconds);
 	bool HasPassage(const FResident& Row) const;
 	static int32 PassageOf(const FResident& Walker);
 	static void Retry(FResident& Row, const TCHAR* What);
-	static void SetOrder(FResident& Row, const FMurimClockModel& Clock, uint64 Seed);
+	void SetOrder(FStreet& Street, FResident& Row, const FMurimClockModel& Clock, uint64 Seed);
 
 	TArray<FResident> Residents;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Linen;

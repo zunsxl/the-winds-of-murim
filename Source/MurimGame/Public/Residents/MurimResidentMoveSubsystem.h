@@ -171,18 +171,24 @@ private:
 		double ReachSec = 0.0;
 		double HandUpCm = 105.0;
 		double LeanCm = 0.0;
-		double RoomCm = 0.0; // For that lean
-		double TurnDeg = 0.0; // At the door
+		double RoomCm = 0.0;                            // For that lean
+		double TurnDeg = 0.0;                           // At the door
 		TWeakObjectPtr<const AMurimDoorActor> TurnedTo; // That door, also once the hand has let go
 		bool bLeftHand = false;
 		bool bShort = false;
 		bool bPulls = false;
+		bool bLaneReach = false;
 		bool bOnSeat = false;
 		bool bSeatShown = false;     // To the surfaces
 		bool bAtDoor = false;        // Until the arm is back, whatever has become of the door
 		bool bFetchesThings = false; // After getting up
 		bool bTriedToFetch = false;
 		bool bOtherExit = false; // Off the seat by another way, as the first was blocked
+
+		double StepInSec() const
+		{
+			return (bLaneReach ? 0.49 : 0.33) * ReachSec;
+		}
 
 		bool ClearOfSwing(double Turned, bool bMoves) const
 		{
@@ -217,8 +223,8 @@ private:
 	                   MurimResidentErrands::FHandPlan& Plan);
 	static bool PlanStep(const AMurimResidentActor& Person, const AMurimDoorActor& Door, const FVector& ThroughCm,
 	                     MurimResidentErrands::FHandPlan& Plan);
-	double StartReach(AMurimResidentActor* Person, AMurimDoorActor* Door,
-	                  const MurimResidentErrands::FHandPlan& Plan, bool bSideways);
+	double StartReach(AMurimResidentActor* Person, AMurimDoorActor* Door, const MurimResidentErrands::FHandPlan& Plan,
+	                  bool bSideways);
 	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);
 	void StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const;
 	/** Straight to load and tools that stand further off than a hand reaches. */
@@ -242,6 +248,8 @@ private:
 	static bool Holds(const AMurimResidentActor& Person, const FErrand& Errand, const FVector& Palm, double Turned,
 	                  bool bMoves);
 	static void StepHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static void SetPalm(AMurimResidentActor& Person, const FErrand& Errand, const FVector& Palm, const FVector& Away,
+	                    bool bHolds);
 	static void LeaveSeat(AMurimResidentActor& Person, FErrand& Errand);
 	static void StepSeat(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 

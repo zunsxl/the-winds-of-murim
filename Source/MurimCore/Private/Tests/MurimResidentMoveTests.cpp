@@ -18,6 +18,7 @@ struct FTreads : IMurimResidentGround
 {
 	double RiserCm = 0.0;
 	double ShiftCm = 0.0; // Clear of an edge, along +X
+	double SlopeDeg = 0.0;
 
 	virtual double HeightAt(const FVector& At) const override
 	{
@@ -25,7 +26,7 @@ struct FTreads : IMurimResidentGround
 	}
 	virtual FMurimResidentGround SoleAt(const FVector& At, double, const FMurimResidentShoe&) const override
 	{
-		return {FVector(At.X + ShiftCm, At.Y, HeightAt(At)), 0.0};
+		return {FVector(At.X + ShiftCm, At.Y, HeightAt(At)), SlopeDeg};
 	}
 };
 
@@ -160,6 +161,87 @@ bool FMurimStepGaitTest::RunTest(const FString&)
 			TestTrue(Who + TEXT(": ends in the stance"), Riser > 0.0 || Walker.IsHome());
 		}
 	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLaneStepTest, "MurimCore.Residents.T_CORE_50_LaneSteps",
+                                 MurimResidentMoveTest::Flags)
+bool FMurimLaneStepTest::RunTest(const FString&)
+{
+	using namespace MurimResidentMoveTest;
+	for (double Hz : {20., 30., 60., 90., 120.})
+	{
+		FWalker Walker;
+		Walker.Input.bLane = true;
+		const double Dt = 1.0 / Hz;
+		Walker.Go(0.2, 0.0, 0.0, Dt);
+		const double Height = Walker.Model.GetBodyShiftCm().Z;
+		// The path height changes to the next tread under a pair of planted feet.
+		// Neither the soles nor the body should jump to it.
+		Walker.Input.BodyCm.Z += 18.0;
+		Walker.Model.Step(Walker.Input, Walker.Ground);
+		Walker.Watch();
+		const double Rise = Walker.Model.GetBodyShiftCm().Z + Walker.Input.BodyCm.Z - Height;
+		TestTrue(TEXT("A change of root height preserves support"), FMath::Abs(Rise) < 0.01);
+		Walker.Ground.RiserCm = 18.0;
+		Walker.Go(2.0, 84.0, 0.0, Dt);
+		Walker.Go(0.65, 0.0, 170.0, Dt);
+		Walker.Go(1.8, 84.0, 45.0, Dt);
+		Walker.Go(1.5, 0.0, 0.0, Dt);
+		TestTrue(*FString::Printf(TEXT("Continuous support through stair turn at %.0f Hz"), Hz),
+		         Walker.BothUp == 0 && !Walker.bBelow && Walker.SlideCm < 1.e-6 && Walker.TwistDeg < 1.e-6 &&
+		             Walker.Model.CountSteps() > 8 && Walker.Model.IsSettled());
+	}
+	// Join a swing that has already played ten percent while the other shoe was up.
+	FWalker Joining;
+	Joining.Input.bLane = true;
+	const double Dt = 1.0 / 120.0;
+	Joining.Phase = 0.64 - Dt;
+	const FVector Plant = Joining.Model.GetFoot(0).Print.PlaceCm;
+	Joining.Go(Dt, 76.0, 0.0, Dt);
+	const auto& Foot = Joining.Model.GetFoot(0);
+	TestTrue(TEXT("The first stride lifts from the actual plant"),
+	         !Foot.bPlanted && Foot.LiftCm < 0.1 && FVector::Dist(Plant, Foot.Print.PlaceCm) < 0.1);
+	Joining.Go(20 * Dt, 76.0, 0.0, Dt);
+	// A turn moves the prospective landing from a flat tread to a slope in mid-swing.
+	Joining.Input.Feet[0].DriftCm.X += 3.0;
+	Joining.Ground.SlopeDeg = 20.0;
+	double PeakDeg = 0;
+	for (int32 Index = 0; Index < 24; ++Index)
+	{
+		const double Last = Foot.SlopeDeg;
+		Joining.Go(Dt, 76.0, 0.0, Dt);
+		PeakDeg = FMath::Max(PeakDeg, FMath::Abs(Foot.SlopeDeg - Last));
+	}
+	TestTrue(TEXT("The sole turns onto the new slope over the remaining swing"),
+	         Foot.bPlanted && Foot.SlopeDeg == 20.0 && PeakDeg < 2.0);
+	// A ledge moves the foot back towards the planted shoe. Clearing that shoe
+	// then puts the landing on the lower stone, six centimetres below the first.
+	struct FLedge : FTreads
+	{
+		double HeightAt(const FVector& At) const override
+		{
+			return At.Y < 0.0 ? -6.0 : 0.0;
+		}
+	} Ledge;
+	Ledge.ShiftCm = -6.0;
+	FWalker Crossing;
+	Crossing.Input.bLane = Crossing.Input.bGait = true;
+	Crossing.Input.DeltaSec = Dt;
+	auto& Ask = Crossing.Input.Feet[0];
+	Ask.Landing.PlaceCm = FVector(16, 3, 0);
+	const auto& Sole = Crossing.Model.GetFoot(0);
+	double PeakCm = 0.0;
+	for (int32 Frame = 0; Frame <= 48; ++Frame)
+	{
+		const double Last = Sole.Print.PlaceCm.Z;
+		Ask.bPlanted = Frame == 48;
+		Ask.Swing01 = Frame / 48.0;
+		Crossing.Model.Step(Crossing.Input, Ledge);
+		PeakCm = FMath::Max(PeakCm, FMath::Abs(Sole.Print.PlaceCm.Z - Last));
+	}
+	TestTrue(TEXT("The shoe approaches the lower landing before contact"),
+	         Sole.bPlanted && Sole.Print.PlaceCm.Z == -6.0 && PeakCm < 1.0);
 	return !HasAnyErrors();
 }
 

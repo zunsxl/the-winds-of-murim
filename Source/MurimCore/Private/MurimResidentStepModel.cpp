@@ -102,8 +102,10 @@ void FMurimResidentStepModel::Seat(const FMurimResidentStepInput& Input, const I
 	}
 	bCourse = false;
 	CourseRate = 0.0;
-	LevelSpeed = 0.0;
+	LastBodyZCm = Input.BodyCm.Z;
+	LevelSpeedCmPerSec = 0.0;
 	DropCm = 0.0;
+	RecoveryCmPerSec = 0.0;
 	PullCm = FVector::ZeroVector;
 	LevelCm = 0.5 * (Feet[0].Pose.Print.PlaceCm.Z + Feet[1].Pose.Print.PlaceCm.Z) - Input.BodyCm.Z;
 	SettleBody(Input); // A stair may already have one foot lower than the other
@@ -144,7 +146,13 @@ FMurimResidentPrint FMurimResidentStepModel::RestingPlace(const FMurimResidentSt
                                                           double Sec) const
 {
 	const double Cm = Input.VelocityCmPerSec.Size2D() * Sec;
-	return PlaceAhead(Input, Input.Feet[Side].Now, Input.StopInCm >= 0.0 ? FMath::Min(Cm, Input.StopInCm) : Cm, Sec);
+	auto Out =
+	    PlaceAhead(Input, Input.Feet[Side].Now, Input.StopInCm >= 0.0 ? FMath::Min(Cm, Input.StopInCm) : Cm, Sec);
+	if (Sec > 0.0)
+	{
+		Out.PlaceCm += Input.SwayStepCm;
+	}
+	return Out;
 }
 
 FMurimResidentPrint FMurimResidentStepModel::LandingOf(const FMurimResidentStepInput& Input, int32 Side) const
@@ -195,13 +203,21 @@ FMurimResidentPrint FMurimResidentStepModel::PathAt(const FFoot& Foot, double Sh
 	const FVector Start = Foot.From.PlaceCm + Foot.CatchUpCm * Smoothstep01(Share01 / CatchUpShare);
 	FMurimResidentPrint Out;
 	Out.PlaceCm = Start + (Foot.To.PlaceCm - Start) * Way;
+	double Turn = Way;
+	if (!Foot.AroundCm.IsZero())
+	{
+		const double Arc = 4.0 * Way * (1.0 - Way);
+		Out.PlaceCm += Foot.AroundCm * Arc;
+		// Let the toe lead the ankle round a turn, before it passes the other shoe.
+		Turn += 0.16 * Arc;
+	}
 	Out.PlaceCm.Z = GroundLine(Foot.From.PlaceCm.Z, Foot.To.PlaceCm.Z, Share01);
-	Out.YawDeg = Foot.From.YawDeg + ShortestAngleDeltaDeg(Foot.From.YawDeg, Foot.To.YawDeg) * Way;
+	Out.YawDeg = Foot.From.YawDeg + ShortestAngleDeltaDeg(Foot.From.YawDeg, Foot.To.YawDeg) * Turn;
 	return Out;
 }
 
 /** The tread or sill that stands highest over the line of the swing decides how much more the foot has to lift. */
-void FMurimResidentStepModel::MeasureWay(const IMurimResidentGround& Ground, FFoot& Foot) const
+void FMurimResidentStepModel::MeasureWay(const IMurimResidentGround& Ground, FFoot& Foot, bool bLane) const
 {
 	double Most = 0.0;
 	const double Top = FMath::Max(Foot.From.PlaceCm.Z, Foot.To.PlaceCm.Z) + OverSillCm;
@@ -215,6 +231,23 @@ void FMurimResidentStepModel::MeasureWay(const IMurimResidentGround& Ground, FFo
 			// Nobody steps over what is higher than the tread they are going to. That is a wall beside the way.
 			const double Over = Height < Top ? Height + ClearanceCm - At.Z : 0.0;
 			Most = FMath::Max(Most, Over / Bump(Share) - StepLiftCm);
+		}
+	}
+	// A shoe starting against a riser needs room early. On the way down the heel
+	// must stay clear of the old tread until it has passed the edge.
+	const double Rise = Foot.To.PlaceCm.Z - Foot.From.PlaceCm.Z;
+	if (bLane && FMath::Abs(Rise) > ClearanceCm)
+	{
+		for (const double Part : {0.15, 0.28, 0.40})
+		{
+			const double Share = Rise > 0.0 ? Part : 1.0 - Part;
+			const FVector At = PathAt(Foot, Share).PlaceCm;
+			const double Edge = Ground.HeightAt(At + Way * (Rise > 0.0 ? 4.0 : -5.0));
+			if (Edge < Top)
+			{
+				const double Need = Edge - At.Z + ClearanceCm;
+				Most = FMath::Max(Most, Need / Bump(Share) - StepLiftCm);
+			}
 		}
 	}
 	Foot.ClearGoalCm = Clamp(Most, 0.0, MostClearCm);
@@ -231,16 +264,24 @@ void FMurimResidentStepModel::Aim(const FMurimResidentStepInput& Input, const IM
 	const FMurimResidentPrint Old = PathAt(Foot, Foot.Share01);
 	FMurimResidentPrint Goal = LandingOf(Input, Side);
 	Goal.PlaceCm += KeepApart(Input, Side, Goal);
-	const double Ahead = Goal.YawDeg + Shoes[Side].AheadDeg;
 	if (bFirst || FVector::Dist2D(Goal.PlaceCm, Foot.AskedCm) > SameGroundCm)
 	{
-		const FMurimResidentGround Below = Ground.SoleAt(Goal.PlaceCm, Ahead, Shoes[Side]);
+		const FMurimResidentGround Below = LandingOnGround(Input, Ground, Side, Goal);
 		Foot.AskedCm = Goal.PlaceCm;
 		Foot.GroundShiftCm = Below.PlaceCm - Goal.PlaceCm;
 		Foot.GroundShiftCm.Z = 0.0;
 		Foot.To = {Below.PlaceCm, Goal.YawDeg};
+		if (Input.bLane && !bFirst)
+		{
+			// A new tread can have a very different slope. Keep the current angle and
+			// absorb the difference through the rest of the swing, just as with yaw.
+			Foot.CarrySlopeDeg += (Foot.ToSlopeDeg - Below.SlopeDeg) * Smoothstep01(Foot.Share01);
+		}
 		Foot.ToSlopeDeg = Below.SlopeDeg;
-		MeasureWay(Ground, Foot);
+		if (!Input.bLane || !bFirst)
+		{
+			MeasureWay(Ground, Foot, Input.bLane);
+		}
 	}
 	else
 	{
@@ -267,25 +308,65 @@ void FMurimResidentStepModel::Lift(const FMurimResidentStepInput& Input, const I
 	Foot.FromSlopeDeg = Foot.Pose.SlopeDeg;
 	Foot.CarryCm = FVector::ZeroVector;
 	Foot.CarryYawDeg = 0.0;
+	Foot.CarrySlopeDeg = 0.0;
 	Foot.CatchUpCm = FVector::ZeroVector;
+	Foot.AroundCm = FVector::ZeroVector;
+	Foot.StepSize = 1.0;
 	Foot.Share01 = 0.0;
 	Foot.Pose.bPlanted = false;
 	// A swing met at its beginning started with the plant's end. The frame only noticed a little later.
-	Foot.LiftedAt01 = Ask.Swing01 < 0.12 ? 0.0 : Ask.Swing01;
+	const double Start = Input.bLane ? FMath::Min(0.12, Input.DeltaSec / 0.21) : 0.12;
+	Foot.LiftedAt01 = Ask.Swing01 < Start ? 0.0 : Ask.Swing01;
 	const double Far = Mode == EMode::Step ? Apart(RestingPlace(Input, Side, Input.StepSec), Foot.Pose.Print) : 0.0;
 	Foot.Seconds = Input.StepSec * Clamp(0.8 + Far / 100.0, 0.8, 1.25);
 	Aim(Input, Ground, Side, true);
-	Foot.ClearCm = Foot.ClearGoalCm;
+	if (Input.bLane && Mode == EMode::Step)
+	{
+		// A small adjustment on arrival needs only a little clearance.
+		const double Turn = FMath::Abs(ShortestAngleDeltaDeg(Foot.From.YawDeg, Foot.To.YawDeg));
+		Foot.StepSize = Clamp((Far + CmPerDeg * Turn) / 22.0, 0.25, 1.0);
+	}
 	Foot.Seconds *= 1.0 + FMath::Abs(Foot.To.PlaceCm.Z - Foot.From.PlaceCm.Z) / RiseCmPerStep;
 	if (Mode == EMode::Swing && Foot.LiftedAt01 == 0.0 && Ask.StrideCm > 0.0 && Input.StopInCm < 0.0)
 	{
 		// The usual lift lies one stride behind the landing.
 		FVector Behind = Foot.To.PlaceCm - Turned(FVector(Ask.StrideCm, 0.0, 0.0), CourseDeg) - Foot.From.PlaceCm;
 		Behind.Z = 0.0;
-		Foot.CatchUpCm = Behind.GetClampedToMaxSize(MostCatchUpCm);
+		Foot.CatchUpCm = Behind.GetClampedToMaxSize(Input.bLane ? 6.0 : MostCatchUpCm);
 	}
+	if (Input.bLane)
+	{
+		RoundShoe(Input, Side);
+		MeasureWay(Ground, Foot, true);
+	}
+	Foot.ClearCm = Foot.ClearGoalCm;
 	LastSide = Side;
 	++Steps;
+}
+
+/** Give the swing an arc around the planted shoe. Recheck after bringing the toe round
+ * so the clearance builds before the shoes pass one another, not all at once. */
+void FMurimResidentStepModel::RoundShoe(const FMurimResidentStepInput& Input, int32 Side)
+{
+	FFoot& Foot = Feet[Side];
+	const double Width = Shoes[0].RadiusCm + Shoes[1].RadiusCm;
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		FVector Around = FVector::ZeroVector;
+		for (const double T : {0.25, 0.35, 0.45, 0.55, 0.65, 0.75})
+		{
+			const FVector Clear = KeepApart(Input, Side, PathAt(Foot, T));
+			if (Clear.SizeSquared() > Around.SizeSquared())
+			{
+				Around = Clear;
+			}
+		}
+		if (Around.IsNearlyZero(0.25))
+		{
+			break;
+		}
+		Foot.AroundCm = (Foot.AroundCm + Around).GetClampedToMaxSize(1.4 * Width);
+	}
 }
 
 void FMurimResidentStepModel::Land(FFoot& Foot)
@@ -296,13 +377,35 @@ void FMurimResidentStepModel::Land(FFoot& Foot)
 	Foot.Pose.bPlanted = true;
 }
 
+FMurimResidentGround FMurimResidentStepModel::LandingOnGround(const FMurimResidentStepInput& Input,
+                                                              const IMurimResidentGround& Ground, int32 Side,
+                                                              const FMurimResidentPrint& Goal) const
+{
+	const double Ahead = Goal.YawDeg + Shoes[Side].AheadDeg;
+	auto Below = Ground.SoleAt(Goal.PlaceCm, Ahead, Shoes[Side]);
+	// Clearing the edge of a step can bring the shoes together. Resolve that now,
+	// while there's still time to reach a different tread without snapping on contact.
+	for (int32 Pass = 0; Input.bLane && Pass < 3; ++Pass)
+	{
+		const FVector Aside = KeepApart(Input, Side, {Below.PlaceCm, Goal.YawDeg});
+		if (Aside.IsNearlyZero(0.05))
+		{
+			break;
+		}
+		Below = Ground.SoleAt(Below.PlaceCm + Aside, Ahead, Shoes[Side]);
+	}
+	return Below;
+}
+
 void FMurimResidentStepModel::MoveFoot(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground,
                                        int32 Side)
 {
 	FFoot& Foot = Feet[Side];
 	const FMurimResidentFootAsk& Ask = Input.Feet[Side];
 	const double Before = Foot.Share01;
-	if (Foot.Mode == EMode::Swing && (Foot.bOfGait != Input.bGait || (Ask.bPlanted && Before < LatestLift)))
+	const bool bJoining = Input.bLane && Input.bGait && Foot.LiftedAt01 > 0.0;
+	if (Foot.Mode == EMode::Swing &&
+	    (Foot.bOfGait != Input.bGait || (Ask.bPlanted && Before < LatestLift && !bJoining)))
 	{
 		Foot.Mode = EMode::Step; // Another clip has taken over with this foot in the air
 		Foot.Seconds = Input.StepSec;
@@ -311,13 +414,19 @@ void FMurimResidentStepModel::MoveFoot(const FMurimResidentStepInput& Input, con
 	{
 		const double Now =
 		    Ask.bPlanted ? 1.0 : (Ask.Swing01 - Foot.LiftedAt01) / FMath::Max(0.05, 1.0 - Foot.LiftedAt01);
-		Foot.Share01 = Clamp(Now, Before, 1.0);
+		// Coming out of a turn, the same foot may still have been finishing its adjustment
+		// when the gait started. Give its first swing at least a short step's worth of time.
+		const double End = bJoining ? FMath::Min(1.0, Before + Input.DeltaSec / 0.21) : 1.0;
+		Foot.Share01 = Clamp(Now, Before, End);
 	}
 	else
 	{
 		Foot.Share01 = Clamp(Before + Input.DeltaSec / FMath::Max(0.05, Foot.Seconds), 0.0, 1.0);
 	}
-	Aim(Input, Ground, Side, false);
+	if (!(bJoining && Ask.bPlanted && Foot.Mode == EMode::Swing))
+	{
+		Aim(Input, Ground, Side, false);
+	}
 	if (Foot.Share01 >= 1.0)
 	{
 		Land(Foot);
@@ -327,12 +436,13 @@ void FMurimResidentStepModel::MoveFoot(const FMurimResidentStepInput& Input, con
 	const double Fade = (1.0 - Foot.Share01) / FMath::Max(1.0e-6, 1.0 - Before);
 	Foot.CarryCm *= Fade;
 	Foot.CarryYawDeg *= Fade;
+	Foot.CarrySlopeDeg *= Fade;
 	FMurimResidentPrint Next = PathAt(Foot, Foot.Share01);
 	Next.PlaceCm += Foot.CarryCm;
 	Next.YawDeg += Foot.CarryYawDeg;
 	Next.PlaceCm += KeepApart(Input, Side, Next);
 	Foot.Pose.Print = Next;
-	Foot.Pose.SlopeDeg = Lerp(Foot.FromSlopeDeg, Foot.ToSlopeDeg, Smoothstep01(Foot.Share01));
+	Foot.Pose.SlopeDeg = Lerp(Foot.FromSlopeDeg, Foot.ToSlopeDeg, Smoothstep01(Foot.Share01)) + Foot.CarrySlopeDeg;
 }
 
 /** Lift and pitch have the clip's own shape in a gait. Nothing jumps when one kind of step takes over from another. */
@@ -342,6 +452,8 @@ void FMurimResidentStepModel::FollowClip(const FMurimResidentStepInput& Input, c
 	FFoot& Foot = Feet[Side];
 	const FMurimResidentFootAsk& Ask = Input.Feet[Side];
 	const bool bWasFree = Foot.Mode == EMode::Free;
+	Foot.LastPitchDeg = Foot.Pose.PitchDeg;
+	Foot.Pose.Unloaded01 = Input.bLane && IsInAir(Side) ? Bump(Foot.Share01) : 0.0;
 	if (Ask.bFree || (bWasFree && !Ask.bPlanted && Ask.LeftSec > FreeSec))
 	{
 		Foot.Mode = EMode::Free;
@@ -358,23 +470,42 @@ void FMurimResidentStepModel::FollowClip(const FMurimResidentStepInput& Input, c
 		Land(Foot);
 	}
 	Foot.Pose.Weight = MoveTowards(Foot.Pose.Weight, 1.0, Input.DeltaSec / FreeSec);
+	LiftAndPitch(Input, Side);
+}
+
+void FMurimResidentStepModel::LiftAndPitch(const FMurimResidentStepInput& Input, int32 Side)
+{
+	FFoot& Foot = Feet[Side];
+	const FMurimResidentFootAsk& Ask = Input.Feet[Side];
 	double LiftCm = 0.0;
 	double PitchDeg = Ask.PitchDeg;
 	if (Foot.Mode == EMode::Swing)
 	{
-		LiftCm = Ask.LiftCm + Foot.ClearCm * Bump(Foot.Share01);
+		// A first stride joins part way through the clip. Raise the sole from where it actually stood.
+		const double Join = Input.bLane && Foot.LiftedAt01 > 0.0 ? Smoothstep01(Foot.Share01 / 0.45) : 1.0;
+		LiftCm = Ask.LiftCm * Join;
+		PitchDeg *= Join;
 	}
 	else if (Foot.Mode == EMode::Step)
 	{
-		LiftCm = (StepLiftCm + Foot.ClearCm) * Bump(Foot.Share01);
-		PitchDeg = StepPitch(Foot.Share01);
+		// Start and finish a correction from a flat, stationary sole.
+		const double T = Input.bLane ? Smoothstep01(Foot.Share01) : Foot.Share01;
+		LiftCm = StepLiftCm * Foot.StepSize * Bump(T);
+		PitchDeg = StepPitch(T) * Foot.StepSize;
 	}
 	else if (!Ask.bPlanted)
 	{
 		PitchDeg = 0.0; // The clip swings a foot that has to stay
 	}
+	if (IsInAir(Side))
+	{
+		// Broaden the top of the clearance arc without raising its peak.
+		const double Height = Bump(Foot.Share01);
+		const double Left = 1.0 - Height;
+		LiftCm += Foot.ClearCm * (Input.bLane ? 1.0 - Left * Left * Left : Height);
+	}
 	Foot.Pose.LiftCm = MoveTowards(Foot.Pose.LiftCm, LiftCm, LiftSpeed * Input.DeltaSec);
-	Foot.Pose.PitchDeg = MoveTowards(Foot.Pose.PitchDeg, PitchDeg, PitchSpeed * Input.DeltaSec);
+	Foot.Pose.PitchDeg = MoveTowards(Foot.Pose.PitchDeg, PitchDeg, (Input.bLane ? 260.0 : PitchSpeed) * Input.DeltaSec);
 	const double Loose = IsInAir(Side) ? ToesInAir01 * Clamp(4.0 * Foot.Share01, 0.0, 1.0) : 0.0;
 	Foot.Pose.ToesFree01 = MoveTowards(Foot.Pose.ToesFree01, Loose, 8.0 * Input.DeltaSec);
 }
@@ -452,7 +583,7 @@ double FMurimResidentStepModel::RoomFor(const FMurimResidentStepInput& Input, in
 	const FVector Hip =
 	    Input.BodyCm + Turned(Input.Feet[Side].HipCm, Input.BodyYawDeg) + PullCm + FVector(0.0, 0.0, LevelCm);
 	const FVector Way = Ankle - Hip;
-	const double Reach = StraightLeg * Shoe.LegCm;
+	const double Reach = (Input.bLane && Input.bGait ? 0.991 : StraightLeg) * Shoe.LegCm;
 	const double Wide = Way.Size2D();
 	const double Most = WideLeg * Reach;
 	Pull = Wide > Most ? FVector(Way.X, Way.Y, 0.0) * ((Wide - Most) / Wide) : FVector::ZeroVector;
@@ -463,6 +594,21 @@ double FMurimResidentStepModel::RoomFor(const FMurimResidentStepInput& Input, in
 /** The height that carries the body: between both feet as they change over, and mostly the standing one in between. */
 double FMurimResidentStepModel::LevelOf(const FMurimResidentStepInput& Input) const
 {
+	if (Input.bLane && Feet[0].Mode != EMode::Free && Feet[1].Mode != EMode::Free)
+	{
+		// Let the stance knee bend before the free leg runs out of reach on a descent.
+		// The lower support stays the same across both lift-off and touchdown.
+		const int32 Side = IsInAir(0) ? 0 : 1;
+		const double Tread = Feet[1 - Side].Pose.Print.PlaceCm.Z;
+		const FFoot& Moving = Feet[Side];
+		if (IsInAir(Side))
+		{
+			const double From = FMath::Min(Tread, Moving.From.PlaceCm.Z);
+			const double To = FMath::Min(Tread, Moving.To.PlaceCm.Z);
+			return Lerp(From, To, Smoothstep01(Moving.Share01 / 0.78));
+		}
+		return FMath::Min(Tread, Moving.Pose.Print.PlaceCm.Z);
+	}
 	double Height[2] = {};
 	double Share[2] = {0.5, 0.5};
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -478,13 +624,52 @@ double FMurimResidentStepModel::LevelOf(const FMurimResidentStepInput& Input) co
 	return (Height[0] * Share[0] + Height[1] * Share[1]) / (Share[0] + Share[1]);
 }
 
-void FMurimResidentStepModel::SettleBody(const FMurimResidentStepInput& Input)
+double FMurimResidentStepModel::LiftHeel(const FMurimResidentStepInput& Input, int32 Side)
+{
+	FFoot& Foot = Feet[Side];
+	FVector Lacks;
+	double Room = RoomFor(Input, Side, Foot.Pose.PitchDeg, Lacks);
+	// A leg that trails behind comes up on its toes before the body has to come down.
+	for (int32 Try = 0; Try < 6 && Room < -0.5 && Foot.Mode == EMode::Planted && Input.bGait; ++Try)
+	{
+		const double Limit = Input.bLane ? FMath::Min(38.0, Foot.LastPitchDeg + 220.0 * Input.DeltaSec) : 42.0;
+		if (Foot.Pose.PitchDeg >= Limit)
+		{
+			break;
+		}
+		Foot.Pose.PitchDeg = FMath::Min(Limit, FMath::Max(0.0, Foot.Pose.PitchDeg) + 4.0);
+		Room = RoomFor(Input, Side, Foot.Pose.PitchDeg, Lacks);
+	}
+	return Room;
+}
+
+void FMurimResidentStepModel::FollowTread(const FMurimResidentStepInput& Input)
 {
 	const double Ground = LevelOf(Input);
 	// The input climbs a riser within a few centimetres. The body follows the feet instead.
+	if (Input.bLane)
+	{
+		// Carry the previous support level into the new root frame before damping it.
+		LevelCm += LastBodyZCm - Input.BodyCm.Z;
+	}
+	LastBodyZCm = Input.BodyCm.Z;
 	const double Goal = Ground - Input.BodyCm.Z;
-	LevelCm = Goal + (LevelCm - Goal) * (1.0 - RationalDampAlpha(Input.DeltaSec, LevelSec));
+	if (!Input.bLane)
+	{
+		LevelCm = Goal + (LevelCm - Goal) * (1.0 - RationalDampAlpha(Input.DeltaSec, LevelSec));
+		return;
+	}
+	// A change of landing in mid-swing can move the predicted support to a
+	// different stair. Ease into that descent. A planted foot still limits reach.
+	const double Lag = Goal < LevelCm ? 0.055 : LevelSec;
+	const double Wanted = (Goal - LevelCm) / (Lag + Input.DeltaSec);
+	LevelSpeedCmPerSec = MoveTowards(LevelSpeedCmPerSec, Clamp(Wanted, -110.0, 90.0), 1800.0 * Input.DeltaSec);
+	LevelCm += LevelSpeedCmPerSec * Input.DeltaSec;
+}
 
+void FMurimResidentStepModel::SettleBody(const FMurimResidentStepInput& Input)
+{
+	FollowTread(Input);
 	// Whatever is no longer needed wears off, and whatever a standing leg needs applies at once.
 	const double Off = PullCm.Size2D();
 	PullCm *= Off > 0.0 ? FMath::Max(0.0, 1.0 - BodySpeed * Input.DeltaSec / Off) : 0.0;
@@ -497,20 +682,15 @@ void FMurimResidentStepModel::SettleBody(const FMurimResidentStepInput& Input)
 			PullCm += Lacks * LoadOn(Side);
 		}
 	}
-	double Drop = MoveTowards(DropCm, 0.0, BodySpeed * Input.DeltaSec);
+	// Let the supporting knee straighten gradually after the trailing toe comes off.
+	// Reversing from a full crouch to maximum rise on that frame gives the hips a kick.
+	const double Recovery = Input.bLane ? FMath::Min(BodySpeed, RecoveryCmPerSec + 900.0 * Input.DeltaSec) : BodySpeed;
+	double Drop = MoveTowards(DropCm, 0.0, Recovery * Input.DeltaSec);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		FFoot& Foot = Feet[Side];
-		FVector Lacks;
-		double Room = RoomFor(Input, Side, Foot.Pose.PitchDeg, Lacks);
-		// A leg that trails behind comes up on its toes before the body has to come down.
-		for (int32 Try = 0; Try < 6 && Room < -0.5 && Foot.Mode == EMode::Planted && Input.bGait; ++Try)
-		{
-			Foot.Pose.PitchDeg = FMath::Min(42.0, FMath::Max(0.0, Foot.Pose.PitchDeg) + 4.0);
-			Room = RoomFor(Input, Side, Foot.Pose.PitchDeg, Lacks);
-		}
-		Drop = FMath::Min(Drop, Room * LoadOn(Side));
+		Drop = FMath::Min(Drop, LiftHeel(Input, Side) * LoadOn(Side));
 	}
+	RecoveryCmPerSec = Input.DeltaSec > 0.0 ? FMath::Max(0.0, (Drop - DropCm) / Input.DeltaSec) : 0.0;
 	DropCm = Drop;
 	ShiftCm = PullCm + FVector(0.0, 0.0, LevelCm + DropCm);
 }
@@ -540,7 +720,8 @@ void FMurimResidentStepModel::Step(const FMurimResidentStepInput& Input, const I
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimResidentFootAsk& Ask = Input.Feet[Side];
-		const bool bOtherDown = Feet[1 - Side].Mode != EMode::Step || Feet[1 - Side].Share01 > 0.8;
+		const bool bOtherDown =
+		    Input.bLane ? !IsInAir(1 - Side) : Feet[1 - Side].Mode != EMode::Step || Feet[1 - Side].Share01 > 0.8;
 		if (Feet[Side].Mode == EMode::Planted && !Ask.bPlanted && !Ask.bFree && Ask.Swing01 < LatestLift && bOtherDown)
 		{
 			Lift(Input, Ground, Side, EMode::Swing);

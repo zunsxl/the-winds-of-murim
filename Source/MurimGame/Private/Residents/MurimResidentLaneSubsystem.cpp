@@ -1,4 +1,5 @@
 #include "Residents/MurimResidentLaneSubsystem.h"
+#include "MurimRng.h"
 #include "../Core/MurimStartupWorldGuard.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -14,6 +15,7 @@
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentMoveSubsystem.h"
+#include "Residents/MurimResidentPlayer.h"
 #include "Residents/MurimResidentNavigationSubsystem.h"
 #include "Residents/MurimResidentSubsystem.h"
 #include "Residents/MurimRoutineData.h"
@@ -135,27 +137,52 @@ FMurimMealReach AtTable(int32 Id)
 		// Reach over the mending and keep the brim above the bowls.
 		FMurimMealReach Reach{30, 18, -45, -20};
 		Reach.Bowl = FVector(-5.5, 2, 6);
+		Reach.Sticks = FVector(-0.25, 1.85, 3.05);
 		Reach.Arc = 14;
 		return Reach;
 	}
 	case 19:
 		return {30, 0, -40};
 	case 170:
-		return {39, -6, -40};
+	{
+		FMurimMealReach Reach{39, -6, -40};
+		Reach.Bowl = FVector(-6.2, 0, 4.5);
+		Reach.UnderBowlCm = 4.0;
+		return Reach;
+	}
 	case 173:
 	{
 		// Keep the left hand on the lap while sitting close to the apron.
 		FMurimMealReach Reach{17, -5, -45};
+		Reach.Bowl = FVector(-6, -1.6, 4.5);
 		Reach.RestLeft = FVector(-9.9, -6.8, 6);
+		Reach.UnderBowlCm = 4.1;
+		Reach.OverTable = FVector(-5, -4, 9); // Clear the near edge before sliding the palm under.
 		return Reach;
 	}
 	default:
 	{
 		check(Id == 174);
 		FMurimMealReach Reach{34, 0, -20};
-		Reach.Sticks = FVector(1.5, 0.5, 3);
+		Reach.Sticks = FVector(1.25, 1.2, 3.1);
+		Reach.UnderBowlCm = 2.5;
 		return Reach;
 	}
+	}
+}
+
+EMurimResidentFit Handwork(int32 Id)
+{
+	switch (Id)
+	{
+	case 19:
+		return EMurimResidentFit::Pot;
+	case 170:
+		return EMurimResidentFit::Silk;
+	case 174:
+		return EMurimResidentFit::Thread;
+	default:
+		return EMurimResidentFit::Ordinary;
 	}
 }
 
@@ -164,7 +191,6 @@ void SetUpGear(AMurimResidentActor& Person, const FFurniture& Home)
 	// A wall between camera and carrier should not interrupt the hands or the load.
 	Person.SetContinuousPose(true);
 	Person.PrepareThings();
-	Person.GetAnim()->FitMeal(AtTable(Home.Id));
 	Person.KeepThingAt(EMurimResidentThing::Bowl, FTransform(Home.Bowl));
 	// A slight tilt rests both handles and the wider part of the shafts on the wood.
 	Person.KeepThingAt(EMurimResidentThing::Chopsticks,
@@ -173,6 +199,15 @@ void SetUpGear(AMurimResidentActor& Person, const FFurniture& Home)
 	const FTransform Grip = Person.UnbindOf(TEXT("ik_hand_gun"));
 	Person.KeepThingAt(EMurimResidentThing::Broom, Station.Broom);
 	Person.GetAnim()->FitBroom(Grip.GetRotation(), Station.Forward, Station.Upper, Station.Lower);
+	Person.GetAnim()->FitHandwork(Handwork(Home.Id));
+	if (!Person.GetMoveFacts().bDoze)
+	{
+		// Brace on the near edge as the legs swing up, with room for the pad of the finger.
+		const FRotator Out(0, Home.BedYaw, 0);
+		const double Pad = Home.Id == 174 || Home.Id == 170 ? 1.7 : Home.Id == 173 ? 2.4 : 2.1;
+		const double Reach = Home.Id == 170 ? 39.0 : 23.0;
+		Person.GetAnim()->FitBed(Home.Bed + Out.RotateVector(FVector(30, Reach, Home.Quilt + Pad)));
+	}
 	if (Home.Id == 173 && Person.GetResident().Id == 1)
 	{
 		Person.GetAnim()->FitCrate(Grip);
@@ -201,6 +236,13 @@ void UMurimResidentLaneSubsystem::Reset()
 			Row.Person->SetActorLocationAndRotation(FVector(Start.FeetCm.X, Start.FeetCm.Y, Start.FeetCm.Z),
 			                                        FRotator(0, Start.YawDeg, 0));
 			Row.Person->SetContinuousPose(false);
+			if (auto* Anim = Row.Person->GetAnim())
+			{
+				Anim->SetLaneSeed({});
+				Anim->FitMeal({});
+				Anim->FitBed(FVector::ZeroVector);
+				Anim->FitHandwork(EMurimResidentFit::Ordinary);
+			}
 		}
 	}
 	Residents.Reset();
@@ -290,11 +332,10 @@ void UMurimResidentLaneSubsystem::RunStreet(FStreet& Street, const FMurimClockMo
 		Open(Street, Clock);
 		UE_LOG(LogMurimGame, Log, TEXT("[Lane] active=%d"), Street.Cast.CountResidents());
 	}
-	// The ink starts lifting on the first live frame. Release the menu hold before poses, even when
-	// the cast last ticked before the menu committed the jump.
+	// The first live frame can precede the next cast tick. Release poses and navigation together.
+	Street.Cast.ResumeAfterMenu();
 	if (bPlace && !Residents.IsEmpty())
 	{
-		Street.Cast.ResumeAfterPassTime();
 		if (Residents.ContainsByPredicate([](const FResident& Row)
 		                                  { return Row.Person.IsValid() && Row.Person->IsHeld(); }))
 		{
@@ -309,7 +350,7 @@ void UMurimResidentLaneSubsystem::RunStreet(FStreet& Street, const FMurimClockMo
 		}
 		if (bPlace || Clock.GetTotalTicks() >= Row.NextTick)
 		{
-			SetOrder(Row, Clock, Seed);
+			SetOrder(Street, Row, Clock, Seed);
 		}
 		Row.SecondsLeft = (double(Row.NextTick - Clock.GetTotalTicks()) - Clock.GetSubTickAlpha()) *
 		                  Clock.GetConfig().BaseTickSeconds;
@@ -468,13 +509,18 @@ void UMurimResidentLaneSubsystem::MakeBeds()
 	Linen = Covers;
 }
 
-void UMurimResidentLaneSubsystem::SetOrder(FResident& Row, const FMurimClockModel& Clock, uint64 Seed)
+void UMurimResidentLaneSubsystem::SetOrder(FStreet& Street, FResident& Row, const FMurimClockModel& Clock, uint64 Seed)
 {
 	const FMurimLaneOrder Next = MurimResidentLane::At(Seed, Row.Routine, Clock);
 	Row.NextTick = Clock.GetTotalTicks() + Next.TicksLeft;
 	// Do not get out of bed at midnight, or make a second trip when already bound for this job.
 	if (Next.Place != Row.Order.Place || Next.Task != Row.Order.Task)
 	{
+		if (!bPlace && Row.Stage == EStage::Walking && Next.Place != Row.Order.Place)
+		{
+			// Stop releases an unused door but finishes a committed crossing before turning back.
+			Street.Travel.Stop(Row.Person.Get());
+		}
 		Row.Stage = EStage::Leaving;
 		Row.Delay = 0.0;
 		Row.Batch = 0;
@@ -482,13 +528,14 @@ void UMurimResidentLaneSubsystem::SetOrder(FResident& Row, const FMurimClockMode
 		Row.bWarned = false;
 	}
 	Row.Order = Next;
+	Row.Person->GetAnim()->SetLaneSeed(Next.Seed);
 }
 
-void UMurimResidentLaneSubsystem::PlaceStreet(FStreet& Street)
+UMurimResidentLaneSubsystem::FMoving UMurimResidentLaneSubsystem::ReserveStops()
 {
 	// Settle a swap together. Nobody gives up a seat, a load or a way out until their new place is clear.
 	constexpr int32 Count = UE_ARRAY_COUNT(MurimEastTerrace::Homes);
-	TArray<FResident*, TInlineAllocator<Count>> Moving;
+	FMoving Moving;
 	for (FResident& Row : Residents)
 	{
 		if (Row.Person.IsValid())
@@ -524,6 +571,12 @@ void UMurimResidentLaneSubsystem::PlaceStreet(FStreet& Street)
 			    return false;
 		    });
 	}
+	return Moving;
+}
+
+void UMurimResidentLaneSubsystem::PlaceStreet(FStreet& Street)
+{
+	const FMoving Moving = ReserveStops();
 	for (FResident& Row : Residents)
 	{
 		auto* Person = Row.Person.Get();
@@ -574,6 +627,9 @@ void UMurimResidentLaneSubsystem::Settle(FStreet& Street, FResident& Row)
 	// A lying or seated loop must already have replaced the previous pose on the first uncovered frame.
 	if (Row.Stage == EStage::Doing)
 	{
+		// The local transition may have sampled a crouch to set down the load. Put both feet
+		// under the final seated or standing pose before the first uncovered frame.
+		Person.GetAnim()->PlantAtDestination();
 		Person.GetMesh()->TickAnimation(1.25f, false);
 		Person.GetMesh()->RefreshBoneTransforms();
 	}
@@ -658,6 +714,7 @@ void UMurimResidentLaneSubsystem::StepResident(FStreet& Street, FResident& Row, 
 		if (Street.Moves.FaceYaw(Person, Row.Goal().Yaw))
 		{
 			Row.Stage = EStage::Arranging;
+			Row.SettleSec = 0.0;
 		}
 		else
 		{
@@ -665,10 +722,7 @@ void UMurimResidentLaneSubsystem::StepResident(FStreet& Street, FResident& Row, 
 		}
 		break;
 	case EStage::Arranging:
-		if (!Street.Moves.IsOnTheMove(Person))
-		{
-			Arrive(Street, Row);
-		}
+		Arrange(Street, Row, DeltaSeconds);
 		break;
 	case EStage::Settling:
 		FinishSeat(Street, Row);
@@ -677,6 +731,24 @@ void UMurimResidentLaneSubsystem::StepResident(FStreet& Street, FResident& Row, 
 		Act(Street, Row);
 		break;
 	}
+}
+
+/** Let the last turning step land before bending down. Allow for an uneven sill
+ * where the feet may keep making small adjustments even after the walk is over. */
+void UMurimResidentLaneSubsystem::Arrange(FStreet& Street, FResident& Row, double DeltaSeconds)
+{
+	auto* Person = Row.Person.Get();
+	if (Street.Moves.IsOnTheMove(Person))
+	{
+		return;
+	}
+	const auto* Anim = Person->GetAnim();
+	if (!bPlace && Row.SettleSec < 0.45 && Anim->IsPosed() && !Anim->GetPlayer().GetSteps().IsSettled())
+	{
+		Row.SettleSec += DeltaSeconds;
+		return;
+	}
+	Arrive(Street, Row);
 }
 
 void UMurimResidentLaneSubsystem::FinishSeat(FStreet& Street, FResident& Row)
@@ -689,7 +761,8 @@ void UMurimResidentLaneSubsystem::FinishSeat(FStreet& Street, FResident& Row)
 		if (Move == EMove::Sit)
 		{
 			Person->GetAnim()->SetMealTurn(Homes[Row.House].MealTurn);
-			Row.Delay = 1.0; // Turn into reach before picking up the bowl.
+			// Finish turning before reaching. At a shared table, each diner takes a moment of their own.
+			Row.Delay = 1.0 + 0.85 * FMurimRng(Row.Order.Seed).NextDouble01();
 		}
 		Row.Stage = EStage::Doing;
 	}
@@ -773,6 +846,7 @@ void UMurimResidentLaneSubsystem::Arrive(FStreet& Street, FResident& Row)
 	{
 		const FFurniture& Home = Homes[Row.House];
 		const bool bBed = Task == ETask::Sleep;
+		Person->GetAnim()->FitMeal(bBed ? FMurimMealReach{} : AtTable(Home.Id));
 		const FTransform At(FRotator(0.0, Row.Goal().Yaw, 0.0), bBed ? Home.Bed : Home.Seat);
 		if (bBed ? Street.Moves.LieAt(Person, At, Home.Quilt, 50.0, Home.Footward)
 		         : Street.Moves.SitAt(Person, At, Home.SeatTop))
@@ -805,7 +879,7 @@ void UMurimResidentLaneSubsystem::Act(FStreet& Street, FResident& Row)
 	if (Row.bPlaying)
 	{
 		const auto& Body = Person->GetMoves();
-		const double Left = Batch.Cycles * Person->GetAnim()->GetLengthSec(Body.GetClip()) - Body.GetSeconds();
+		const double Left = Row.BatchSec - Body.GetSeconds();
 		if (Row.Order.Task == ETask::Eat || Row.Order.Task == ETask::Sweep)
 		{
 			const double Edge = FMath::Min3(Body.GetSeconds(), Left, Row.SecondsLeft);
@@ -820,11 +894,32 @@ void UMurimResidentLaneSubsystem::Act(FStreet& Street, FResident& Row)
 		}
 		return;
 	}
+	StartBatch(Street, Row, Batch.Cycles);
+}
+
+void UMurimResidentLaneSubsystem::StartBatch(FStreet& Street, FResident& Row, int32 Cycles)
+{
+	using namespace MurimEastTerrace;
+	AMurimResidentActor* Person = Row.Person.Get();
+	Person->GetAnim()->SetLaneSeed(FMurimRng(Row.Order.Seed ^ static_cast<uint64>(Row.Batch)).NextUInt64());
 	switch (Row.Order.Task)
 	{
 	case ETask::Work:
+	{
+		// Put down the work at the end of a gesture. Leave time to settle before setting off again.
+		const double Length = Person->GetAnim()->GetLengthSec(EMove::Work);
+		while (Cycles > 0 && Cycles * Length + 0.35 > Row.SecondsLeft)
+		{
+			--Cycles;
+		}
+		if (!Cycles)
+		{
+			Row.Batch = INDEX_NONE;
+			return;
+		}
 		Row.bPlaying = Street.Moves.Work(Person);
 		break;
+	}
 	case ETask::Sweep:
 		Row.bPlaying = Street.Moves.Sweep(Person);
 		break;
@@ -834,7 +929,11 @@ void UMurimResidentLaneSubsystem::Act(FStreet& Street, FResident& Row)
 	default:
 		break;
 	}
-	if (!Row.bPlaying)
+	if (Row.bPlaying)
+	{
+		Row.BatchSec = Cycles * Person->GetAnim()->GetLengthSec(Person->GetMoves().GetClip());
+	}
+	else
 	{
 		Retry(Row, TEXT("start activity"));
 	}

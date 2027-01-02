@@ -61,7 +61,9 @@ struct MURIMCORE_API FMurimResidentStepInput
 	double StopInCm = -1.0;  // Where the body comes to rest, or below 0 when that is not known
 	double StepSec = 0.30;   // For a step that no clip has
 	bool bGait = false;
-	FMurimResidentFootAsk Feet[2]; // Left, right
+	bool bLane = false;
+	FVector SwayStepCm = FVector::ZeroVector; // A step back from a leaf, independent of the route stop
+	FMurimResidentFootAsk Feet[2];            // Left, right
 };
 
 /** The ground below one sole. */
@@ -92,6 +94,7 @@ struct MURIMCORE_API FMurimResidentFootPose
 	double ToesFree01 = 0.0; // How far the toes follow a raised heel instead of lying flat
 	double Weight = 1.0;     // 0 leaves the foot to the clip
 	bool bPlanted = true;
+	double Unloaded01 = 0.0; // Allow the knee to keep a little bend while the shoe is up
 };
 
 /**
@@ -143,11 +146,15 @@ private:
 		FVector GroundShiftCm = FVector::ZeroVector;
 		FVector CarryCm = FVector::ZeroVector; // Wears off until the foot lands, so that a new goal never jerks it
 		FVector CatchUpCm = FVector::ZeroVector;
+		FVector AroundCm = FVector::ZeroVector;
 		double CarryYawDeg = 0.0;
+		double CarrySlopeDeg = 0.0;
 		double FromSlopeDeg = 0.0;
 		double ToSlopeDeg = 0.0;
 		double Share01 = 0.0;
 		double LiftedAt01 = 0.0;
+		double LastPitchDeg = 0.0;
+		double StepSize = 1.0;
 		double Seconds = 0.3;
 		double ClearGoalCm = 0.0;
 		double ClearCm = 0.0; // On top of the usual lift, for what lies on the way
@@ -166,9 +173,13 @@ private:
 	FMurimResidentPrint RestingPlace(const FMurimResidentStepInput& Input, int32 Side, double Sec) const;
 	void Lift(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground, int32 Side, EMode Mode);
 	void Aim(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground, int32 Side, bool bFirst);
-	void MeasureWay(const IMurimResidentGround& Ground, FFoot& Foot) const;
+	void MeasureWay(const IMurimResidentGround& Ground, FFoot& Foot, bool bLane) const;
 	void MoveFoot(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground, int32 Side);
 	void Land(FFoot& Foot);
+	void RoundShoe(const FMurimResidentStepInput& Input, int32 Side);
+	FMurimResidentGround LandingOnGround(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground,
+	                                     int32 Side, const FMurimResidentPrint& Goal) const;
+	void LiftAndPitch(const FMurimResidentStepInput& Input, int32 Side);
 	void FollowClip(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground, int32 Side);
 	void ChooseStep(const FMurimResidentStepInput& Input, const IMurimResidentGround& Ground);
 	double Urge(const FMurimResidentStepInput& Input, int32 Side) const;
@@ -177,6 +188,8 @@ private:
 	FMurimResidentPrint PathAt(const FFoot& Foot, double Share01) const;
 	double LoadOn(int32 Side) const;
 	double LevelOf(const FMurimResidentStepInput& Input) const;
+	double LiftHeel(const FMurimResidentStepInput& Input, int32 Side);
+	void FollowTread(const FMurimResidentStepInput& Input);
 	void SettleBody(const FMurimResidentStepInput& Input);
 	double RoomFor(const FMurimResidentStepInput& Input, int32 Side, double PitchDeg, FVector& Pull) const;
 
@@ -184,8 +197,10 @@ private:
 	FFoot Feet[2];
 	FVector ShiftCm = FVector::ZeroVector;
 	double LevelCm = 0.0; // Of the body over its input, smoothed over stairs
-	double LevelSpeed = 0.0;
+	double LastBodyZCm = 0.0;
+	double LevelSpeedCmPerSec = 0.0;
 	double DropCm = 0.0;
+	double RecoveryCmPerSec = 0.0;
 	FVector PullCm = FVector::ZeroVector;
 	double CourseDeg = 0.0;
 	double CourseRate = 0.0;

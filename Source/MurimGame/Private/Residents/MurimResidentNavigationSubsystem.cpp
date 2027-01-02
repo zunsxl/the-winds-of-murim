@@ -129,9 +129,19 @@ double TurnTowards(const AMurimResidentActor& Walker, const FVector& Heading, do
 }
 
 /** 1 straight ahead, 0 when the body first has to turn on the spot. */
-double PaceShare(double TurnDeg)
+double PaceShare(double TurnDeg, bool bLane)
 {
+	if (bLane)
+	{
+		return 1.0 - FMath::SmoothStep(12.0, StandTurnDeg, FMath::Abs(TurnDeg));
+	}
 	return 1.0 - FMath::Clamp((FMath::Abs(TurnDeg) - FreeTurnDeg) / (StandTurnDeg - FreeTurnDeg), 0.0, 1.0);
+}
+
+/** At a hairpin a point beyond the turn can be almost underfoot. Brake to the vertex and pivot there. */
+bool Pivots(const FVector& From, const FVector& To, const FVector& Next)
+{
+	return ((To - From).GetSafeNormal2D() | (Next - To).GetSafeNormal2D()) < -UE_DOUBLE_SQRT_2 * 0.5;
 }
 
 } // namespace MurimNavigation
@@ -248,6 +258,31 @@ bool UMurimResidentNavigationSubsystem::WalkTo(AMurimResidentActor* Walker, cons
 	return Point != INDEX_NONE && Request(*Walker, Point, Goal);
 }
 
+/** A stop can be just short of the last waypoint. Avoid overshooting it and turning twice
+ * in the space of a shoe. Keep the surveyed approach unless a fresh free join is clear. */
+bool UMurimResidentNavigationSubsystem::CanFinishDirectly(const FMurimFooting& Footing, const FVector& Start,
+                                                          const FWalk& Walk) const
+{
+	using namespace MurimNavigation;
+	if (!Walk.bLane || Walk.Legs.IsEmpty() || Walk.Legs.Last().Link == INDEX_NONE)
+	{
+		return false;
+	}
+	const FLeg& Last = Walk.Legs.Last();
+	const auto& Link = Footpaths.GetLinks()[Last.Link];
+	const FVector& Before = Walk.Legs.Num() > 1 ? Walk.Legs.Last(1).To : Start;
+	if (Link.bCartCrossing || !Link.DoorId.IsEmpty() || FVector::Dist2D(Last.To, Walk.Destination) > 35.0 ||
+	    !Pivots(Before, Last.To, Walk.Destination) || !Footpaths.AllowsWalk(Before, Walk.Destination))
+	{
+		return false;
+	}
+	const auto* Registry = GetWorld()->GetSubsystem<UMurimDoorRegistrySubsystem>();
+	return Registry &&
+	       !Registry->GetRegisteredDoors().ContainsByPredicate(
+	           [&](const AMurimDoorActor* Door) { return Door && MeetsDoor(Before, Walk.Destination, *Door); }) &&
+	       Footing.Measure(Before, Walk.Destination);
+}
+
 bool UMurimResidentNavigationSubsystem::Plan(const FMurimFooting& Footing, const FVector& Start, FWalk& Walk) const
 {
 	int32 From = FindJoin(Footing, Start, true);
@@ -273,9 +308,35 @@ bool UMurimResidentNavigationSubsystem::Plan(const FMurimFooting& Footing, const
 	}
 	if (!MurimNavigation::AtPoint(Walk.Destination, Footpaths.GetPoints()[From]))
 	{
+		if (CanFinishDirectly(Footing, Start, Walk))
+		{
+			Walk.Legs.Pop();
+		}
 		Walk.Legs.Add({Walk.Destination});
 	}
 	return true;
+}
+
+/** Two approaches can share one obstruction even when the landing is free. A retry from
+ * the other side must not send the walker back down the very same blocked detour. */
+void UMurimResidentNavigationSubsystem::RecheckBlocked(const FMurimFooting& Footing, const FWalk* Current,
+                                                       FWalk& NewWalk) const
+{
+	if (!NewWalk.bLane || !Current || Current->State != EMurimWalkState::Blocked ||
+	    !Current->Destination.Equals(NewWalk.Destination, 0.1))
+	{
+		return;
+	}
+	const auto& Points = Footpaths.GetPoints();
+	for (int32 Index : Current->Blocked)
+	{
+		const auto& Link = Footpaths.GetLinks()[Index];
+		// A door or cart needs the normal crossing protocol. A closed door alone would fail Measure.
+		if (Link.DoorId.IsEmpty() && !Link.bCartCrossing && !Footing.Measure(Points[Link.A], Points[Link.B]))
+		{
+			NewWalk.Blocked.Add(Index);
+		}
+	}
 }
 
 bool UMurimResidentNavigationSubsystem::Request(AMurimResidentActor& Walker, int32 Goal, const FVector& Destination)
@@ -286,11 +347,15 @@ bool UMurimResidentNavigationSubsystem::Request(AMurimResidentActor& Walker, int
 	const FVector Here = Bodies ? Bodies->ClearPlace(Walker) : Walker.GetActorLocation();
 	const FVector Start = bFinishCrossing ? Current->Legs[Current->Next].To : Here;
 	FWalk NewWalk;
+	const auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
+	NewWalk.bLane = Lane && Lane->CurrentOrder(Walker.GetPopulationId());
 	NewWalk.GoalPoint = Goal;
 	NewWalk.Destination = Destination;
 	NewWalk.StartCm = Start;
 	NewWalk.bSetOff = bFinishCrossing;
-	if (!Plan(FMurimFooting(Walker, Footpaths), Start, NewWalk))
+	const FMurimFooting Footing(Walker, Footpaths);
+	RecheckBlocked(Footing, Current, NewWalk);
+	if (!Plan(Footing, Start, NewWalk))
 	{
 		return false;
 	}
@@ -759,7 +824,7 @@ FVector UMurimResidentNavigationSubsystem::HeadingOf(const FVector& Feet, const 
 		const FVector To = Index == Walk.Next ? Walk.Target() : Walk.Legs[Index].To;
 		const double Length = FVector::Dist2D(From, To);
 		const bool bLast = Index + 1 == Walk.Legs.Num() || Walk.Passing.IsSet() || OpensLater(Walk.Legs[Index + 1]);
-		if (Length > Left || bLast)
+		if (Length > Left || bLast || (Walk.bLane && MurimNavigation::Pivots(From, To, Walk.Legs[Index + 1].To)))
 		{
 			const FVector Ahead = Length > Left ? From + (To - From) * (Left / Length) : To;
 			const FVector Way = (Ahead - Feet).GetSafeNormal2D();
@@ -801,7 +866,8 @@ double UMurimResidentNavigationSubsystem::SpeedAhead(const FWalk& Walk, double L
 	FVector To = Walk.Target();
 	for (int32 Index = Walk.Next + 1; Ahead < PlanAheadCm; ++Index)
 	{
-		if (Index >= Walk.Legs.Num() || Walk.Passing.IsSet() || Walk.bStopWhenClear || OpensLater(Walk.Legs[Index]))
+		if (Index >= Walk.Legs.Num() || Walk.Passing.IsSet() || Walk.bStopWhenClear || OpensLater(Walk.Legs[Index]) ||
+		    (Walk.bLane && Pivots(From, To, Walk.Legs[Index].To)))
 		{
 			OutStopCm = Ahead;
 			Allow(0.0);
@@ -810,7 +876,7 @@ double UMurimResidentNavigationSubsystem::SpeedAhead(const FWalk& Walk, double L
 		const FVector Next = Walk.Legs[Index].To;
 		const double Corner = FMath::FindDeltaAngleDegrees((To - From).Rotation().Yaw, (Next - To).Rotation().Yaw);
 		// The body has turned part of the way when it reaches the corner.
-		Allow(FMath::Max(CreepCmPerSec, PaceCmPerSec * PaceShare(0.6 * Corner)));
+		Allow(FMath::Max(CreepCmPerSec, PaceCmPerSec * PaceShare(0.6 * Corner, Walk.bLane)));
 		Ahead += FVector::Dist2D(To, Next);
 		From = To;
 		To = Next;
@@ -975,8 +1041,10 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 	const FVector Heading = HeadingAtDoor(Walker, Walk, bDoorAhead, bSideways);
 	FRotator Facing;
 	const double TurnLeft = TurnTowards(Walker, Heading, Seconds, Walk.YawSpeed, Facing);
-	const double Share = TurnsBack(Walker, Walk, TurnLeft, Seconds) ? 0.0 : PaceShare(TurnLeft);
-	const bool bFaces = FMath::Abs(TurnLeft) < (bSideways ? BundleFacesDeg : ReachTurnDeg);
+	const double Share = TurnsBack(Walker, Walk, TurnLeft, Seconds) ? 0.0 : PaceShare(TurnLeft, Walk.bLane);
+	// Finish the pivot before committing the front foot to the reach.
+	const double ReadyDeg = Walk.bLane ? 14.0 : ReachTurnDeg;
+	const bool bFaces = FMath::Abs(TurnLeft) < (bSideways ? BundleFacesDeg : ReadyDeg);
 	const bool bReaches = bFaces ? ReachesForDoor(Walker, Walk, Seconds) : bDoorAhead;
 	if (bReaches || (Share <= 0.0 && !Walk.bCrossing))
 	{
@@ -1016,39 +1084,88 @@ bool UMurimResidentNavigationSubsystem::IsOnStairs(const FWalk& Walk)
 	return FMath::Abs(Walk.Surface[Then].Z - Walk.Surface[Here].Z) > FMurimFooting::StepCm + 2.0;
 }
 
-/** As far along the measured run as this frame goes, with body and leaves checked on the way. */
+/** Begin a reserved passage or a crossing on a fresh frame. We can continue out of one
+ * after ReachWaypoint has released it, provided the next leg is an ordinary walk. */
+bool UMurimResidentNavigationSubsystem::JoinsNext(const FWalk& Walk) const
+{
+	if (!Walk.bLane || Walk.Passing.IsSet() || Walk.bStopWhenClear || !Walk.Legs.IsValidIndex(Walk.Next + 1))
+	{
+		return false;
+	}
+	const int32 Link = Walk.Legs[Walk.Next + 1].Link;
+	if (Link != INDEX_NONE &&
+	    (Footpaths.GetLinks()[Link].bCartCrossing || !Footpaths.GetLinks()[Link].DoorId.IsEmpty()))
+	{
+		return false;
+	}
+	return !MurimNavigation::Pivots(Walk.Surface[0], Walk.Target(), Walk.Legs[Walk.Next + 1].To);
+}
+
+/** Spend the frame's distance along the polyline. Each part has its own floor measurement
+ * and live sweep. Leave the last waypoint for TakeStep, once the gait has its distance. */
+bool UMurimResidentNavigationSubsystem::FollowSurface(AMurimResidentActor& Walker, FWalk& Walk,
+                                                      const FMurimFooting& Footing, const FRotator& Facing,
+                                                      double& Distance)
+{
+	const double Budget = Distance;
+	Distance = 0.0;
+	FVector Feet = Walker.GetActorLocation();
+	for (;;)
+	{
+		const double Length = FVector::Dist2D(Walk.Surface[0], Walk.Target());
+		const double Left = Length - Walk.DistanceCm;
+		const double Step = FMath::Min(Left, Budget - Distance);
+		const double End = Walk.DistanceCm + Step;
+		if (!SweepStep(Footing, Walk, End, Step == Left, Feet))
+		{
+			return false;
+		}
+		const int32 Link = Walk.Legs[Walk.Next].Link;
+		Walk.bCrossing = Walk.Door.IsValid() || (Link != INDEX_NONE && Footpaths.GetLinks()[Link].bCartCrossing);
+		Distance += Step;
+		Walk.DistanceCm = End;
+		Walker.SetActorLocationAndRotation(Feet, Facing);
+		if (Step < Left || Distance >= Budget || !JoinsNext(Walk))
+		{
+			return Step == Left;
+		}
+		ReachWaypoint(Walker, Walk);
+		if (!PrepareRun(Walker, Walk, Footing))
+		{
+			return false;
+		}
+	}
+}
+
+/** Apply acceleration and heading once, and advance the stride by the distance actually covered. */
 void UMurimResidentNavigationSubsystem::TakeStep(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing,
                                                  const FPace& Frame)
 {
 	using MurimNavigation::StairShare;
 	const double Seconds = Frame.Seconds;
-	const FLeg& Leg = Walk.Legs[Walk.Next];
 	const auto* Weather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>();
 	const bool bSnow = Weather && Weather->GetDisplayWeather() == EMurimWeatherState::Snow;
 	const double Length = FVector::Dist2D(Walk.Surface[0], Walk.Target());
 	const double Left = Length - Walk.DistanceCm;
-	const double Pace = Walker.GetPaceCmPerSec(bSnow) * (IsOnStairs(Walk) ? StairShare : 1.0);
+	const double PaceShare = IsOnStairs(Walk) ? StairShare : 1.0;
+	const double Pace = Walker.GetPaceCmPerSec(bSnow) * PaceShare;
 	double StopCm = -1.0;
 	const double Most = FMath::Min(SpeedAhead(Walk, Left, Pace, StopCm), Pace * Frame.Share);
 	const double Faster = Walk.SpeedCmPerSec + MurimNavigation::StartEase * Seconds;
 	Walk.SpeedCmPerSec = FMath::Max(MurimNavigation::CreepCmPerSec, FMath::Min(Faster, Most));
-	const double Distance = FMath::Min(Left, Walk.SpeedCmPerSec * Seconds);
-	FVector Feet = Walker.GetActorLocation();
-	const double End = Walk.DistanceCm + Distance;
-	if (!SweepStep(Footing, Walk, End, Distance == Left, Feet))
+	double Distance = Walk.SpeedCmPerSec * Seconds;
+	const bool bAtEnd = FollowSurface(Walker, Walk, Footing, Frame.Facing, Distance);
+	if (!bAtEnd && Distance <= 0.0)
 	{
 		Wait(Walker, Walk, Footing, Seconds);
 		return;
 	}
-	Walk.DistanceCm = End;
-	Walk.bCrossing = Walk.Door.IsValid() || (Leg.Link != INDEX_NONE && Footpaths.GetLinks()[Leg.Link].bCartCrossing);
-	Walker.SetActorLocationAndRotation(Feet, Frame.Facing);
-	Walker.SetWalkingSpeed(Distance / Seconds);
+	Walker.SetWalkingSpeed(Distance / Seconds, Walk.bLane ? PaceShare : 1.0);
 	Walker.SetWayAhead(StopCm < 0.0 ? -1.0 : FMath::Max(0.0, StopCm - Distance), Frame.TurnLeftDeg);
 	Walk.State = EMurimWalkState::Walking;
 	Walk.WaitSec = 0.0;
 	Walk.SinceShelterCm += Distance;
-	if (Distance == Left)
+	if (bAtEnd)
 	{
 		ReachWaypoint(Walker, Walk);
 	}

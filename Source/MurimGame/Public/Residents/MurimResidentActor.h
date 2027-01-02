@@ -140,7 +140,7 @@ public:
 	/** Ground covered by two steps. Zero if the resident has no usable walk. */
 	double GetWalkCycleCm() const;
 	/** After moving, give the pose the actual horizontal speed. Use zero on stopping or turning in place. */
-	void SetWalkingSpeed(double SpeedCmPerSec);
+	void SetWalkingSpeed(double SpeedCmPerSec, double StrideShare = 1.0);
 	/** The six workroom contacts fit only the stance. Restore them after both feet have settled. */
 	void SetSoleContact(UStaticMeshComponent& Contact);
 	void RefreshSoleContact();

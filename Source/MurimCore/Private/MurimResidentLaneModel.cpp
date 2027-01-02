@@ -154,3 +154,15 @@ MurimResidentLane::FBatch MurimResidentLane::Batch(const FMurimLaneOrder& Order,
 		return {};
 	}
 }
+
+MurimResidentLane::FStroke MurimResidentLane::Stroke(uint64 Seed, uint64 Cycle, double Share01)
+{
+	// Both the offset and its derivative vanish at the join. Each stroke still finishes on time,
+	// with no change of speed as the next one starts. The largest speed change is less than half.
+	FMurimRng Rng(Seed + Cycle);
+	const double Earlier = 0.20 * (Rng.NextDouble01() - 0.5);
+	const double Hold = 0.16 * (Rng.NextDouble01() - 0.5);
+	const double Arch = 4.0 * Share01 * (1.0 - Share01);
+	const double Phase = Share01 + Arch * Arch * (Earlier + Hold * (2.0 * Share01 - 1.0));
+	return {Phase, 8.0 * (Rng.NextDouble01() - 0.5) * Arch * Arch};
+}

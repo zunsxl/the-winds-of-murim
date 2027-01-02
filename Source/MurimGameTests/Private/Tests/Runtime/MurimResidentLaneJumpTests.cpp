@@ -3,8 +3,10 @@
 #include "Camera/MurimGhostCamera.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentLaneSubsystem.h"
 #include "Residents/MurimResidentMoveSubsystem.h"
+#include "Residents/MurimResidentPlayer.h"
 #include "Tests/Runtime/MurimResidentTestWalk.h"
 
 namespace MurimLaneJump
@@ -44,12 +46,12 @@ struct FStreet : MurimResidentTravel::FCityWalk
 		return true;
 	}
 
-	void Frames(int32 Count)
+	void Frames(int32 Count, float Seconds = 0.05f)
 	{
 		for (int32 I = 0; I < Count; ++I)
 		{
 			++GFrameCounter;
-			World->Tick(LEVELTICK_All, 0.05f);
+			World->Tick(LEVELTICK_All, Seconds);
 		}
 	}
 
@@ -347,6 +349,85 @@ void CheckOccupiedJunction(FAutomationTestBase& Test, FStreet& City)
 	Test.TestTrue(TEXT("Continues through the cleared landing"), City.WalkToShop(Test, 600));
 }
 
+void CheckTwoApproaches(FAutomationTestBase& Test, FStreet& City)
+{
+	// The stair landing is free. One body obstructs both links to it from the mender's porch.
+	City.At(3, 35500);
+	const FVector Original = City.Person->GetActorLocation();
+	const FVector Between(16220, -11776.15, 2447);
+	City.Person->SetActorLocation(Between);
+	const auto* Mender = City.Cast->FindResident(19);
+	double Distance = 0.0;
+	double Repeated = 0.0;
+	for (int32 Frame = 0; Frame < 750; ++Frame)
+	{
+		const FVector Before = Mender->GetActorLocation();
+		City.Frames(1);
+		const double Step = FVector::Dist2D(Before, Mender->GetActorLocation());
+		Distance += Step;
+		if (Frame >= 450)
+		{
+			Repeated += Step;
+		}
+	}
+	Test.TestTrue(*FString::Printf(TEXT("Waits after trying both approaches (%.1f cm total, %.1f cm repeated, at %s)"),
+	                               Distance, Repeated, *Mender->GetActorLocation().ToString()),
+	              Distance > 80 && Repeated < 1.0 && City.Person->GetActorLocation().Equals(Between, 0.1));
+	City.Person->SetActorLocation(Original);
+	City.Frames(1250);
+	Test.TestTrue(TEXT("Continues through the cleared approaches"), City.AtStop(19, EPlace::Visit, TEXT("ST-04a/8")));
+
+	// The same obstruction lasts almost until supper. Do not complete a 38 m journey to a stale stop.
+	City.At(3, 35500);
+	City.Person->SetActorLocation(Between);
+	City.Frames(2800);
+	City.Person->SetActorLocation(Original);
+	City.Frames(70);
+	Test.TestTrue(TEXT("Set off on the late visit"),
+	              City.Lane->CurrentOrder(19)->Place == EPlace::Visit &&
+	                  City.Travel->GetState(City.Cast->FindResident(19)) == EMurimWalkState::Walking);
+	const FVector Turn = Mender->GetActorLocation();
+	double Farthest = 0;
+	for (int32 Frame = 0; Frame < 850; ++Frame)
+	{
+		City.Frames(1);
+		Farthest = FMath::Max(Farthest, FVector::Dist2D(Turn, Mender->GetActorLocation()));
+	}
+	Test.TestTrue(*FString::Printf(TEXT("Turns for supper when the order changes (farthest %.1f cm)"), Farthest),
+	              Farthest < 1000 && City.Lane->CurrentOrder(19)->Place == EPlace::Table &&
+	                  City.Lane->IsAtAppointment(19));
+}
+
+void CheckResume(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(3, 13020);
+	auto* Carrier = City.Cast->FindResident(173);
+	const auto& Player = Carrier->GetAnim()->GetPlayer();
+	int32 Strides = 0;
+	for (int32 Frame = 0; Frame < 700 && Strides < 8; ++Frame)
+	{
+		City.Frames(1);
+		Strides = Player.GetSpeed() > 70 && Carrier->HasOwnLoad() ? Strides + 1 : 0;
+	}
+	Test.TestTrue(TEXT("Under way with the load"), Strides == 8);
+	for (const float Dt : {1.f / 120.f, 1.f / 20.f})
+	{
+		City.Mode->OpenPauseMenu();
+		City.Frames(2, Dt);
+		const FVector From = Carrier->GetActorLocation();
+		const double Phase = Player.GetGaitShare();
+		City.Frames(6, Dt);
+		Test.TestTrue(TEXT("Stride holds with the carrier"), From.Equals(Carrier->GetActorLocation(), 0.01) &&
+		                                                         Phase == Player.GetGaitShare() && Carrier->IsHeld());
+		City.Mode->ClosePauseMenu();
+		City.Frames(1, Dt);
+		const double Step = FVector::Dist2D(From, Carrier->GetActorLocation());
+		Test.TestTrue(
+		    *FString::Printf(TEXT("Stride and load resume with the first step (%.2f cm at %.0f Hz)"), Step, 1.0 / Dt),
+		    Step > 0 && Step < 141.0 * Dt && Phase != Player.GetGaitShare() && Carrier->HasOwnLoad());
+	}
+}
+
 void CheckCamera(FAutomationTestBase& Test, FStreet& City)
 {
 	City.At(3, 26750);
@@ -406,6 +487,8 @@ bool FMurimLaneJumpTest::RunTest(const FString&)
 	CheckBlockedCrossing(*this, City);
 	CheckPause(*this, City);
 	CheckOccupiedJunction(*this, City);
+	CheckTwoApproaches(*this, City);
+	CheckResume(*this, City);
 	CheckCamera(*this, City);
 	CheckTitle(*this, City);
 	return !HasAnyErrors();

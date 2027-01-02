@@ -51,4 +51,12 @@ struct MURIMCORE_API FBatch
 	double PauseSec = 0.0;
 };
 MURIMCORE_API FBatch Batch(const FMurimLaneOrder& Order, int32 Index);
+
+/** The timing and reach of one full effort and recovery. Neither can change a plant or the length of the job. */
+struct MURIMCORE_API FStroke
+{
+	double Phase01;
+	double TurnDeg;
+};
+MURIMCORE_API FStroke Stroke(uint64 Seed, uint64 Cycle, double Share01);
 } // namespace MurimResidentLane

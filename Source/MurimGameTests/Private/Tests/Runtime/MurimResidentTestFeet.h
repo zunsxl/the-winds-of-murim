@@ -52,6 +52,8 @@ struct FFeetWatch
 	double PopCm = 0.0;    // Most that a foot moves in one frame, at 60 a second
 	double KneeCm = 1.0e9; // How far the knee stays ahead of the line from hip to ankle
 	int32 Plants = 0;
+	int32 WalkingPlants[2] = {};
+	int32 Unsupported = 0;
 	int32 NoFoot = 0;
 	FVector WasAnkle[2];
 	bool bRan = false;
@@ -88,7 +90,7 @@ struct FFeetWatch
 	{
 		const FTransform& Component = Person.GetMesh()->GetComponentTransform();
 		const FVector Ground = Component.InverseTransformPosition(Asked.Print.PlaceCm);
-		const FVector Ahead = Component.InverseTransformVector(
+		const FVector Ahead = Component.InverseTransformVectorNoScale(
 		    FRotator(0.0, Asked.Print.YawDeg + Rig.GetShoe(Side).AheadDeg, 0.0).Vector());
 		const FQuat Back(FVector::ZAxisVector ^ Ahead, FMath::DegreesToRadians(Asked.SlopeDeg));
 		return FTransform(Back * Joint.GetRotation(), Ground + Back.RotateVector(Joint.GetLocation() - Ground));
@@ -98,6 +100,7 @@ struct FFeetWatch
 	{
 		const FTransform& Component = Person.GetMesh()->GetComponentTransform();
 		const FMurimResidentPlayer& Player = Person.GetAnim()->GetPlayer();
+		const bool bWalking = MurimResidentMoves::IsGait(Person.GetMoves().GetClip());
 		int32 Down = 0;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
@@ -105,13 +108,16 @@ struct FFeetWatch
 			const FTransform Foot = Level(Side, Asked, Bone(Side, FMurimResidentRig::Foot));
 			const FTransform Ball = Level(Side, Asked, Bone(Side, FMurimResidentRig::Ball));
 			const FMurimResidentSole Sole = Rig.ReadSole(Side, Foot, Ball);
-			const FVector Body(-Sole.Print.PlaceCm.Y, Sole.Print.PlaceCm.X, 0.0); // Back to the mesh's own axes
+			// The copied residents have different heights. Transform lift as well as the horizontal
+			// contact before comparing with the world-space tread.
+			const FVector Body(-Sole.Print.PlaceCm.Y, Sole.Print.PlaceCm.X, Sole.LiftCm);
 			const FVector World = Component.TransformPosition(Body);
 			const FQuat Turn = FRotator(0.0, Component.Rotator().Yaw + Sole.Print.YawDeg, 0.0).Quaternion();
 			const bool bPlanted = Asked.bPlanted && Asked.Weight >= 1.0;
 			Down += bPlanted ? 1 : 0;
 			if (bPlanted && bHeld[Side])
 			{
+				WalkingPlants[Side] += bWalking ? 1 : 0;
 				SlideCm = FMath::Max(SlideCm, FVector::Dist2D(World, Held[Side]));
 				TwistDeg = FMath::Max(TwistDeg, FMath::RadiansToDegrees(Turn.AngularDistance(Turned[Side])));
 			}
@@ -122,14 +128,12 @@ struct FFeetWatch
 				++Plants;
 			}
 			bHeld[Side] = bPlanted;
+			const double Gap = FMath::Abs(World.Z - Asked.Print.PlaceCm.Z);
 			if (bPlanted && FMath::Abs(Asked.LiftCm) < 0.01)
 			{
-				GapCm = FMath::Max(GapCm, FMath::Abs(Component.GetLocation().Z + Sole.LiftCm - Asked.Print.PlaceCm.Z));
+				GapCm = FMath::Max(GapCm, Gap);
 			}
-			const double Bad =
-			    bPlanted ? FMath::Max(FVector::Dist2D(World, Held[Side]),
-			                          FMath::Abs(Component.GetLocation().Z + Sole.LiftCm - Asked.Print.PlaceCm.Z))
-			             : 0.0;
+			const double Bad = bPlanted ? FMath::Max(FVector::Dist2D(World, Held[Side]), Gap) : 0.0;
 			if (Bad > WorstCm)
 			{
 				WorstCm = Bad;
@@ -153,6 +157,7 @@ struct FFeetWatch
 			WatchKnee(Side, Bone(Side, FMurimResidentRig::Foot), Sole, Asked);
 		}
 		NoFoot += Down == 0 ? 1 : 0;
+		Unsupported += bWalking && Down == 0 ? 1 : 0;
 		bRan = true;
 	}
 

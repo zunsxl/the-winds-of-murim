@@ -246,7 +246,7 @@ void UMurimResidentMoveSubsystem::LeanIn(const AMurimResidentActor& Person, FErr
 	{
 		Errand.LeanCm += More;
 		Errand.SwayCm += Ahead * More;
-		Person.GetAnim()->SetSway(Errand.SwayCm, 0.33 * Errand.ReachSec);
+		Person.GetAnim()->SetSway(Errand.SwayCm, Errand.StepInSec());
 	}
 }
 
@@ -305,9 +305,9 @@ void UMurimResidentMoveSubsystem::DrawBack(AMurimResidentActor& Person, FErrand&
 	const bool bStepBack = !Errand.PullBackCm.IsZero();
 	if (bStepBack)
 	{
-		Person.GetAnim()->SetStepSeconds(0.17);
+		Person.GetAnim()->SetStepSeconds(0.205);
 	}
-	Person.GetAnim()->SetSway(Errand.PullBackCm, bStepBack ? 0.26 : DoorBackSec);
+	Person.GetAnim()->SetSway(Errand.PullBackCm, bStepBack ? 0.36 : DoorBackSec);
 	Errand.SwayCm = Errand.PullBackCm;
 }
 
@@ -346,18 +346,29 @@ void UMurimResidentMoveSubsystem::StepHand(AMurimResidentActor& Person, FErrand&
 		DrawBack(Person, Errand);
 	}
 	const bool bHolds = Holds(Person, Errand, Palm, Turned, bMoves);
+	const double ReleaseSec = Errand.PullBackCm.IsZero() ? HandFadeSec : 0.19;
 	Errand.HandWeight = bHolds ? FMath::Min(1.0, Errand.HandWeight + DeltaSeconds / FMath::Max(0.05, Errand.ReachSec))
-	                           : FMath::Max(0.0, Errand.HandWeight - DeltaSeconds / HandFadeSec);
-	FMurimResidentReach Reach;
-	Reach.bLeft = Errand.bLeftHand;
+	                           : FMath::Max(0.0, Errand.HandWeight - DeltaSeconds / ReleaseSec);
 	// Let go before the elbow is carried round, then keep both feet clear until the leaf passes.
 	if (Errand.HandWeight <= 0.0 && Errand.ClearOfSwing(Turned, bMoves))
 	{
 		LeaveDoor(Person, Errand);
 	}
+	SetPalm(Person, Errand, Palm, Away, bHolds);
+}
+
+void UMurimResidentMoveSubsystem::SetPalm(AMurimResidentActor& Person, const FErrand& Errand, const FVector& Palm,
+                                          const FVector& Away, bool bHolds)
+{
+	FMurimResidentReach Reach;
+	Reach.bLeft = Errand.bLeftHand;
+	Reach.bLane = Errand.bLaneReach;
+	Reach.bPalmUp = Errand.bLaneReach && Person.GetMoves().GetMove() == EMurimResidentMove::DoorPush;
 	Reach.Weight = FMath::SmoothStep(0.0, 1.0, Errand.HandWeight);
 	Reach.Normal = Person.GetMesh()->GetComponentTransform().InverseTransformVectorNoScale(Away);
-	Reach.PalmCm = Person.GetMesh()->GetComponentTransform().InverseTransformPosition(Palm);
+	// As soon as the fingers uncurl, draw the cuff clear of the moving stile.
+	const double FreeCm = Errand.bLaneReach && !bHolds ? 7.0 * (1.0 - Reach.Weight) : 0.0;
+	Reach.PalmCm = Person.GetMesh()->GetComponentTransform().InverseTransformPosition(Palm + FreeCm * Away);
 	Person.GetAnim()->SetReach(Reach);
 }
 

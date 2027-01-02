@@ -85,4 +85,43 @@ bool FMurimLaneCalendarTest::RunTest(const FString&)
 	TestEqual(TEXT("Work does not repeat in a fixed rhythm"), BatchLengths.Num(), 3);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLaneRhythmTest, "MurimCore.Routine.T_CORE_54_LaneRhythm",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimLaneRhythmTest::RunTest(const FString&)
+{
+	using MurimResidentLane::Stroke;
+	constexpr double Dt = 1.0 / 512.0;
+	for (uint64 Seed : {0ULL, 1ULL, 20260101ULL})
+	{
+		TSet<int32> Midpoints;
+		TSet<int32> Turns;
+		for (uint64 Cycle = 0; Cycle < 64; ++Cycle)
+		{
+			auto Was = Stroke(Seed, Cycle, 0.0);
+			TestTrue(TEXT("Starts on the pose"), Was.Phase01 == 0.0 && Was.TurnDeg == 0.0);
+			for (int32 Frame = 1; Frame <= 512; ++Frame)
+			{
+				const auto Now = Stroke(Seed, Cycle, Frame * Dt);
+				const double Rate = (Now.Phase01 - Was.Phase01) / Dt;
+				const bool bJoin = Frame == 1 || Frame == 512;
+				if (!(Rate > 0.5 && Rate < 1.5) || FMath::Abs(Now.TurnDeg) > 4.0 ||
+				    (bJoin && (FMath::Abs(Rate - 1.0) > 0.01 || FMath::Abs(Now.TurnDeg - Was.TurnDeg) > 0.001)))
+				{
+					AddError(FString::Printf(TEXT("Stroke stalled or sped up at %d with rate %.3f"), Frame, Rate));
+					return false;
+				}
+				Was = Now;
+			}
+			TestTrue(TEXT("Finishes on the pose"), Was.Phase01 == 1.0 && Was.TurnDeg == 0.0);
+			const auto Mid = Stroke(Seed, Cycle, 0.5);
+			Midpoints.Add(FMath::RoundToInt32(Mid.Phase01 * 100));
+			Turns.Add(FMath::RoundToInt32(Mid.TurnDeg * 10));
+		}
+		TestTrue(TEXT("The same job varies in timing and reach"), Midpoints.Num() > 8 && Turns.Num() > 8);
+	}
+	return !HasAnyErrors();
+}
 #endif

@@ -1,6 +1,8 @@
 #include "Residents/MurimResidentPlayer.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
+#include "MurimResidentLaneModel.h"
+#include "Residents/MurimResidentAnimInstance.h"
 
 namespace
 {
@@ -13,6 +15,62 @@ constexpr double EdgeShare = 1.0e-6;
 constexpr double UsualTurnLeftDeg = 30.0;
 constexpr int32 MostLayers = 4;
 constexpr double MostLagSec = 0.12; // Between the rules and a pose that is made in every frame
+
+void BlendBedTurn(FMurimResidentPlayer::FOutcome& Body, EMurimResidentMove Move, double Share, double Weight)
+{
+	if (Move == EMurimResidentMove::GetUp)
+	{
+		// GetUp retraces the LieDown keys with a quicker turn in the middle (moves.py).
+		const double Ease = Share * Share * Share * (10.0 + Share * (6.0 * Share - 15.0));
+		Share = 1.0 - 0.35 * Ease - 0.65 * Share;
+	}
+	else if (Move != EMurimResidentMove::LieDown)
+	{
+		Share = Move == EMurimResidentMove::Sleep ? 1.0 : 0.0;
+	}
+	// Reach out before the near knee comes up. Jin has to clear the hem of her robe.
+	double Brace;
+	if (Body.Fit == EMurimResidentFit::Crate)
+	{
+		const double Release = FMath::SmoothStep(0.70, 0.86, Share);
+		Brace = FMath::SmoothStep(0.08, 0.22, Share) * (1.0 - Release);
+		// As the porter leans back the hand rolls from the fingertips onto the palm.
+		const double Roll =
+		    -0.45 * (1.0 - FMath::SmoothStep(0.21, 0.34, Share)) + 2.72 * FMath::SmoothStep(0.55, 0.69, Share);
+		// Arc four centimetres over the jacket on release.
+		Body.PalmLiftCm = FMath::Lerp(Body.PalmLiftCm, Brace * (Roll + 16.0 * Release), Weight);
+		Body.OnBolster = FMath::Lerp(Body.OnBolster, FMath::SmoothStep(0.76, 0.91, Share), Weight);
+	}
+	else if (Body.Fit == EMurimResidentFit::Silk)
+	{
+		Brace = FMath::SmoothStep(0.115, 0.24, Share) * (1.0 - FMath::SmoothStep(0.59, 0.80, Share));
+		// Arc six centimetres over the hem, then skim the folds at the waist.
+		const double Folds = FMath::SmoothStep(0.755, 0.834, Share) * (1.0 - FMath::SmoothStep(0.84, 0.92, Share));
+		Body.PalmLiftCm = FMath::Lerp(Body.PalmLiftCm, 24.0 * Brace * (1.0 - Brace) + 0.8 * Folds, Weight);
+		// The robe holds her legs up at the calves. Set the heels down after the knees unfold.
+		Body.LowerHeelsCm = FMath::Lerp(Body.LowerHeelsCm, 2.65 * FMath::SmoothStep(0.56, 0.75, Share), Weight);
+	}
+	else
+	{
+		Brace = FMath::SmoothStep(0.20, 0.38, Share) * (1.0 - FMath::SmoothStep(0.62, 0.81, Share));
+	}
+	Body.OnQuilt = FMath::Lerp(Body.OnQuilt, Brace, Weight);
+	// Draw each heel in until it passes the bed rail. The left leg leads onto
+	// these four beds by a twentieth of the turn, and follows on the way out.
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const double T = Share - Side * 0.05;
+		const double Draw = FMath::SmoothStep(0.12, 0.33, T) * (1.0 - FMath::SmoothStep(0.34, 0.55, T));
+		Body.Tuck[Side] = FMath::Lerp(Body.Tuck[Side], Draw, Weight);
+	}
+}
+
+// Turn the strand first one way and then the other as the left fingers test it.
+double TiltThread(double Share)
+{
+	return -13.0 * FMath::SmoothStep(0.04, 0.25, Share) + 30.0 * FMath::SmoothStep(0.25, 0.51, Share) -
+	       26.0 * FMath::SmoothStep(0.51, 0.76, Share) + 9.0 * FMath::SmoothStep(0.76, 0.96, Share);
+}
 
 double BlendFor(EMurimResidentMove From, EMurimResidentMove To)
 {
@@ -173,7 +231,7 @@ const FMurimResidentClip* FMurimResidentPlayer::Tracked(EMurimResidentMove Move)
 	return Clip;
 }
 
-/** The foot further back swings first, and the walk begins in the middle of the other one's plant. */
+/** The foot further back swings first. Start a little earlier in the plant to give that foot time to rise. */
 double FMurimResidentPlayer::PhaseToStart(const FMurimResidentClip& Gait) const
 {
 	const FVector Ahead = FRotator(0.0, WasYawDeg, 0.0).Vector();
@@ -181,8 +239,13 @@ double FMurimResidentPlayer::PhaseToStart(const FMurimResidentClip& Gait) const
 	const FMurimResidentFootPose& Right = Steps.GetFoot(1);
 	const bool bBothDown = Left.bPlanted == Right.bPlanted;
 	const bool bLeftSwings = bBothDown ? ((Left.Print.PlaceCm - Right.Print.PlaceCm) | Ahead) < 0.0 : !Left.bPlanted;
-	const FMurimResidentPlant& Stays = Gait.Spec.Plant[bLeftSwings ? 1 : 0][0];
-	return FMath::Fmod(0.5 * (Stays.From01 + Stays.To01), 1.0);
+	const int32 Side = bLeftSwings ? 1 : 0;
+	const FMurimResidentPlant& Stays = Gait.Spec.Plant[Side][0];
+	// After a turn the planted shoe can already be a long way behind the hips.
+	// Give it an earlier lift instead of stretching that leg to the end of a full step.
+	const double Behind = (WasFeetCm + SwayCm - Steps.GetFoot(Side).Print.PlaceCm) | Ahead;
+	const double Start = LaneSeed.IsSet() ? 0.43 + 0.2 * FMath::SmoothStep(5.0, 21.0, Behind) : 0.5;
+	return FMath::Fmod(FMath::Lerp(Stays.From01, Stays.To01, Start), 1.0);
 }
 
 void FMurimResidentPlayer::Play(EMurimResidentMove Move, double Sec)
@@ -202,11 +265,42 @@ void FMurimResidentPlayer::Play(EMurimResidentMove Move, double Sec)
 	Layer.Sec = Move == EMurimResidentMove::Idle && !Layers.IsEmpty() ? Layers[0].Sec : Sec;
 	Layer.Blend01 = Layers.IsEmpty() ? 1.0 : 0.0;
 	Layer.BlendSec = BlendFor(Before, Move);
+	if (LaneSeed.IsSet())
+	{
+		PrepareLaneLayer(Layer, Before);
+	}
 	if (Layers.Num() >= MostLayers)
 	{
 		Layers.RemoveAt(0);
 	}
 	Layers.Add(Layer);
+}
+
+void FMurimResidentPlayer::PrepareLaneLayer(FPlay& Layer, EMurimResidentMove Before) const
+{
+	using EMove = EMurimResidentMove;
+	const EMove Move = Layer.Move;
+	if (Move == EMove::Work || Move == EMove::Sweep || Move == EMove::Eat || Move == EMove::Sleep ||
+	    Move == EMove::SitBare || Move == EMove::Rest || Move == EMove::Idle)
+	{
+		Layer.Rhythm = LaneSeed;
+	}
+	if (!Layers.IsEmpty())
+	{
+		Layer.GripSec = Move == EMove::Eat ? MealGripSec : Move == EMove::Sweep ? BroomGripSec : 0.0;
+	}
+	if (Before == EMove::DoorPull || Before == EMove::DoorPush)
+	{
+		Layer.BlendSec = 0.30; // Let the shoulder finish bringing the arm in as the feet set off.
+	}
+}
+
+void FMurimResidentPlayer::SetHandoffTime(double SecondsFromEdge)
+{
+	if (!Layers.IsEmpty())
+	{
+		Layers.Last().EdgeSec = SecondsFromEdge;
+	}
 }
 
 void FMurimResidentPlayer::Reset()
@@ -219,6 +313,7 @@ void FMurimResidentPlayer::Reset()
 		Layers.AddDefaulted();
 	}
 	SpeedCm = 0.0;
+	WantedStride = Stride = 1.0;
 	SwayCm = SwayGoalCm = SwaySpeed = FVector::ZeroVector;
 	bSeat = true;
 }
@@ -269,26 +364,85 @@ bool FMurimResidentPlayer::IsStanding() const
 
 double FMurimResidentPlayer::ShareOf(const FPlay& Layer, const FMurimResidentClip& Clip) const
 {
+	if (Layer.Sample01 >= 0.0)
+	{
+		return Layer.Sample01;
+	}
 	const double Share = Clip.Spec.CycleCm > 0.0 ? Phase01 : (Clip.LengthSec > 0.0 ? Layer.Sec / Clip.LengthSec : 0.0);
+	if (LaneSeed.IsSet() && (Layer.Move == EMurimResidentMove::DoorPull || Layer.Move == EMurimResidentMove::DoorPush))
+	{
+		// Follow through as the leaf moves so the elbow can relax after release.
+		return Share + 0.10 * (FMath::SmoothStep(0.34, 0.60, Share) - FMath::SmoothStep(0.60, 1.0, Share));
+	}
 	const bool bRises = Layer.Move == EMurimResidentMove::PutOn;
-	if (!bWoodenCrate || (!bRises && Layer.Move != EMurimResidentMove::TakeOff))
+	if (!bRises && Layer.Move != EMurimResidentMove::TakeOff)
 	{
 		return Share;
 	}
-	// Spend eleven of the 80 frames of the low crouch guiding the crate past the hip instead. Keep
-	// the feet planted and the switch to the worn pack at 76%. The slowest part runs at half speed.
+	if (Outcome.Fit != EMurimResidentFit::Crate)
+	{
+		if (!LaneSeed.IsSet() ||
+		    Clip.Spec.Carry[static_cast<int32>(EMurimResidentCarrier::Back)] != EMurimResidentThing::None)
+		{
+			return Share;
+		}
+		// Settle a handheld tool into the fingers. Keep the authored instant of transfer
+		// and the timing at both ends, with a lower speed through the handover itself.
+		const double Cut = bRises ? Clip.Spec.Aside.To01 : Clip.Spec.Aside.From01;
+		const double Distance = Share - Cut;
+		const double Near = FMath::Max(0.0, 1.0 - FMath::Square(Distance / 0.16));
+		return Share - 0.42 * Distance * Near * Near;
+	}
+	// Ease through the crouch and give the weight time to round the hip. Match the authored
+	// timing again before the harness takes the load at 76%, in both directions.
 	const double Rise = bRises ? Share : 1.0 - Share;
 	const double Frame = Rise * 80.0;
 	const double Retimed =
-	    Rise + 11.0 / 80.0 * (FMath::SmoothStep(19.0, 23.0, Frame) - FMath::SmoothStep(23.0, 56.0, Frame));
+	    Rise + 10.0 / 80.0 * (FMath::SmoothStep(16.0, 25.0, Frame) - FMath::SmoothStep(25.0, 56.0, Frame));
 	return bRises ? Retimed : 1.0 - Retimed;
+}
+
+void FMurimResidentPlayer::FPlay::AdvanceCycle(double Length)
+{
+	Cycle += static_cast<uint64>(Sec / Length);
+	Sec = FMath::Fmod(Sec, Length);
+	if (!Rhythm.IsSet())
+	{
+		return;
+	}
+	const auto Stroke = MurimResidentLane::Stroke(Rhythm.GetValue(), Cycle, Sec / Length);
+	Sample01 = Stroke.Phase01;
+	if (Move == EMurimResidentMove::Work)
+	{
+		TurnDeg = Stroke.TurnDeg;
+	}
+	else if (GripSec > 0.0)
+	{
+		// While taking or putting things back, both hands have to go to a fixed point.
+		const double Free = FMath::SmoothStep(1.0, 1.5, EdgeSec);
+		TurnDeg = Stroke.TurnDeg * Free * (Move == EMurimResidentMove::Eat ? 0.5 : 1.0);
+	}
 }
 
 void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
 {
 	if (const FMurimResidentClip* Top = Clips.Find(GetMove()); Top && Top->Spec.CycleCm > 0.0)
 	{
-		Phase01 = FMath::Fmod(Phase01 + DeltaSec * SpeedCm / (Top->Spec.CycleCm * HeightScale), 1.0);
+		// On stairs shorten the stride with the pace so the trailing foot need not
+		// cross two risers to catch up. Ease both the phase and the predicted landing.
+		const double Cycle = Top->Spec.CycleCm * HeightScale;
+		// Take small steps during a tight walking turn. With a full stride the hips
+		// can turn over a slow plant until the legs are crossed for almost a second.
+		const double Turn = LaneSeed.IsSet() ? FMath::Abs(YawRate) / 145.0 : 0.0;
+		const double Around = Turn > 0.0 ? FMath::Clamp(SpeedCm / (Turn * Cycle), 0.22, 1.0) : 1.0;
+		Stride = FMath::FInterpConstantTo(Stride, FMath::Min(WantedStride, Around), DeltaSec,
+		                                  Around < WantedStride ? 5.0 : 2.4);
+		Stride = FMath::Max(Stride, FMath::Min(1.0, SpeedCm / (MostCyclesPerSec * Cycle)));
+		Phase01 = FMath::Fmod(Phase01 + DeltaSec * SpeedCm / (Cycle * Stride), 1.0);
+	}
+	else
+	{
+		Stride = 1.0;
 	}
 	for (int32 Index = 0; Index < Layers.Num(); ++Index)
 	{
@@ -296,11 +450,21 @@ void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
 		const double Length = LengthOf(Layer.Move);
 		Layer.Sec += Layer.bFresh ? 0.0 : DeltaSec;
 		Layer.bFresh = false;
-		Layer.Sec = MurimResidentMoves::IsLoop(Layer.Move) && Length > 0.0 ? FMath::Fmod(Layer.Sec, Length)
-		                                                                   : FMath::Min(Layer.Sec, Length);
-		Layer.Blend01 = FMath::Min(1.0, Layer.Blend01 + DeltaSec / Layer.BlendSec);
+		if (MurimResidentMoves::IsLoop(Layer.Move) && Length > 0.0)
+		{
+			Layer.AdvanceCycle(Length);
+		}
+		else
+		{
+			Layer.Sec = FMath::Min(Layer.Sec, Length);
+		}
+		Layer.Blend01 = Layer.GripSec > 0.0 ? FMath::Clamp(Layer.EdgeSec / Layer.GripSec, 0.0, 1.0)
+		                                    : FMath::Min(1.0, Layer.Blend01 + DeltaSec / Layer.BlendSec);
 	}
-	while (Layers.Num() > 1 && Layers.Last().Blend01 >= 1.0)
+	// Keep the empty-handed pose underneath while the hands are occupied. It comes back
+	// as they let go. The proxy need only sample it while the upper layer is fading.
+	const int32 Keep = !Layers.IsEmpty() && Layers.Last().GripSec > 0.0 ? 2 : 1;
+	while (Layers.Num() > Keep && Layers.Last().Blend01 >= 1.0)
 	{
 		Layers.RemoveAt(0);
 	}
@@ -342,8 +506,13 @@ void FMurimResidentPlayer::ReadBody(double DeltaSec, const FMurimResidentPlace& 
 	Out.BodyCm = Place.FeetCm + SwayCm;
 	Out.BodyYawDeg = Place.YawDeg;
 	Out.bGait = bGait;
+	Out.bLane = LaneSeed.IsSet();
 	Out.StepSec = Place.StepSec;
 	Out.StopInCm = Place.StopInCm;
+	if (Out.bLane && (GetMove() == EMurimResidentMove::DoorPull || GetMove() == EMurimResidentMove::DoorPush))
+	{
+		Out.SwayStepCm = SwayAfter(0.8 * Place.StepSec) - SwayCm;
+	}
 	if (DeltaSec > 0.0 && !bSeat)
 	{
 		FVector Way = (Place.FeetCm - WasFeetCm) / DeltaSec;
@@ -394,8 +563,9 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 		Ask.Rest.PlaceCm *= HeightScale;
 		Ask.Landing.PlaceCm *= HeightScale;
 		Ask.LiftCm *= HeightScale;
-		Ask.LeftCm *= HeightScale;
-		Ask.StrideCm *= HeightScale;
+		Ask.LeftCm *= HeightScale * Stride;
+		Ask.StrideCm *= HeightScale * Stride;
+		Ask.Landing.PlaceCm.X = FMath::Lerp(Ask.Rest.PlaceCm.X, Ask.Landing.PlaceCm.X, Stride);
 		if (Top->Spec.CycleCm > 0.0 && !Ask.bPlanted)
 		{
 			Ask.LeftSec = Ask.LeftCm / FMath::Max(20.0, SpeedCm);
@@ -413,21 +583,55 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 		Height += 0.5 * Ask.HipCm.Z; // SeatShare compares heights in the original clips
 		Ask.HipCm *= HeightScale;
 	}
-	const auto Move = GetMove();
-	if (Move == EMurimResidentMove::SitDownBare || Move == EMurimResidentMove::StandUpBare)
+	if (Outcome.AtStool > 0.0)
 	{
-		Outcome.AtStool = SeatShare(Height);
+		Outcome.AtStool *= SeatShare(Height);
 	}
 	SeatLiftNow = Place.SeatLiftCm == 0.0 ? 0.0 : Place.SeatLiftCm * SeatShare(Height);
 	Out.Feet[0].HipCm.Z += SeatLiftNow;
 	Out.Feet[1].HipCm.Z += SeatLiftNow;
 }
 
+bool FMurimResidentPlayer::WatchesHands() const
+{
+	const bool bCloseWork = Outcome.Fit == EMurimResidentFit::Pot || Outcome.Fit == EMurimResidentFit::Thread;
+	return bCloseWork && LaneSeed.IsSet() && GetMove() == EMurimResidentMove::Work;
+}
+
+void FMurimResidentPlayer::SampleHandover(EMurimResidentMove Move, const FMurimResidentClip& Clip, double Share)
+{
+	const bool bRising = Move == EMurimResidentMove::PutOn;
+	if (!bRising && Move != EMurimResidentMove::TakeOff)
+	{
+		return;
+	}
+	const double Rise = bRising ? Share : 1.0 - Share;
+	if (Outcome.Fit == EMurimResidentFit::Crate)
+	{
+		Outcome.PackPhase = Rise;
+		return;
+	}
+	const auto& Aside = Clip.Spec.Aside;
+	const double Cut = bRising ? Aside.To01 : 1.0 - Aside.From01;
+	const double LeftSec = (Cut - Rise) * Clip.LengthSec;
+	Outcome.HandOver = 1.0 - FMath::SmoothStep(0.06, 0.46, LeftSec);
+	Outcome.LookAhead = 1.0 - FMath::SmoothStep(0.0, 0.30, FMath::Min(Share, 1.0 - Share) * Clip.LengthSec);
+}
+
 void FMurimResidentPlayer::SampleLayers()
 {
 	Outcome.Layers.Reset();
 	Outcome.PackPhase = -1.0;
+	Outcome.HandOver = 0.0;
+	Outcome.LookAhead = 1.0;
+	Outcome.WorkTurnDeg = 0.0;
 	Outcome.AtStool = 0.0;
+	Outcome.OnQuilt = 0.0;
+	Outcome.PalmLiftCm = 0.0;
+	Outcome.LowerHeelsCm = 0.0;
+	Outcome.OnBolster = 0.0;
+	Outcome.ThreadTiltDeg = 0.0;
+	Outcome.Tuck[0] = Outcome.Tuck[1] = 0.0;
 	for (int32 Index = 0; Index < Layers.Num(); ++Index)
 	{
 		const FPlay& Layer = Layers[Index];
@@ -439,13 +643,24 @@ void FMurimResidentPlayer::SampleLayers()
 		const double Weight = Index == 0 ? 1.0 : FMath::SmoothStep(0.0, 1.0, Layer.Blend01);
 		const double Share = ShareOf(Layer, *Clip);
 		Outcome.Layers.Add({Clip->Sequence, Share * Clip->LengthSec, Weight});
-		// Only the seated layer has an empty hand on the lap. Fade that adjustment with the layer.
-		const double Sitting = Layer.Move == EMurimResidentMove::SitBare ? 1.0 : 0.0;
+		Outcome.WorkTurnDeg = FMath::Lerp(Outcome.WorkTurnDeg, Layer.TurnDeg, Weight);
+		// All three share the same hand on the lap at the join. Fade it with the hips and the meal layer.
+		const bool bLap = Layer.Move == EMurimResidentMove::SitBare || Layer.Move == EMurimResidentMove::SitDownBare ||
+		                  Layer.Move == EMurimResidentMove::StandUpBare;
+		const double Sitting = bLap ? 1.0 : 0.0;
 		Outcome.AtStool = FMath::Lerp(Outcome.AtStool, Sitting, Weight);
-		if (bWoodenCrate && Index == Layers.Num() - 1 &&
-		    (Layer.Move == EMurimResidentMove::PutOn || Layer.Move == EMurimResidentMove::TakeOff))
+		if (LaneSeed.IsSet())
 		{
-			Outcome.PackPhase = Layer.Move == EMurimResidentMove::PutOn ? Share : 1.0 - Share;
+			BlendBedTurn(Outcome, Layer.Move, Share, Weight);
+			if (Outcome.Fit == EMurimResidentFit::Thread)
+			{
+				const double Tilt = Layer.Move == EMurimResidentMove::Work ? TiltThread(Share) : 0.0;
+				Outcome.ThreadTiltDeg = FMath::Lerp(Outcome.ThreadTiltDeg, Tilt, Weight);
+			}
+			if (Index == Layers.Num() - 1)
+			{
+				SampleHandover(Layer.Move, *Clip, Share);
+			}
 		}
 	}
 }

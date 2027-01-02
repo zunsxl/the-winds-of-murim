@@ -366,8 +366,8 @@ bool UMurimResidentMoveSubsystem::SitAt(AMurimResidentActor* Person, const FTran
 	                          TopCm, EMurimResidentMove::Sit});
 }
 
-bool UMurimResidentMoveSubsystem::LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm,
-                                       double HullCm, double FootwardCm)
+bool UMurimResidentMoveSubsystem::LieAt(AMurimResidentActor* Person, const FTransform& Bed, double TopCm, double HullCm,
+                                        double FootwardCm)
 {
 	const double MaxTopCm = HullCm > 0.0 ? 65.0 : 60.0;
 	if (!CanAct(Person) || !Person->CanDo(EMurimResidentMove::Sleep) || !(TopCm >= 5.0 && TopCm <= MaxTopCm) ||
@@ -643,8 +643,7 @@ bool UMurimResidentMoveSubsystem::StandsSideways(const AMurimResidentActor& Pers
 bool UMurimResidentMoveSubsystem::TurnsAtDoor(const AMurimResidentActor& Person)
 {
 	const UMurimResidentAnimInstance* Anim = Person.GetAnim();
-	return Person.GetMoves().HoldsBundle() ||
-	       (Anim && MurimResidentErrands::OwnThing(Person, !Person.OpensWithLeft()));
+	return Person.GetMoves().HoldsBundle() || (Anim && MurimResidentErrands::OwnThing(Person, !Person.OpensWithLeft()));
 }
 
 TArray<FVector, TInlineAllocator<8>> UMurimResidentMoveSubsystem::WideCornersCm(const AMurimResidentActor& Person)
@@ -653,9 +652,7 @@ TArray<FVector, TInlineAllocator<8>> UMurimResidentMoveSubsystem::WideCornersCm(
 	{
 		return BundleCornersCm(Person);
 	}
-	return TurnsAtDoor(Person)
-	           ? OwnCornersCm(Person, !Person.OpensWithLeft())
-	           : TArray<FVector, TInlineAllocator<8>>();
+	return TurnsAtDoor(Person) ? OwnCornersCm(Person, !Person.OpensWithLeft()) : TArray<FVector, TInlineAllocator<8>>();
 }
 
 namespace MurimResidentErrands
@@ -666,7 +663,7 @@ struct FHandPlan
 	EMurimResidentMove Move = EMurimResidentMove::DoorPush;
 	bool bLeft = false;
 	double HandUpCm = 0.0;
-	double LeanCm = 0.0; // Room for more, once the step is made
+	double LeanCm = 0.0;  // Room for more, once the step is made
 	double TurnDeg = 0.0; // Of the body to its right
 	double ThingCm = 0.0; // How far a thing in the other hand then goes ahead of the body
 	double ReachCm = 0.0; // From the middle of the body to a leaf that the hand still gets to
@@ -709,10 +706,9 @@ double LacksCm(const AMurimResidentActor& Person, FHandPlan& Plan, const FLeafAh
 	const EMurimResidentMove Held = bBundle ? EMurimResidentMove::PickUp : EMurimResidentMove::Idle;
 	const double Turn = Plan.TurnDeg;
 	FVector Wrist(0.0, Leaf.AsideCm - SideCm, HandHeightCm - WristBelowCm);
-	const double Reach =
-	    Person.GetAnim()->GetReachCm(bSideways ? Held : Plan.Move, Plan.bLeft,
-	                                 bBundle ? 1.0 : (bSideways ? 0.0 : OnLeafShare), Wrist, Turn) +
-	    PalmAheadCm - SpareCm;
+	const double Reach = Person.GetAnim()->GetReachCm(bSideways ? Held : Plan.Move, Plan.bLeft,
+	                                                  bBundle ? 1.0 : (bSideways ? 0.0 : OnLeafShare), Wrist, Turn) +
+	                     PalmAheadCm - SpareCm;
 	Plan.HandUpCm = Wrist.Z + WristBelowCm;
 	if (Reach < 0.5 * UMurimResidentAnimInstance::OutOfReachCm)
 	{
@@ -726,7 +722,8 @@ double LacksCm(const AMurimResidentActor& Person, FHandPlan& Plan, const FLeafAh
 	// So does a smaller thing, as far as the hand still gets to the leaf.
 	Plan.ReachCm = FMath::Min(MostReachCm, Reach);
 	const double Nearest = Plan.ThingCm > 0.0 ? FMath::Min(Plan.ReachCm, Plan.ThingCm + ThingGapCm) : 0.0;
-	return FMath::Max(-MostStepBackCm, Leaf.OffCm - FMath::Clamp(Leaf.OffCm, Nearest, FMath::Max(Nearest, Plan.ReachCm)));
+	return FMath::Max(-MostStepBackCm,
+	                  Leaf.OffCm - FMath::Clamp(Leaf.OffCm, Nearest, FMath::Max(Nearest, Plan.ReachCm)));
 }
 } // namespace MurimResidentErrands
 
@@ -802,8 +799,7 @@ double UMurimResidentMoveSubsystem::DoorTurnDeg(AMurimResidentActor& Person, con
 	const FVector Feet = Person.GetActorLocation();
 	const double Left = FMath::Abs(FLeafAhead(Feet, Door, true).SideStepCm(true, true));
 	const double Right = FMath::Abs(FLeafAhead(Feet, Door, false).SideStepCm(false, true));
-	const bool bLeft =
-	    FMath::Abs(Left - Right) > ClearlyCm ? Left < Right : Person.OpensWithLeft();
+	const bool bLeft = FMath::Abs(Left - Right) > ClearlyCm ? Left < Right : Person.OpensWithLeft();
 	return bLeft ? BundleTurnDeg : -BundleTurnDeg;
 }
 
@@ -851,7 +847,7 @@ FVector BackFromPair(const AMurimResidentActor& Person, const AMurimDoorActor& D
 	{
 		const FVector Way = (Away + Across * Side).GetSafeNormal2D();
 		FVector To = Feet;
-		const double Cm = March(Footing, Way, 40.0, To);
+		const double Cm = March(Footing, Way, 33.0, To);
 		const double SideCm = FMath::Abs(Frame.InverseTransformPosition(To).X - Half);
 		const double Score = (To - Feet) | Away;
 		if (Score - SideCm * 0.5 > Best)
@@ -1018,6 +1014,8 @@ double UMurimResidentMoveSubsystem::StartReach(AMurimResidentActor* Person, AMur
 	Errand.LeanCm = 0.0;
 	Errand.bShort = false;
 	Errand.bAtDoor = true;
+	const auto* Lane = GetWorld()->GetSubsystem<UMurimResidentLaneSubsystem>();
+	Errand.bLaneReach = Lane && Lane->CurrentOrder(Person->GetPopulationId());
 	Errand.bLeftHand = Plan.bLeft;
 	Errand.TurnDeg = Plan.TurnDeg;
 	Errand.TurnedTo = Door;
@@ -1030,10 +1028,19 @@ double UMurimResidentMoveSubsystem::StartReach(AMurimResidentActor* Person, AMur
 	Errand.ReachSec = HandSec + Plan.StepCm.Size() / PaceFor(bSideways);
 	if (!bSideways)
 	{
-		Person->SkipTo(FMath::Max(0.0, OnLeafShare * Person->GetAnim()->GetLengthSec(Plan.Move) - Errand.ReachSec));
+		const double Contact = OnLeafShare * Person->GetAnim()->GetLengthSec(Plan.Move);
+		if (Errand.bLaneReach)
+		{
+			// Show the whole reach, including the weight shift before the arm comes up.
+			Errand.ReachSec = FMath::Max(Errand.ReachSec, Contact);
+		}
+		else
+		{
+			Person->SkipTo(FMath::Max(0.0, Contact - Errand.ReachSec));
+		}
 	}
 	Errand.SwayCm = Plan.StepCm;
-	Person->GetAnim()->SetSway(Errand.SwayCm, 0.33 * Errand.ReachSec);
+	Person->GetAnim()->SetSway(Errand.SwayCm, Errand.StepInSec());
 	Person->GetAnim()->SetStepSeconds(StepSecFor(*Person, bSideways));
 	return Errand.ReachSec;
 }

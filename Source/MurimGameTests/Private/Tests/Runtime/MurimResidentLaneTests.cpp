@@ -26,14 +26,19 @@ using ETask = EMurimLaneTask;
 using EPlace = EMurimLanePlace;
 constexpr int32 People[] = {17, 19, 170, 173, 174};
 
-TArray<FVector3f> Skin(USkeletalMeshComponent& Mesh)
+TArray<FVector3f> Skin(USkeletalMeshComponent& Mesh, TArray<FMatrix44f>& Joints)
 {
 	const auto& Lod = Mesh.GetSkeletalMeshAsset()->GetResourceForRendering()->LODRenderData[0];
-	TArray<FMatrix44f> Joints;
-	Mesh.CacheRefToLocalMatrices(Joints);
 	TArray<FVector3f> Points;
 	USkeletalMeshComponent::ComputeSkinnedPositions(&Mesh, Points, Joints, Lod, *Lod.GetSkinWeightVertexBuffer());
 	return Points;
+}
+
+TArray<FVector3f> Skin(USkeletalMeshComponent& Mesh)
+{
+	TArray<FMatrix44f> Joints;
+	Mesh.CacheRefToLocalMatrices(Joints);
+	return Skin(Mesh, Joints);
 }
 
 // Bed-local coordinates in cm, measured against the rendered linen. The grower sleeps sitting up.
@@ -163,6 +168,26 @@ FTransform TableOf(int32 Id)
 	}
 }
 
+/** The rim is 5–6 cm from the centre. Check both tapering shafts in bowl space every
+ * two thirds of a centimetre. The tips may dip into the rice inside that ring. */
+double RimClearance(const FTransform& Bowl, const FTransform& Sticks)
+{
+	const FTransform InBowl = Sticks.GetRelativeTransform(Bowl);
+	double Gap = MAX_dbl;
+	for (int32 Point = 0; Point <= 36; ++Point)
+	{
+		const double Y = -8.5 + Point * (24.0 / 36.0);
+		const double Spread =
+		    Y <= 4.7 ? FMath::Lerp(0.86, 0.72, (Y + 8.5) / 13.2) : FMath::Lerp(0.72, 0.50, (Y - 4.7) / 10.8);
+		for (const double Z : {-Spread, Spread})
+		{
+			const FVector V = InBowl.TransformPosition(FVector(0, Y, Z));
+			Gap = FMath::Min(Gap, FMath::Max(FMath::Abs(V.Size2D() - 5.5) - 0.5, FMath::Abs(V.Z) - 2.5));
+		}
+	}
+	return Gap - 0.73; // Shaft radius and half the sample spacing
+}
+
 /** Check pickup and return with the seated turn and the arms solved. Each table measures 82 by
  * 82.4 cm in plan. Include the space below the top to catch a knee against the apron. */
 struct FTableWatch
@@ -173,6 +198,7 @@ struct FTableWatch
 	double Clearance = MAX_dbl;
 	double BowlCm = 0.0;
 	double StickCm = 0.0;
+	double RimCm = MAX_dbl;
 	int32 Held = 0;
 	bool bReturned = false;
 
@@ -197,6 +223,7 @@ struct FTableWatch
 		const auto* Bowl = Person.GetThing(EMurimResidentThing::Bowl);
 		const auto* Sticks = Person.GetThing(EMurimResidentThing::Chopsticks);
 		const bool bLifted = FVector::Dist(Bowl->GetComponentLocation(), AtRest) > 0.25;
+		RimCm = FMath::Min(RimCm, RimClearance(Bowl->GetComponentTransform(), Sticks->GetComponentTransform()));
 		if (Held > 0 && !Bowl->GetAttachParent())
 		{
 			bReturned = true;
@@ -247,8 +274,10 @@ struct FTableWatch
 
 	void Check(FAutomationTestBase& Test) const
 	{
-		Test.AddInfo(FString::Printf(TEXT("Table %d clearance %.2f cm, %d samples, bowl %.2f cm, sticks %.2f cm"),
-		                             Person.GetPopulationId(), Clearance, Held, BowlCm, StickCm));
+		Test.AddInfo(
+		    FString::Printf(TEXT("Table %d clearance %.2f cm, %d samples, bowl %.2f cm, sticks %.2f cm, rim %.2f cm"),
+		                    Person.GetPopulationId(), Clearance, Held, BowlCm, StickCm, RimCm));
+		Test.TestTrue(TEXT("Both chopsticks clear the rim from pickup through the last bite and return"), RimCm > 0.0);
 		Test.TestTrue(TEXT("Reaches over the table"), Clearance > 0.0);
 		Test.TestTrue(TEXT("Held the bowl and chopsticks before returning them"),
 		              Held > 5 && bReturned && BowlCm < 8.0 && StickCm < 5.0);
@@ -345,32 +374,77 @@ void CheckSweeping(FAutomationTestBase& Test, MurimResidentTravel::FCityWalk& Ci
 	}
 }
 
-/** The carried crate and its ropes were cut from the clothed character. Pair vertices by bind pose
- * to check the last loose frame against the first skinned frame, including the front of the harness. */
-void CheckShouldering(FAutomationTestBase& Test, USkeletalMeshComponent& Mesh, const UStaticMesh& Load,
-                      const FTransform& LastLoose)
+struct FHandover
+{
+	int32 Matched;
+	int32 Count;
+	double Farthest;
+
+	bool Enough() const
+	{
+		return Count > 0 && Matched * 100 >= 99 * Count;
+	}
+};
+
+/** Match the loose prop to the same vertices of the clothed character on adjacent frames. */
+FHandover CompareGear(const USkeletalMeshComponent& Mesh, const UStaticMesh& Load, const FTransform& LooseAt,
+                      const FTransform& WornAt, TConstArrayView<FVector3f> Worn)
 {
 	TSet<FIntVector> Loose;
 	AddCut(Loose, Load);
 	const int32 Count = Loose.Num();
 	const auto& Lod = Mesh.GetSkeletalMeshAsset()->GetResourceForRendering()->LODRenderData[0];
 	const auto& Bind = Lod.StaticVertexBuffers.PositionVertexBuffer;
-	const auto Worn = Skin(Mesh);
 	double Farthest = 0;
 	for (int32 Index = 0; Index < Worn.Num(); ++Index)
 	{
 		const FVector3f Point = Bind.VertexPosition(Index);
 		if (Loose.Remove(BindKey(Point)))
 		{
-			const FVector Before = LastLoose.TransformPosition(FVector(Point));
-			const FVector After = Mesh.GetComponentTransform().TransformPosition(FVector(Worn[Index]));
-			Farthest = FMath::Max(Farthest, FVector::Dist(Before, After));
+			const FVector Box = LooseAt.TransformPosition(FVector(Point));
+			const FVector Harness = WornAt.TransformPosition(FVector(Worn[Index]));
+			Farthest = FMath::Max(Farthest, FVector::Dist(Box, Harness));
 		}
 	}
-	Test.AddInfo(FString::Printf(TEXT("Shouldering crate, %d of %d points matched, worst step %.2f cm"),
-	                             Count - Loose.Num(), Count, Farthest));
+	return {Count - Loose.Num(), Count, Farthest};
+}
+
+void CheckHarness(FAutomationTestBase& Test, const USkeletalMeshComponent& Mesh, const UStaticMesh& Load,
+                  const FTransform& LooseAt, const FTransform& WornAt, TConstArrayView<FVector3f> Worn)
+{
+	const auto Match = CompareGear(Mesh, Load, LooseAt, WornAt, Worn);
+	Test.AddInfo(FString::Printf(TEXT("Crate handover, %d of %d points matched, worst step %.2f cm"), Match.Matched,
+	                             Match.Count, Match.Farthest));
 	Test.TestTrue(TEXT("Crate and ropes meet the worn load"),
-	              Count > 3000 && Loose.Num() < Count / 100 && Farthest < 4);
+	              Match.Count > 3000 && Match.Count - Match.Matched < Match.Count / 100 && Match.Farthest < 4);
+}
+
+/** At breakfast the worn mesh goes away first. Compare the last worn frame with the first loose one. */
+void CheckLowering(FAutomationTestBase& Test, AMurimResidentActor& Porter, const UStaticMeshComponent& Pack, int32 Hz,
+                   TFunctionRef<void()> Frame)
+{
+	auto& Mesh = *Porter.GetMesh();
+	for (int32 Index = 0; Index < Hz * 45; ++Index)
+	{
+		const auto& Body = Porter.GetMoves();
+		if (Body.GetMove() == EMove::TakeOff && !Pack.IsVisible() &&
+		    Body.GetSeconds() > 0.20 * Porter.GetAnim()->GetLengthSec(EMove::TakeOff))
+		{
+			const FTransform WornAt = Mesh.GetComponentTransform();
+			const auto Worn = Skin(Mesh);
+			Frame();
+			if (Pack.IsVisible())
+			{
+				CheckHarness(Test, Mesh, *Pack.GetStaticMesh(), Pack.GetComponentTransform(), WornAt, Worn);
+				return;
+			}
+		}
+		else
+		{
+			Frame();
+		}
+	}
+	Test.AddError(TEXT("Missed the crate coming off at breakfast"));
 }
 
 bool VisiblePair(const AMurimDoorActor& Door)
@@ -405,11 +479,109 @@ struct FLoadWatch
 	double StepCm = 0;
 	bool bCrate = false;
 	double FingerGapCm = 0;
+	double RopeGapCm = 0;
+	double BoxAboveGripCm = -DBL_MAX;
 	int32 Grips = 0;
+	int32 Transfers = 0;
+	int32 LastGrip = INDEX_NONE;
+	int32 LastTransfer = INDEX_NONE;
+	int32 Gripped[2] = {};
+	int32 Guided[2] = {};
+	FTransform WornAt;
+	TArray<FMatrix44f> LastJoints;
+	int32 Changes = 0;
+	double ChangeCm = 0;
+	double ChangePerFrame = 0;
 
-	void Sample(const AMurimResidentActor& Person)
+	void WatchChange(const AMurimResidentActor& Person, const UStaticMeshComponent& Piece, double Dt)
+	{
+		auto& Mesh = *Person.GetMesh();
+		const bool bOff = Piece.IsVisible();
+		if (bOff && !LastJoints.IsEmpty())
+		{
+			const auto Match = CompareGear(Mesh, *Piece.GetStaticMesh(), Piece.GetComponentTransform(), WornAt,
+			                               Skin(Mesh, LastJoints));
+			RecordChange(Match, Dt);
+		}
+		else if (!bOff && bSeen)
+		{
+			RecordChange(CompareGear(Mesh, *Piece.GetStaticMesh(), Previous, Mesh.GetComponentTransform(), Skin(Mesh)),
+			             Dt);
+		}
+		LastJoints.Reset();
+		// Keep the previous bones only while lowering. Skin the full mesh once per transfer.
+		if (!bOff && Person.GetMoves().GetMove() == EMove::TakeOff)
+		{
+			WornAt = Mesh.GetComponentTransform();
+			Mesh.CacheRefToLocalMatrices(LastJoints);
+		}
+	}
+
+	void RecordChange(const FHandover& Match, double Dt)
+	{
+		Changes += Match.Enough() ? 1 : 0;
+		ChangeCm = FMath::Max(ChangeCm, Match.Farthest);
+		ChangePerFrame = FMath::Max(ChangePerFrame, Match.Farthest / (60.0 * Dt));
+	}
+
+	void GuideCrate(const AMurimResidentActor& Person, const UStaticMesh& Shape, const FTransform& At)
+	{
+		const auto& Body = Person.GetMoves();
+		const double Rise = Person.GetAnim()->GetPlayer().GetOutcome().PackPhase;
+		if (Rise < 0.28 || Rise > 0.73)
+		{
+			return;
+		}
+		const auto& Mesh = *Person.GetMesh();
+		const FVector Left =
+		    FMath::Lerp(Mesh.GetSocketLocation(TEXT("middle_01_l")), Mesh.GetSocketLocation(TEXT("middle_03_l")), 0.8);
+		// Use the mesh itself throughout. Only allow either hand once the rope slides to the knot.
+		const bool bHeaving = Rise <= 0.55;
+		const FVector Right =
+		    FMath::Lerp(Mesh.GetSocketLocation(TEXT("middle_01_r")), Mesh.GetSocketLocation(TEXT("middle_03_r")), 0.8);
+		double Gap = DBL_MAX;
+		const auto& Points = Shape.GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+		for (uint32 Index = 0; Index < Points.GetNumVertices(); ++Index)
+		{
+			const FVector Local(Points.VertexPosition(Index));
+			if (Local.Y > 12.0)
+			{
+				const FVector Rope = At.TransformPosition(Local);
+				Gap = FMath::Min(Gap, FVector::DistSquared(Left, Rope));
+				if (!bHeaving)
+				{
+					Gap = FMath::Min(Gap, FVector::DistSquared(Right, Rope));
+				}
+			}
+		}
+		const int32 Direction = Body.GetMove() == EMove::PutOn ? 0 : 1;
+		int32& Serial = bHeaving ? LastGrip : LastTransfer;
+		if (Serial != Body.GetSerial())
+		{
+			++(bHeaving ? Gripped : Guided)[Direction];
+			Serial = Body.GetSerial();
+		}
+		if (bHeaving)
+		{
+			const FVector Box = At.TransformPosition(FVector(0.0, -25.0, 121.5));
+			BoxAboveGripCm = FMath::Max(BoxAboveGripCm, Box.Z - Left.Z);
+			FingerGapCm = FMath::Max(FingerGapCm, FMath::Sqrt(Gap));
+			++Grips;
+		}
+		else
+		{
+			RopeGapCm = FMath::Max(RopeGapCm, FMath::Sqrt(Gap));
+			++Transfers;
+		}
+	}
+
+	void Sample(const AMurimResidentActor& Person, double Dt)
 	{
 		const auto* Piece = Person.GetThing(Thing);
+		if (Piece)
+		{
+			WatchChange(Person, *Piece, Dt);
+		}
 		if (!Piece || !Piece->IsVisible())
 		{
 			bSeen = false;
@@ -422,19 +594,7 @@ struct FLoadWatch
 		bCrate = Person.GetPopulationId() == 173 && Thing == EMurimResidentThing::Load;
 		if (bCrate && !bDown)
 		{
-			// Sample the loaded swing, after the reach and before the shoulders take the weight.
-			const auto& Body = Person.GetMoves();
-			const double Fraction = Body.GetSeconds() / Person.GetAnim()->GetLengthSec(Body.GetClip());
-			const double Rise = Body.GetMove() == EMove::PutOn ? Fraction : 1.0 - Fraction;
-			if (Rise > 0.3 && Rise < 0.49)
-			{
-				const auto* Mesh = Person.GetMesh();
-				const FVector Finger = FMath::Lerp(Mesh->GetSocketLocation(TEXT("middle_01_l")),
-				                                   Mesh->GetSocketLocation(TEXT("middle_03_l")), 0.8);
-				const FVector Loop = Now.TransformPosition(FVector(-10.45, 17.14, 133.73));
-				FingerGapCm = FMath::Max(FingerGapCm, FVector::Dist(Finger, Loop));
-				++Grips;
-			}
+			GuideCrate(Person, *Shape, Now);
 		}
 		if (bSeen)
 		{
@@ -463,11 +623,22 @@ struct FLoadWatch
 	void Check(FAutomationTestBase& Test, const FString& Who, int32 Drops) const
 	{
 		const FString Item = Who + TEXT(" ") + MurimResidentMoves::NameOf(Thing);
+		Test.AddInfo(FString::Printf(TEXT("%s %d worn mesh changes, largest %.2f cm (%.2f cm per 1/60 s)"), *Item,
+		                             Changes, ChangeCm, ChangePerFrame));
+		// A rigid basket or pack has a small fixed difference at the straps even as Dt tends to zero.
+		const bool bBack = Thing == EMurimResidentThing::Load;
+		Test.TestTrue(Item + TEXT(" stays in place as the worn mesh changes"),
+		              Changes == Lifts + Drops - 1 && (bBack ? ChangeCm < 6.0 : ChangePerFrame < 3.5));
 		if (bCrate)
 		{
-			Test.AddInfo(FString::Printf(TEXT("Crate rope, %d samples, largest grip gap %.2f cm"), Grips, FingerGapCm));
-			Test.TestTrue(Who + TEXT(" guides the crate by its rope"),
-			              Grips >= Lifts && FingerGapCm < 3.0 && StepCm < 10.0);
+			Test.AddInfo(FString::Printf(TEXT("Crate rope, %d grips, largest gap %.2f cm, box at least %.2f cm below, "
+			                                  "%d transfer samples, largest distance to strand %.2f cm"),
+			                             Grips, FingerGapCm, -BoxAboveGripCm, Transfers, RopeGapCm));
+			Test.TestTrue(Who + TEXT(" guides the crate by its rope"), Gripped[0] == Lifts && Gripped[1] == Drops - 1 &&
+			                                                               FingerGapCm < 2.0 && BoxAboveGripCm < 0.0 &&
+			                                                               StepCm < 10.0);
+			Test.TestTrue(Who + TEXT(" follows the rope as the shoulder takes the weight"),
+			              Guided[0] == Lifts && Guided[1] == Drops - 1 && RopeGapCm < 4.0);
 		}
 		Test.AddInfo(
 		    FString::Printf(TEXT("%s %d lifts, max %.2f cm at pickup, %.2f cm off floor, %.2f cm single frame"), *Item,
@@ -549,8 +720,194 @@ struct FSharedWatch
 	}
 };
 
+/** Every worker should use their hands, finish the last stroke and rest before starting again. */
+struct FWorkWatch
+{
+	FVector Start[2];
+	double Period = 0.0;
+	double Elapsed = 0.0;
+	double Excursion = 0.0;
+	double Pause = 0.0;
+	int32 Batches = 0;
+	int32 Incomplete = 0;
+	int32 Frozen = 0;
+	int32 NoRest = 0;
+	double CloseWorkSec = 0.0;
+	double WatchingSec = 0.0;
+	double LowestThread = 0.0;
+	double HighestThread = 0.0;
+	int32 FlatThread = 0;
+
+	void Sample(const AMurimResidentActor& Person, const FTransform& Left, const FTransform& Right, double Dt)
+	{
+		if (Person.GetMoves().GetMove() != EMove::Work)
+		{
+			if (Period > 0.0)
+			{
+				const int32 Cycles = FMath::RoundToInt32(Elapsed / Period);
+				Incomplete += Cycles < 1 || Cycles > 3 || FMath::Abs(Elapsed - Cycles * Period) > 0.051;
+				Frozen += Excursion < 3.0;
+				FlatThread += Person.GetLookId() == 174 && HighestThread - LowestThread < 9.0;
+				++Batches;
+				Period = 0.0;
+			}
+			Pause += Dt;
+			return;
+		}
+		if (Period == 0.0)
+		{
+			NoRest += Batches > 0 && Pause < 2.9;
+			Pause = 0.0;
+			Period = Person.GetAnim()->GetLengthSec(EMove::Work);
+			Excursion = 0.0;
+			Start[0] = Left.GetLocation();
+			Start[1] = Right.GetLocation();
+			LowestThread = HighestThread = Start[0].Z - Start[1].Z;
+		}
+		Elapsed = Person.GetMoves().GetSeconds();
+		if (Person.GetLookId() == 174)
+		{
+			const double Tilt = Left.GetLocation().Z - Right.GetLocation().Z;
+			LowestThread = FMath::Min(LowestThread, Tilt);
+			HighestThread = FMath::Max(HighestThread, Tilt);
+		}
+		if (Person.GetLookId() == 19 || Person.GetLookId() == 174)
+		{
+			CloseWorkSec += Dt;
+			const auto& Gaze = Person.GetAnim()->GetGaze();
+			if (Gaze.bFollowsTarget && Gaze.HeadPitchDeg < -3.0)
+			{
+				WatchingSec += Dt;
+			}
+		}
+		Excursion = FMath::Max3(Excursion, FVector::Dist(Left.GetLocation(), Start[0]),
+		                        FVector::Dist(Right.GetLocation(), Start[1]));
+	}
+
+	void Check(FAutomationTestBase& Test, const FString& Who) const
+	{
+		Test.TestTrue(FString::Printf(TEXT("%s finished %d work batches, %d cut short, %d still, %d without rest"),
+		                              *Who, Batches, Incomplete, Frozen, NoRest),
+		              Batches > 0 && Incomplete == 0 && Frozen == 0 && NoRest == 0);
+		Test.AddInfo(FString::Printf(TEXT("%s completed %d work batches, watched handwork %.1f of %.1f s"), *Who,
+		                             Batches, WatchingSec, CloseWorkSec));
+		Test.TestTrue(Who + TEXT(" attends to the pot or thread"), WatchingSec >= 0.75 * CloseWorkSec);
+		Test.TestEqual(Who + TEXT(" work batches without tipping the thread"), FlatThread, 0);
+	}
+};
+
+/** A hand should stay planted while both feet are up, in both directions across the bed edge.
+ * The finger joint sits about two centimetres above the linen, 62 cm above the floor. */
+struct FBedWatch
+{
+	FVector Finger = FVector::ZeroVector;
+	double Held = 0.0;
+	double Longest = 0.0;
+	int32 Braced = 0;
+	int32 Turns = 0;
+	bool bTurning = false;
+
+	void Sample(const AMurimResidentActor& Person, double LowerAnkle, double Dt)
+	{
+		const EMove Move = Person.GetMoves().GetMove();
+		if (Move != EMove::GetUp && Move != EMove::LieDown)
+		{
+			if (bTurning)
+			{
+				Braced += Longest >= 0.45;
+				++Turns;
+				bTurning = false;
+				Held = Longest = 0.0;
+			}
+			return;
+		}
+		const FVector Tip = Person.GetMesh()->GetSocketLocation(TEXT("middle_03_r"));
+		const double Floor = Person.GetActorLocation().Z;
+		const bool bOverPad = LowerAnkle > Floor + 40 && FMath::Abs(Tip.Z - Floor - 64.5) < 2.5;
+		Held = bTurning && bOverPad && FVector::Dist(Tip, Finger) < 2.0 * Dt ? Held + Dt : 0.0;
+		Longest = FMath::Max(Longest, Held);
+		Finger = Tip;
+		bTurning = true;
+	}
+};
+
+/** Watch the evaluated skeleton between clock ticks. A continuous root path alone can hide an
+ * elbow flip, a one-frame change to idle at a waypoint or a hand jumping across the table. */
+struct FPoseWatch
+{
+	static constexpr int32 Count = 10;
+	FTransform Before[Count];
+	FWorkWatch Work;
+	FBedWatch Bed;
+	bool bSeen = false;
+	bool bWalked = false;
+	double OffSec = 0.0;
+	int32 Hitches = 0;
+	double Torso = 0.0;
+	double Head = 0.0;
+	double Arm = 0.0;
+	double ArmStep = 0.0;
+	double Wrist = 0.0;
+	double Ankle = 0.0;
+	double Knee = 0.0;
+
+	void Sample(const AMurimResidentActor& Person, double Dt)
+	{
+		const bool bGait = MurimResidentMoves::IsGait(Person.GetMoves().GetClip());
+		Hitches += bGait && bWalked && OffSec > 0.0 && OffSec < 0.15;
+		bWalked |= bGait;
+		OffSec = bGait ? 0.0 : OffSec + Dt;
+		static const FName Joints[Count] = {TEXT("pelvis"),     TEXT("head"),       TEXT("hand_l"), TEXT("hand_r"),
+		                                    TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("foot_l"), TEXT("foot_r"),
+		                                    TEXT("calf_l"),     TEXT("calf_r")};
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const FTransform Now = Person.GetMesh()->GetSocketTransform(Joints[Index]);
+			if (bSeen)
+			{
+				const FTransform& Was = Before[Index];
+				const double Scale = 1.0 / (60.0 * Dt);
+				double& Peak = Index < 2 ? Torso : Index < 6 ? Arm : Index < 8 ? Ankle : Knee;
+				const double Step = FVector::Dist(Was.GetLocation(), Now.GetLocation());
+				Peak = FMath::Max(Peak, Step * Scale);
+				if (Index >= 2 && Index < 6)
+				{
+					ArmStep = FMath::Max(ArmStep, Step);
+				}
+				if (Index >= 1 && Index <= 3)
+				{
+					const double Turn = Was.GetRotation().AngularDistance(Now.GetRotation());
+					double& Angle = Index == 1 ? Head : Wrist;
+					Angle = FMath::Max(Angle, FMath::RadiansToDegrees(Turn) * Scale);
+				}
+			}
+			Before[Index] = Now;
+		}
+		Work.Sample(Person, Before[2], Before[3], Dt);
+		Bed.Sample(Person, FMath::Min(Before[6].GetLocation().Z, Before[7].GetLocation().Z), Dt);
+		bSeen = true;
+	}
+
+	void Check(FAutomationTestBase& Test, const FString& Who) const
+	{
+		Test.AddInfo(FString::Printf(
+		    TEXT("%s per 1/60 s, torso %.2f cm, head %.2f deg, arm %.2f cm, wrist %.2f deg, ankle %.2f cm, "
+		         "knee %.2f cm, worst arm step %.2f cm, %d short stops"),
+		    *Who, Torso, Head, Arm, Wrist, Ankle, Knee, ArmStep, Hitches));
+		Work.Check(Test, Who);
+		Test.TestTrue(Who + TEXT(" keeps walking across route joins"), bWalked && Hitches == 0);
+		Test.TestTrue(Who + TEXT(" turns to the next focus smoothly"), Head > 0 && Head < 10);
+		Test.TestTrue(Who + TEXT(" reaches and releases without a snap"),
+		              Wrist > 0 && Wrist < 25 && Arm < 10 && ArmStep < 20);
+		Test.TestTrue(Who + TEXT(" keeps a continuous stride"),
+		              Torso > 0 && Torso < 7 && Ankle > 0 && Ankle < 12 && Knee > 0 && Knee < 12);
+	}
+};
+
 struct FTrace
 {
+	FPoseWatch Pose;
+	TOptional<MurimResidentFeet::FFeetWatch> Feet;
 	TArray<FSharedWatch, TInlineAllocator<3>> Shared;
 	TArray<FLoadWatch, TInlineAllocator<2>> Gear;
 	AMurimResidentActor* Person = nullptr;
@@ -825,6 +1182,7 @@ bool Follow(FAutomationTestBase& Test, MurimResidentTravel::FCityWalk& City, uin
 		                      EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones);
 		if (bLive)
 		{
+			Trace.Feet.Emplace(*Trace.Person);
 			for (const auto Thing : {EMurimResidentThing::Left, EMurimResidentThing::Right, EMurimResidentThing::Load})
 			{
 				if (Trace.Person->GetThing(Thing))
@@ -859,9 +1217,14 @@ bool Follow(FAutomationTestBase& Test, MurimResidentTravel::FCityWalk& City, uin
 				{
 					return false;
 				}
+				if (bLive)
+				{
+					Traces[Index].Pose.Sample(*Traces[Index].Person, FrameSec);
+					Traces[Index].Feet->Sample(FrameSec);
+				}
 				for (auto& Item : Traces[Index].Gear)
 				{
-					Item.Sample(*Traces[Index].Person);
+					Item.Sample(*Traces[Index].Person, FrameSec);
 				}
 				for (auto& Item : Traces[Index].Shared)
 				{
@@ -890,6 +1253,20 @@ bool Follow(FAutomationTestBase& Test, MurimResidentTravel::FCityWalk& City, uin
 		if (IsCarrier(Trace.Person->GetPopulationId()))
 		{
 			Test.TestTrue(Who + TEXT(" carries own load"), Trace.LoadedMetres > 10);
+		}
+		if (bLive)
+		{
+			Trace.Pose.Check(Test, Who);
+			const auto& Bed = Trace.Pose.Bed;
+			Test.TestTrue(Who + TEXT(" braces on the pad at every lying turn"),
+			              Bed.Turns >= 2 && Bed.Braced == (Trace.Person->GetMoveFacts().bDoze ? 0 : Bed.Turns));
+			Trace.Feet->Check(Test, Who, 12.0);
+			Test.TestTrue(Who + TEXT(" holds each foot across frames and always has support during a gait"),
+			              Trace.Feet->WalkingPlants[0] > 0 && Trace.Feet->WalkingPlants[1] > 0 &&
+			                  Trace.Feet->Unsupported == 0);
+			Test.AddInfo(
+			    FString::Printf(TEXT("%s %d plants, max slide %.4f cm, twist %.4f degrees, ground gap %.4f cm"), *Who,
+			                    Trace.Feet->Plants, Trace.Feet->SlideCm, Trace.Feet->TwistDeg, Trace.Feet->GapCm));
 		}
 		for (const auto& Item : Trace.Gear)
 		{
@@ -1077,8 +1454,11 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		bool bShouldered = false;
 		double Clearance = MAX_dbl;
 		double Palm = MAX_dbl;
+		double BeforePalm = MAX_dbl;
 		double PeakSpeed = 0;
 		double PeakSwing = 0;
+		double LowHip = MAX_dbl;
+		double HighHip = 0;
 		MurimResidentFeet::FFeetWatch FeetWatch(*Porter);
 		int32 Peak = 0;
 		bool bOpened = false;
@@ -1090,10 +1470,29 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 			const double Angle = Gate->GetSecondaryLeafPivot()->GetRelativeRotation().Yaw;
 			const bool bLoose = Pack->IsVisible();
 			const FTransform Before = Pack->GetComponentTransform();
+			if (bClosed && Porter->GetMoves().GetMove() == EMurimResidentMove::DoorPull)
+			{
+				const auto& Reach = Porter->GetAnim()->GetReach();
+				const FVector Base = Porter->GetActorLocation();
+				const FVector PreviousHand =
+				    Mesh.GetBoneLocation(Reach.bLeft ? TEXT("middle_01_l") : TEXT("middle_01_r"));
+				const FVector Target = Mesh.GetComponentTransform().TransformPosition(Reach.PalmCm);
+				double Turned = 0.0;
+				BeforePalm =
+				    FVector::Dist(PreviousHand, Gate->PalmOnLeaf(Base, Reach.bLeft, Target.Z - Base.Z, 0, Turned));
+			}
 			Frame();
+			FeetWatch.Sample(1.0 / Hz);
+			if (Porter->GetMoves().GetMove() == EMurimResidentMove::DoorPull)
+			{
+				const double Hip = Mesh.GetBoneLocation(TEXT("pelvis")).Z - Porter->GetActorLocation().Z;
+				LowHip = FMath::Min(LowHip, Hip);
+				HighHip = FMath::Max(HighHip, Hip);
+			}
 			if (bLoose && !Pack->IsVisible())
 			{
-				MurimLaneFollow::CheckShouldering(*this, Mesh, *Pack->GetStaticMesh(), Before);
+				MurimLaneFollow::CheckHarness(*this, Mesh, *Pack->GetStaticMesh(), Before, Mesh.GetComponentTransform(),
+				                              MurimLaneFollow::Skin(Mesh));
 				bShouldered = true;
 			}
 			if (!MurimLaneFollow::VisiblePair(*Gate))
@@ -1112,7 +1511,6 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 				continue;
 			}
 			bOpened |= Door.IsFullyOpen();
-			FeetWatch.Sample(1.0 / Hz);
 			PeakSpeed = FMath::Max(PeakSpeed, FVector::Dist2D(Back, Mesh.GetBoneLocation(TEXT("spine_01"))) * Hz);
 			if (bClosed)
 			{
@@ -1146,9 +1544,15 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		    FString::Printf(TEXT("Orchard motion spine %.1f cm/s, fastest ankle %.2f cm per 1/60 s, swing %.1f deg/s"),
 		                    PeakSpeed, FeetWatch.PopCm, PeakSwing));
 		TestTrue(TEXT("The leaves follow the 105 degree swing over 0.55 s"), PeakSwing <= 105.0 / 0.55 + 0.1);
-		TestTrue(TEXT("The loaded retreat remains a step"), PeakSpeed < 300 && FeetWatch.PopCm < 12.0);
-		TestTrue(TEXT("The hand preceded the opening"), Palm < 6.0);
+		TestTrue(*FString::Printf(TEXT("The carrier steps in without lunging, hip travel %.2f cm"), HighHip - LowHip),
+		         HighHip >= LowHip && HighHip - LowHip < 10);
+		TestTrue(TEXT("The loaded retreat remains a step"), PeakSpeed < 200 && FeetWatch.PopCm < 10.0);
+		AddInfo(FString::Printf(TEXT("Last closed leaf to hand %.2f cm"), BeforePalm));
+		TestTrue(TEXT("The hand preceded the opening"), BeforePalm < 6.0 && Palm < 6.0);
 		TestTrue(TEXT("The opening leaves cleared the carrier"), Clearance > 15.0 && Peak == 0);
+		Time->ForceClockState(1, EMurimSeason::Spring, 3, 9000);
+		Frame();
+		MurimLaneFollow::CheckLowering(*this, *Porter, *Pack, Hz, Frame);
 	};
 	for (int32 Hz : {60, 20, 30, 90, 120})
 	{

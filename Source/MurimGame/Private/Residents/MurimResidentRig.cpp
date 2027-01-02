@@ -33,6 +33,18 @@ FVector Flat(const FVector& V)
 {
 	return FVector(V.X, V.Y, 0.0);
 }
+
+// A straight limb reaches a singularity. Round the corner where the linear reach meets
+// its upper bound so the bend grows steadily as the hand or foot comes back in range.
+double JointReach(double Distance, double Limit, double SoftCm)
+{
+	if (SoftCm <= 0.0 || Distance <= Limit - SoftCm)
+	{
+		return FMath::Min(Distance, Limit);
+	}
+	const double Remaining = FMath::Max(0.0, Limit + SoftCm - Distance);
+	return Limit - Remaining * Remaining / (4.0 * SoftCm);
+}
 } // namespace
 
 FTransform FMurimResidentRig::SampleJoint(const UAnimSequence& Clip, int32 Joint, double Seconds)
@@ -232,7 +244,8 @@ void FMurimResidentRig::SolveLimb(FCompactPose& Pose, const FCompactPoseBoneInde
 	const double Lower = FVector::Dist(Second.GetLocation(), Third.GetLocation());
 	const FVector Way = Goal.EndCm - A;
 	const FVector Axis = Way.GetSafeNormal();
-	const double Reach = FMath::Clamp(Way.Size(), FMath::Abs(Upper - Lower) + 0.01, (Upper + Lower) * MostReach);
+	const double Reach =
+	    FMath::Max(FMath::Abs(Upper - Lower) + 0.01, JointReach(Way.Size(), (Upper + Lower) * MostReach, Goal.SoftCm));
 	FVector Aside = Goal.Hint - Axis * (Axis | Goal.Hint);
 	if (const double Ahead = Aside | Goal.AheadCm; !Goal.AheadCm.IsZero() && Ahead < LeastKneeCm)
 	{
@@ -252,7 +265,7 @@ void FMurimResidentRig::SolveLimb(FCompactPose& Pose, const FCompactPoseBoneInde
 }
 
 void FMurimResidentRig::SolveLeg(FCompactPose& Pose, int32 Side, const FMurimResidentFootPose& Goal,
-                                 const FTransform& Component) const
+                                 const FTransform& Component, bool bBed) const
 {
 	FCompactPoseBoneIndex Bones[JointCount] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0),
 	                                           FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
@@ -267,17 +280,22 @@ void FMurimResidentRig::SolveLeg(FCompactPose& Pose, int32 Side, const FMurimRes
 	FTransform NewFoot, NewBall;
 	Place(Side, Goal, Component, NewFoot, NewBall);
 	FLimbGoal Limb;
-	Limb.EndCm = FMath::Lerp(WasFoot.GetLocation(), NewFoot.GetLocation(), Goal.Weight);
-	Limb.EndTurn = FQuat::Slerp(WasFoot.GetRotation(), NewFoot.GetRotation(), Goal.Weight);
+	// As a foot leaves or finds the floor, ease the knee guide in with the ankle.
+	// The raised knee otherwise jumps when the last trace of ground influence goes.
+	const double Weight = bBed ? FMath::SmoothStep(0.0, 1.0, Goal.Weight) : Goal.Weight;
+	Limb.EndCm = FMath::Lerp(WasFoot.GetLocation(), NewFoot.GetLocation(), Weight);
+	Limb.EndTurn = FQuat::Slerp(WasFoot.GetRotation(), NewFoot.GetRotation(), Weight);
 	const FVector Pointed = (Limb.EndTurn * Legs[Side].Foot.GetRotation().Inverse()).RotateVector(Legs[Side].Ahead);
 	const FVector Shoe = Flat(Pointed).GetSafeNormal();
 	// The knee keeps the plane that the clip gave it and always bends ahead.
 	const FQuat Swing = FQuat::FindBetweenVectors(WasFoot.GetLocation() - Hip, Limb.EndCm - Hip);
-	Limb.Hint = Swing.RotateVector(Knee - 0.5 * (Hip + WasFoot.GetLocation())) + Shoe * KneeAheadCm;
+	const double Guide = bBed ? KneeAheadCm * Weight : KneeAheadCm;
+	Limb.Hint = Swing.RotateVector(Knee - 0.5 * (Hip + WasFoot.GetLocation())) + Shoe * Guide;
 	Limb.AheadCm = Goal.Weight >= 1.0 ? Shoe : FVector::ZeroVector; // In bed a leg may lie as it likes
+	Limb.SoftCm = Goal.Unloaded01 * 7.5;
 	const FCompactPoseBoneIndex Leg[3] = {Bones[Thigh], Bones[Calf], Bones[Foot]};
 	SolveLimb(Pose, Leg, Limb);
-	const FQuat Toes = FQuat::Slerp(WasBall.GetRotation(), NewBall.GetRotation(), Goal.Weight);
+	const FQuat Toes = FQuat::Slerp(WasBall.GetRotation(), NewBall.GetRotation(), Weight);
 	Pose[Bones[Ball]].SetRotation((Limb.EndTurn.Inverse() * Toes).GetNormalized());
 }
 
@@ -296,8 +314,25 @@ FVector FMurimResidentRig::Lacks(const FCompactPose& Pose, int32 Side, const FMu
 	return Over > 0.0 ? Way.GetSafeNormal() * Over : FVector::ZeroVector;
 }
 
+// The chopstick hand makes almost a half turn. As the torso leans, the shortest arc can change
+// direction from one frame to the next. Keep rolling over the same side of the wrist throughout.
+FQuat FMurimResidentRig::TurnGrip(const FQuat& From, const FQuat& To, double Share, const FVector& RollAxis)
+{
+	if (RollAxis.IsZero())
+	{
+		return FQuat::Slerp(From, To, Share);
+	}
+	if (Share <= 0.0 || Share >= 1.0)
+	{
+		return Share <= 0.0 ? From : To;
+	}
+	const FQuat Turn = To * From.Inverse();
+	const bool bReverse = (FVector(Turn.X, Turn.Y, Turn.Z) | RollAxis) < 0.0;
+	return FQuat::SlerpFullPath(From, bReverse ? -To : To, Share);
+}
+
 void FMurimResidentRig::FollowGrip(FCompactPose& Pose, int32 Side, const FTransform& Motion, double Share,
-                                   FElbowHint Hint) const
+                                   FGripHint Hint) const
 {
 	FCompactPoseBoneIndex Bones[3] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
 	if (Share <= 0.0 || !Find(Pose, Arms[Side], Bones))
@@ -310,8 +345,11 @@ void FMurimResidentRig::FollowGrip(FCompactPose& Pose, int32 Side, const FTransf
 	const FTransform Target = Hand * Motion;
 	FLimbGoal Limb;
 	Limb.EndCm = FMath::Lerp(Hand.GetLocation(), Target.GetLocation(), Share);
-	Limb.EndTurn = FQuat::Slerp(Hand.GetRotation(), Target.GetRotation(), Share);
-	Limb.Hint = Elbow - 0.5 * (Shoulder + Hand.GetLocation());
+	Limb.EndTurn = TurnGrip(Hand.GetRotation(), Target.GetRotation(), Share, Hint.RollAxis);
+	// Carry the elbow plane with the reach. Projecting the old bend onto the new arm axis
+	// can pass through zero and flip the elbow as the broom goes back against the wall.
+	const FQuat Swing = FQuat::FindBetweenVectors(Hand.GetLocation() - Shoulder, Limb.EndCm - Shoulder);
+	Limb.Hint = Swing.RotateVector(Elbow - 0.5 * (Shoulder + Hand.GetLocation()));
 	if (Hint.Weight > 0.0)
 	{
 		Limb.Hint = FMath::Lerp(Limb.Hint.GetSafeNormal(), Hint.Direction.GetSafeNormal(), Hint.Weight);
@@ -319,20 +357,220 @@ void FMurimResidentRig::FollowGrip(FCompactPose& Pose, int32 Side, const FTransf
 	SolveLimb(Pose, Bones, Limb);
 }
 
-void FMurimResidentRig::TakeRope(FCompactPose& Pose, const FVector& Loop, double Frame) const
+/** Use the porter's own hooked fingers from the knot on his chest while lifting by that rope. */
+void FMurimResidentRig::FitCrate(const USkeletalMesh& Mesh, const UAnimSequence& PutOn)
 {
-	// Open the elbow as the box comes around the hip. Release the strap before it meets the chest.
-	const double Share = FMath::SmoothStep(8.0, 22.0, Frame) * (1.0 - FMath::SmoothStep(46.0, 54.0, Frame));
-	const double Out = FMath::SmoothStep(35.0, 43.0, Frame) * (1.0 - FMath::SmoothStep(47.0, 54.0, Frame));
-	FCompactPoseBoneIndex Finger[2] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
-	if (Share <= 0.0 || !Find(Pose, Knuckles[0], Finger))
+	CrateGrip.Reset();
+	if (!PutOn.GetSkeleton() || Arms[0][2] == INDEX_NONE)
 	{
 		return;
 	}
+	const FReferenceSkeleton& Bones = Mesh.GetRefSkeleton();
+	Sash[0] = Bones.FindBoneIndex(TEXT("aux_rust_knot_1_01"));
+	Sash[1] = Bones.FindBoneIndex(TEXT("aux_rust_knot_1_02"));
+	Sash[2] = Bones.FindBoneIndex(TEXT("aux_rust_knot_1_03"));
+	const FReferenceSkeleton& Source = PutOn.GetSkeleton()->GetReferenceSkeleton();
+	const FAnimExtractContext AtKnot(0.76 * PutOn.GetPlayLength());
+	for (int32 Index = 0; Index < Bones.GetNum(); ++Index)
+	{
+		if (Bones.BoneIsChildOf(Index, Arms[0][2]))
+		{
+			const int32 Joint = Source.FindBoneIndex(Bones.GetBoneName(Index));
+			if (Joint != INDEX_NONE)
+			{
+				FTransform Local = Source.GetRefBonePose()[Joint];
+				PutOn.GetBoneTransform(Local, FSkeletonPoseBoneIndex(Joint), AtKnot, false);
+				CrateGrip.Add({Index, Local.GetRotation()});
+			}
+		}
+	}
+}
+
+/** Fold the leg in its own plane. Keep the orientation of the ankle through the turn. */
+void FMurimResidentRig::TuckLeg(FCompactPose& Pose, int32 Side, double Share, double LowerHeelCm) const
+{
+	FCompactPoseBoneIndex Leg[3] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	if (!Find(Pose, MakeArrayView(Legs[Side].Joints, 3), Leg))
+	{
+		return;
+	}
+	const FVector Hip = ComponentOf(Pose, Leg[Thigh]).GetLocation();
+	const FVector Knee = ComponentOf(Pose, Leg[Calf]).GetLocation();
+	const FTransform Ankle = ComponentOf(Pose, Leg[Foot]);
+	const double Reach = FVector::Dist(Hip, Ankle.GetLocation()) / Legs[Side].Shoe.LegCm;
+	// A leg that is already bent needs only to lift clear of the pad.
+	const double Draw = (0.045 + 0.095 * FMath::SmoothStep(0.63, 0.94, Reach)) * Share;
+	FLimbGoal Goal;
+	Goal.EndCm = FMath::Lerp(Ankle.GetLocation(), Hip, Draw) + FVector::UpVector * (4.0 * Share - LowerHeelCm);
+	Goal.EndTurn = Ankle.GetRotation();
+	Goal.Hint = Knee - Hip;
+	SolveLimb(Pose, Leg, Goal);
+}
+
+void FMurimResidentRig::BraceOnBed(FCompactPose& Pose, const FVector& At, double Share, const FVector& Lift) const
+{
+	FCompactPoseBoneIndex Finger(0);
+	if (Find(Pose, {Knuckles[1][1]}, &Finger))
+	{
+		const FVector Reach = At - ComponentOf(Pose, Finger).GetLocation();
+		FollowGrip(Pose, 1, FTransform(Reach * Share + Lift), 1.0);
+	}
+}
+
+/** Lower the porter's fingers onto the jacket, keeping the thumbs clear of the sash. */
+void FMurimResidentRig::SettlePorter(FCompactPose& Pose, double Share) const
+{
+	const FVector TurnDeg[2] = {FVector(-1.75, 22.5, 1.2), FVector(-3.3, 8.7, 6.2)};
+	const FVector ShiftCm[2] = {FVector(0.2, 1.26, -0.97), FVector(0.97, 0.97, -0.55)};
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FCompactPoseBoneIndex Hand(0);
+		if (Find(Pose, {Arms[Side][2]}, &Hand))
+		{
+			const FVector Wrist = ComponentOf(Pose, Hand).GetLocation();
+			const FQuat Turn = FQuat::MakeFromRotationVector(TurnDeg[Side] * FMath::DegreesToRadians(1.0));
+			FollowGrip(Pose, Side, FTransform(Turn, Wrist + ShiftCm[Side] - Turn.RotateVector(Wrist)), Share);
+		}
+	}
+	// Only the loose ends use these three joints. Leave the knot on the waist.
+	// The tip is mostly weighted to the thigh so the drops accumulate down the chain.
+	FCompactPoseBoneIndex Tail[3] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	if (Find(Pose, Sash, Tail))
+	{
+		constexpr double DropCm[] = {1.15, 4.10, 1.95};
+		for (int32 Link = 0; Link < 3; ++Link)
+		{
+			const auto Above = Pose.GetBoneContainer().GetParentBoneIndex(Tail[Link]);
+			const FVector Lower = FVector::DownVector * (DropCm[Link] * Share);
+			Pose[Tail[Link]].AddToTranslation(Above.IsValid() ? ComponentOf(Pose, Above).InverseTransformVector(Lower)
+			                                                  : Lower);
+		}
+	}
+}
+
+/** Rotate both wrists about one point so the strand stays taut and the sliding grip follows it. */
+void FMurimResidentRig::InspectThread(FCompactPose& Pose, double AngleDeg) const
+{
+	FCompactPoseBoneIndex Hands[2] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	if (Find(Pose, {Arms[0][2], Arms[1][2]}, Hands))
+	{
+		const FVector Mid =
+		    0.5 * (ComponentOf(Pose, Hands[0]).GetLocation() + ComponentOf(Pose, Hands[1]).GetLocation());
+		const FQuat Tilt(FVector::YAxisVector, FMath::DegreesToRadians(AngleDeg));
+		const FTransform Motion(Tilt, Mid - Tilt.RotateVector(Mid));
+		FollowGrip(Pose, 0, Motion, 1.0);
+		FollowGrip(Pose, 1, Motion, 1.0);
+	}
+}
+
+/** The free hand braces the thigh, then comes up to help take the weight. The mesh faces +Y. */
+void FMurimResidentRig::Brace(FCompactPose& Pose, double Frame) const
+{
+	const double Share = FMath::SmoothStep(5.0, 21.0, Frame) * (1.0 - FMath::SmoothStep(36.0, 49.0, Frame));
+	FCompactPoseBoneIndex Joints[3] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	if (Share <= 0 || !Find(Pose, {Legs[1].Joints[Calf], Arms[1][2], Knuckles[1][1]}, Joints))
+	{
+		return;
+	}
+	const FVector Knee = ComponentOf(Pose, Joints[0]).GetLocation();
+	const FVector Wrist = ComponentOf(Pose, Joints[1]).GetLocation();
+	const FVector Finger = ComponentOf(Pose, Joints[2]).GetLocation();
+	const FVector Goal = Knee + FVector(-2.0, 10.0, 22.0);
+	const FQuat Turn = FQuat::FindBetweenVectors(Finger - Wrist, FVector(0.25, -0.22, -1.0));
+	FollowGrip(Pose, 1, FTransform(Turn, Goal - Turn.RotateVector(Wrist)), Share, {FVector(-1, 0.25, 0), Share});
+}
+
+void FMurimResidentRig::TakeRope(FCompactPose& Pose, const FTransform& Crate, double Frame) const
+{
+	Brace(Pose, Frame);
+	const double Share = FMath::SmoothStep(8.0, 22.0, Frame) * (1.0 - FMath::SmoothStep(50.0, 59.0, Frame));
+	FCompactPoseBoneIndex Finger[2] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
+	FCompactPoseBoneIndex Hand[1] = {FCompactPoseBoneIndex(0)};
+	if (Share <= 0.0 || !Find(Pose, Knuckles[0], Finger) || !Find(Pose, {Arms[0][2]}, Hand))
+	{
+		return;
+	}
+	for (const FFinger& Curl : CrateGrip)
+	{
+		const auto Bone = Pose.GetBoneContainer().MakeCompactPoseIndex(FMeshPoseBoneIndex(Curl.Joint));
+		if (Bone.IsValid())
+		{
+			Pose[Bone].SetRotation(FQuat::Slerp(Pose[Bone].GetRotation(), Curl.Hook, Share));
+		}
+	}
+	// The loop and the knot are points on the same rope in the pack's bind pose.
+	const double Slide = FMath::SmoothStep(45.0, 50.0, Frame);
+	const FVector Pad(0.0, 3.0 * (1.0 - FMath::SmoothStep(51.0, 54.0, Frame)), 0.0);
+	const FVector Loop =
+	    Crate.TransformPosition(FMath::Lerp(FVector(-10.45, 17.14, 133.73), FVector(-7.1, 21.0, 127.6) + Pad, Slide));
 	const FVector Hold =
 	    FMath::Lerp(ComponentOf(Pose, Finger[0]).GetLocation(), ComponentOf(Pose, Finger[1]).GetLocation(), 0.8);
-	FollowGrip(Pose, 0, FTransform(Loop - Hold), Share, {FVector(1.0, 0.3, 0), Out});
+	const FVector Along = Hold - ComponentOf(Pose, Hand[0]).GetLocation();
+	const double Across = FMath::SmoothStep(36.0, 48.0, Frame);
+	const FVector Down = FMath::Lerp(FVector(-0.35, -0.15, -1), FVector(-1, -0.35, -0.1), Across);
+	const double Heave = FMath::SmoothStep(37.0, 44.0, Frame) - FMath::SmoothStep(44.0, 51.0, Frame);
+	const FVector Aim = Crate.TransformVectorNoScale(Down.GetSafeNormal()) + FVector(0.6, -0.7, -0.5) * Heave;
+	const FQuat Turn = FQuat::FindBetweenVectors(Along, Aim);
+	const double Out = FMath::SmoothStep(35.0, 43.0, Frame) * (1.0 - FMath::SmoothStep(49.0, 59.0, Frame));
+	FollowGrip(Pose, 0, FTransform(Turn, Loop - Turn.RotateVector(Hold)), Share, {FVector(1.0, 0.65, 0), Out});
+
+	// The other hand steadies the lower knot before the first lets go.
+	if (Slide > 0.0 && Find(Pose, Knuckles[1], Finger))
+	{
+		const FVector Knot = Crate.TransformPosition(FVector(-8.0, 20.0, 121.0));
+		const double Steady = FMath::SmoothStep(47.0, 53.0, Frame) * (1.0 - FMath::SmoothStep(55.0, 59.0, Frame));
+		FollowGrip(Pose, 1, FTransform(Knot - ComponentOf(Pose, Finger[1]).GetLocation()), Steady);
+	}
 }
+
+namespace
+{
+FTransform PalmOnDoor(const FMurimResidentReach& Reach, const FVector& Shoulder, double Arm, const FVector& ToKnuckle,
+                      const FVector& ToTip)
+{
+	// Fingers that point at the leaf are raised until they lie along it. The palm then faces it.
+	const FVector Fingers = ToTip.GetSafeNormal();
+	const double Into = Fingers | Reach.Normal;
+	// While a pushing hand is still rising, the projected fingers can point straight down and
+	// cancel the up vector. Let the clip start the turn and keep the target above the wrist.
+	const FVector FlatHand = Fingers - Reach.Normal * Into;
+	const double RaiseBy = Reach.bPalmUp ? FMath::Max(0.55 - FlatHand.Z, FMath::Abs(Into)) : FMath::Abs(Into);
+	const FVector Along = (FlatHand + FVector::ZAxisVector * RaiseBy).GetSafeNormal();
+	FQuat Raise = FQuat::Identity;
+	FVector End = Reach.PalmCm;
+	double Tilt = 0.0; // Sine of the angle by which the fingertips go ahead
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		const FVector Way = Along * FMath::Sqrt(1.0 - Tilt * Tilt) - Reach.Normal * Tilt;
+		Raise = FQuat::FindBetweenNormals(Fingers, Way);
+		End = Reach.PalmCm - Raise.RotateVector(ToKnuckle) * PalmShare;
+		for (const FVector& Joint : {ToKnuckle, ToTip})
+		{
+			// Neither knuckles nor fingertips go into the leaf
+			End += Reach.Normal * FMath::Max(0.0, -((End + Raise.RotateVector(Joint) - Reach.PalmCm) | Reach.Normal));
+		}
+		// An arm that is a little short touches the leaf with its fingers.
+		const double Short = FVector::Dist(Shoulder, End) - Arm * MostReach;
+		if (Reach.bPalmUp)
+		{
+			// Roll from palm to fingertips over the last handspan. A moving leaf can go
+			// from within reach to beyond the fingers in just two or three frames.
+			if (Pass > 0)
+			{
+				break;
+			}
+			Tilt = MostTilt * FMath::SmoothStep(-5.0, 8.0, Short);
+			continue;
+		}
+		if (Short <= 0.0)
+		{
+			break;
+		}
+		Tilt = FMath::Min(MostTilt, Tilt + 1.2 * Short / ToTip.Size());
+	}
+	return FTransform(Raise, End);
+}
+} // namespace
 
 void FMurimResidentRig::SolveArm(FCompactPose& Pose, const FMurimResidentReach& Reach) const
 {
@@ -349,41 +587,33 @@ void FMurimResidentRig::SolveArm(FCompactPose& Pose, const FMurimResidentReach& 
 	const FVector Wrist = Hand.GetLocation();
 	const FVector ToKnuckle = ComponentOf(Pose, Knuckle[0]).GetLocation() - Wrist;
 	const FVector ToTip = ComponentOf(Pose, Knuckle[1]).GetLocation() - Wrist;
-	// Fingers that point at the leaf are raised until they lie along it. The palm then faces it.
-	const FVector Fingers = ToTip.GetSafeNormal();
-	const double Into = Fingers | Reach.Normal;
-	const FVector Along = (Fingers - Reach.Normal * Into + FVector::ZAxisVector * FMath::Abs(Into)).GetSafeNormal();
 	const double Arm = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Wrist);
-	FQuat Raise = FQuat::Identity;
-	FVector End = Wrist;
-	double Tilt = 0.0; // Sine of the angle by which the fingertips go ahead
-	for (int32 Pass = 0; Pass < 3; ++Pass)
-	{
-		const FVector Way = Along * FMath::Sqrt(1.0 - Tilt * Tilt) - Reach.Normal * Tilt;
-		Raise = FQuat::FindBetweenNormals(Fingers, Way);
-		End = Reach.PalmCm - Raise.RotateVector(ToKnuckle) * PalmShare;
-		for (const FVector& Joint : {ToKnuckle, ToTip})
-		{
-			// Neither knuckles nor fingertips go into the leaf
-			End += Reach.Normal * FMath::Max(0.0, -((End + Raise.RotateVector(Joint) - Reach.PalmCm) | Reach.Normal));
-		}
-		// An arm that is a little short touches the leaf with its fingers.
-		const double Short = FVector::Dist(Shoulder, End) - Arm * MostReach;
-		if (Short <= 0.0)
-		{
-			break;
-		}
-		Tilt = FMath::Min(MostTilt, Tilt + 1.2 * Short / ToTip.Size());
-	}
+	const FTransform Palm = PalmOnDoor(Reach, Shoulder, Arm, ToKnuckle, ToTip);
+	FVector End = Palm.GetLocation();
+	const FQuat Raise = Palm.GetRotation();
 	FLimbGoal Limb;
+	if (Reach.bLane)
+	{
+		// A free wrist follows only as far as the shoulder allows. Blending from the leaf
+		// itself would first lock the elbow, then fold it abruptly once it came back in range.
+		End = Shoulder + (End - Shoulder).GetClampedToMaxSize(Arm * MostReach);
+		Limb.SoftCm = 3.5 * Reach.Weight;
+	}
 	Limb.EndCm = FMath::Lerp(Wrist, End, Reach.Weight);
-	Limb.EndTurn = FQuat::Slerp(FQuat::Identity, Raise, Reach.Weight) * Hand.GetRotation();
+	const double TurnWeight = Reach.bPalmUp ? FMath::SmoothStep(0.20, 1.0, Reach.Weight) : Reach.Weight;
+	Limb.EndTurn = FQuat::Slerp(FQuat::Identity, Raise, TurnWeight) * Hand.GetRotation();
 	Limb.Hint = Elbow - 0.5 * (Shoulder + Wrist);
-	// An arm that goes out to the side past a bundle lets the elbow hang. As the clip has it, it would swing back into the
-	// jacket. The mesh faces +Y.
+	if (Reach.bLane)
+	{
+		const FQuat Swing = FQuat::FindBetweenVectors(Wrist - Shoulder, Limb.EndCm - Shoulder);
+		Limb.Hint = Swing.RotateVector(Limb.Hint);
+	}
+	// An arm that goes out to the side past a bundle lets the elbow hang. As the clip has it, it would swing back into
+	// the jacket. The mesh faces +Y.
 	constexpr double AheadShare = 0.6;
 	const double Ahead = (Reach.PalmCm - Shoulder).GetSafeNormal() | FVector::YAxisVector;
-	const double Aside = FMath::SmoothStep(0.0, 1.0, 1.0 - Ahead / AheadShare) * FMath::Min(1.0, 2.0 * Reach.Weight);
+	const double Hang = Reach.bLane ? Reach.Weight * (2.0 - Reach.Weight) : FMath::Min(1.0, 2.0 * Reach.Weight);
+	const double Aside = FMath::SmoothStep(0.0, 1.0, 1.0 - Ahead / AheadShare) * Hang;
 	Limb.Hint = FMath::Lerp(Limb.Hint.GetSafeNormal(), FVector(0.0, 0.35, -1.0).GetSafeNormal(), Aside);
 	SolveLimb(Pose, Bones, Limb);
 }

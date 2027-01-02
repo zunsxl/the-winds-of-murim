@@ -19,6 +19,8 @@ struct FMurimResidentSole
 struct FMurimResidentReach
 {
 	bool bLeft = false;
+	bool bLane = false;
+	bool bPalmUp = false; // A push onto a flat leaf, after the raised hand turns towards it
 	double Weight = 0.0;
 	FVector PalmCm = FVector::ZeroVector;
 	FVector Normal = FVector::ZeroVector; // Off the leaf, towards the person
@@ -41,20 +43,27 @@ struct MURIMGAME_API FMurimResidentRig
 	/** Foot, then ball, for a sole of the step model. Component is where the mesh stands in the world. */
 	void Place(int32 Side, const FMurimResidentFootPose& Pose, const FTransform& Component, FTransform& Foot,
 	           FTransform& Ball) const;
-	void SolveLeg(FCompactPose& Pose, int32 Side, const FMurimResidentFootPose& Goal,
-	              const FTransform& Component) const;
+	void SolveLeg(FCompactPose& Pose, int32 Side, const FMurimResidentFootPose& Goal, const FTransform& Component,
+	              bool bBed) const;
 	/** What the hip lacks to reach a planted sole once the body stands Shift further on. Zero in reach. */
 	FVector Lacks(const FCompactPose& Pose, int32 Side, const FMurimResidentFootPose& Goal, const FTransform& Component,
 	              const FVector& ShiftCm) const;
 	void SolveArm(FCompactPose& Pose, const FMurimResidentReach& Reach) const;
-	void TakeRope(FCompactPose& Pose, const FVector& Loop, double Frame) const;
-	struct FElbowHint
+	void FitCrate(const USkeletalMesh& Mesh, const UAnimSequence& PutOn);
+	void TakeRope(FCompactPose& Pose, const FTransform& Crate, double Frame) const;
+	void BraceOnBed(FCompactPose& Pose, const FVector& At, double Share, const FVector& Lift) const;
+	void SettlePorter(FCompactPose& Pose, double Share) const;
+	void InspectThread(FCompactPose& Pose, double AngleDeg) const;
+	void TuckLeg(FCompactPose& Pose, int32 Side, double Share, double LowerHeelCm) const;
+	struct FGripHint
 	{
 		FVector Direction;
 		double Weight;
+		FVector RollAxis = FVector::ZeroVector;
 	};
+	static FQuat TurnGrip(const FQuat& From, const FQuat& To, double Share, const FVector& RollAxis);
 	void FollowGrip(FCompactPose& Pose, int32 Side, const FTransform& Motion, double Share,
-	                FElbowHint Hint = {FVector::ZeroVector, 0.0}) const;
+	                FGripHint Hint = {FVector::ZeroVector, 0.0}) const;
 
 	const FMurimResidentShoe& GetShoe(int32 Side) const
 	{
@@ -83,6 +92,7 @@ struct MURIMGAME_API FMurimResidentRig
 
 private:
 	static void ReadOutline(int32 Id, int32 Side, const FVector& Ankle, FMurimResidentShoe& Shoe);
+	void Brace(FCompactPose& Pose, double Frame) const;
 	struct FLeg
 	{
 		int32 Joints[JointCount] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};
@@ -97,11 +107,19 @@ private:
 		FQuat EndTurn;
 		FVector Hint;                          // The way the middle joint points
 		FVector AheadCm = FVector::ZeroVector; // A knee never bends against this
+		double SoftCm = 0.0;
 	};
 	static void SolveLimb(FCompactPose& Pose, const FCompactPoseBoneIndex (&Bones)[3], const FLimbGoal& Goal);
 	static bool Find(const FCompactPose& Pose, TConstArrayView<int32> Joints, FCompactPoseBoneIndex* Out);
 
 	FLeg Legs[2];
+	struct FFinger
+	{
+		int32 Joint;
+		FQuat Hook;
+	};
+	TArray<FFinger> CrateGrip;
+	int32 Sash[3] = {INDEX_NONE, INDEX_NONE, INDEX_NONE};
 	int32 Arms[2][3] = {{INDEX_NONE, INDEX_NONE, INDEX_NONE}, {INDEX_NONE, INDEX_NONE, INDEX_NONE}};
 	int32 Knuckles[2][2] = {{INDEX_NONE, INDEX_NONE}, {INDEX_NONE, INDEX_NONE}}; // And the last joint of that finger
 	bool bReady = false;

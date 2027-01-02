@@ -25,6 +25,7 @@ struct MURIMGAME_API FMurimResidentAnimProxy : public FAnimInstanceProxy
 	FMurimResidentReach Reach;
 	double MealTurnDeg = 0.0;
 	FMurimMealReach Serving;
+	FVector BedHandCm = FVector::ZeroVector;
 	FQuat ToJoint[2] = {FQuat::Identity, FQuat::Identity};
 	EMurimResidentMove Handoff = EMurimResidentMove::Idle;
 	double EdgeSec = 0.0;
@@ -55,18 +56,23 @@ private:
 	void PoseBody(FPoseContext& Output) const;
 	void TakeSpares(FCompactPose& Pose, const FCompactPose& Top) const;
 	void PlaceFeet(FCompactPose& Pose) const;
-	void TurnToTable(FCompactPose& Pose) const;
+	void TurnWithTools(FCompactPose& Pose) const;
+	void TurnSpine(FCompactPose& Pose, double YawDeg) const;
 	double SweepFloor(FTransform& Stroke, const FTransform& Parked) const;
 	void HandleBroom(FCompactPose& Pose) const;
 	void ServeMeal(FCompactPose& Pose) const;
+	void SkimRice(FCompactPose& Pose) const;
 	void TakeDishes(FCompactPose& Pose, const FTransform& Bend, const FVector& Ahead, double Grip, double Lift) const;
 	void LiftCrate(FCompactPose& Pose) const;
+	void MatchGear(FCompactPose& Pose) const;
 	void ReadStance(const FTransform& Head);
 	void TurnHead(FCompactPose& Pose) const;
 	void AimEyes(const FTransform& Head);
 
 	static constexpr int32 SpareCount = 5;
 	int32 Spares[SpareCount] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};
+	int32 Worn[2] = {INDEX_NONE, INDEX_NONE};
+	FTransform InGrip[2];
 	int32 Spine[5] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};
 	int32 Chain[ChainLength] = {INDEX_NONE, INDEX_NONE, INDEX_NONE}; // Mesh joints, from the neck up
 	FTransform HeadUnbind = FTransform::Identity;

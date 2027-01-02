@@ -6,13 +6,14 @@
 #include "BoneContainer.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentMaterial.h"
 
 namespace
 {
 const TCHAR* const NeckChain[] = {TEXT("neck_01"), TEXT("neck_02"), TEXT("head")};
 const TCHAR* const SpineChain[] = {TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"),
-                                    TEXT("spine_05")};
+                                   TEXT("spine_05")};
 // Nothing is weighted to these. They carry things, so half of one clip and half of another would let a thing float.
 const TCHAR* const SpareNames[] = {TEXT("ik_hand_root"), TEXT("ik_hand_gun"), TEXT("ik_hand_l"), TEXT("ik_hand_r"),
                                    TEXT("interaction")};
@@ -85,7 +86,8 @@ void ShowEye(USkeletalMeshComponent& Mesh, const FFaceShapes& Shapes, const FMur
 void ShowShut(USkeletalMeshComponent& Mesh, double Blink)
 {
 	const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
-	const float Shown = Slots.IsValidIndex(MurimResidentMaterial::ShutSlot) ? Slots[MurimResidentMaterial::ShutSlot] : 0.0f;
+	const float Shown =
+	    Slots.IsValidIndex(MurimResidentMaterial::ShutSlot) ? Slots[MurimResidentMaterial::ShutSlot] : 0.0f;
 	const float Now = static_cast<float>(Blink);
 	const bool bEnd = Now == 0.0f || Now == 1.0f;
 	if (FMath::Abs(Now - Shown) > ShutStep || (bEnd && Now != Shown))
@@ -119,12 +121,22 @@ bool FMurimResidentAnimProxy::Prepare(const USkeletalMesh& Mesh, const FMurimRes
 	{
 		return false;
 	}
-	FTransform Bind = Joints.GetRefBonePose()[Head];
-	for (int32 Bone = Joints.GetParentIndex(Head); Bone != INDEX_NONE; Bone = Joints.GetParentIndex(Bone))
+	const auto Bind = [&Joints](int32 Start)
 	{
-		Bind = Bind * Joints.GetRefBonePose()[Bone];
+		FTransform At = FTransform::Identity;
+		for (int32 Bone = Start; Bone != INDEX_NONE; Bone = Joints.GetParentIndex(Bone))
+		{
+			At = At * Joints.GetRefBonePose()[Bone];
+		}
+		return At;
+	};
+	HeadUnbind = Bind(Head).Inverse();
+	Worn[0] = Joints.FindBoneIndex(TEXT("hand_l"));
+	Worn[1] = Joints.FindBoneIndex(TEXT("hand_r"));
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Worn); ++Index)
+	{
+		InGrip[Index] = Bind(Spares[2 + Index]).GetRelativeTransform(Bind(Worn[Index]));
 	}
-	HeadUnbind = Bind.Inverse();
 	Face.StanceMiddleCm = 0.5 * (LeftBindCm + RightBindCm);
 	return true;
 }
@@ -156,15 +168,33 @@ void FMurimResidentAnimProxy::ReadStance(const FTransform& Head)
 /** Spreads the turn over neck and head. Every joint keeps its place on the one below, so nothing else moves. */
 void FMurimResidentAnimProxy::TurnHead(FCompactPose& Pose) const
 {
-	const FQuat Whole = TurnFor(Face.StanceYawDeg, Face.StancePitchDeg, Gaze);
+	FQuat Whole = TurnFor(Face.StanceYawDeg, Face.StancePitchDeg, Gaze);
+	if (Body.LookAhead < 1.0)
+	{
+		// The bent head looks almost straight down at the tool. Yaw is undefined there.
+		Whole = FQuat::Slerp(FQuat::Identity, Whole, Body.LookAhead);
+	}
+	if (Body.PackPhase >= 0.0)
+	{
+		// Look to the rope before reaching. The head leads the shoulders on the way up too.
+		const double Frame = 80.0 * Body.PackPhase;
+		const double Look = FMath::SmoothStep(0.0, 12.0, Frame) * (1.0 - FMath::SmoothStep(35.0, 49.0, Frame));
+		Whole = FRotator(0.0, -18.0 * Look, -9.0 * Look).Quaternion() * Whole;
+	}
+	if (Body.OnBolster > 0.0)
+	{
+		// Ease the chin up and roll onto the side of the headcloth.
+		const FVector Rest = FVector(28, -23, 0) * FMath::DegreesToRadians(Body.OnBolster);
+		Whole = FQuat::MakeFromRotationVector(Rest) * Whole;
+	}
 	const FBoneContainer& Bones = Pose.GetBoneContainer();
 	double Share = 0.0;
 	for (int32 Link = 0; Link < ChainLength; ++Link)
 	{
 		Share += NeckShares[Link]; // A joint that is missing leaves its part to the next one up
-		const FCompactPoseBoneIndex Bone =
-		    Chain[Link] == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE)
-		                              : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Chain[Link]));
+		const FCompactPoseBoneIndex Bone = Chain[Link] == INDEX_NONE
+		                                       ? FCompactPoseBoneIndex(INDEX_NONE)
+		                                       : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Chain[Link]));
 		if (!Bone.IsValid())
 		{
 			continue;
@@ -266,16 +296,21 @@ void FMurimResidentAnimProxy::PlaceFeet(FCompactPose& Pose) const
 	Root.AddToTranslation(More);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		Rig.SolveLeg(Pose, Side, Body.Feet[Side], Component);
+		const bool bBed = !BedHandCm.IsZero();
+		if (bBed && (Body.Tuck[Side] > 0.0 || Body.LowerHeelsCm > 0.0))
+		{
+			Rig.TuckLeg(Pose, Side, Body.Tuck[Side], Body.LowerHeelsCm);
+		}
+		Rig.SolveLeg(Pose, Side, Body.Feet[Side], Component, bBed);
 	}
 	Rig.SolveArm(Pose, Reach);
 }
 
-/** Keep knees and sandals beside the table. Turn the five spine joints as in the seated clips.
- * The bowl and chopsticks use a separate IK chain rooted at the floor. Carry it with the chest. */
-void FMurimResidentAnimProxy::TurnToTable(FCompactPose& Pose) const
+/** Leave knees and sandals in place. Carry the separate IK chain for tools and dishes with the chest. */
+void FMurimResidentAnimProxy::TurnWithTools(FCompactPose& Pose) const
 {
-	if (FMath::IsNearlyZero(MealTurnDeg))
+	const double Turn = MealTurnDeg + Body.WorkTurnDeg;
+	if (FMath::IsNearlyZero(Turn))
 	{
 		return;
 	}
@@ -292,23 +327,31 @@ void FMurimResidentAnimProxy::TurnToTable(FCompactPose& Pose) const
 		return;
 	}
 	const FTransform Before = FMurimResidentRig::ComponentOf(Pose, Chest);
+	TurnSpine(Pose, Turn);
+	const FTransform Grasp = FMurimResidentRig::ComponentOf(Pose, Grip).GetRelativeTransform(Before);
+	const FTransform Parent = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Grip));
+	Pose[Grip] = (Grasp * FMurimResidentRig::ComponentOf(Pose, Chest)).GetRelativeTransform(Parent);
+}
+
+void FMurimResidentAnimProxy::TurnSpine(FCompactPose& Pose, double YawDeg) const
+{
+	const FBoneContainer& Bones = Pose.GetBoneContainer();
 	constexpr double Shares[] = {0.16, 0.22, 0.24, 0.22, 0.16};
 	double Share = 0.0;
 	for (int32 Link = 0; Link < UE_ARRAY_COUNT(Spine); ++Link)
 	{
 		Share += Shares[Link];
-		const FCompactPoseBoneIndex Bone = Find(Spine[Link]);
+		const FCompactPoseBoneIndex Bone = Spine[Link] == INDEX_NONE
+		                                       ? FCompactPoseBoneIndex(INDEX_NONE)
+		                                       : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Spine[Link]));
 		if (Bone.IsValid())
 		{
 			const FQuat Under = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Bone)).GetRotation();
-			const FQuat Turn = FRotator(0, MealTurnDeg * Share, 0).Quaternion();
+			const FQuat Turn = FRotator(0, YawDeg * Share, 0).Quaternion();
 			Pose[Bone].SetRotation((Under.Inverse() * Turn * Under * Pose[Bone].GetRotation()).GetNormalized());
 			Share = 0.0;
 		}
 	}
-	const FTransform Grasp = FMurimResidentRig::ComponentOf(Pose, Grip).GetRelativeTransform(Before);
-	const FTransform Parent = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Grip));
-	Pose[Grip] = (Grasp * FMurimResidentRig::ComponentOf(Pose, Chest)).GetRelativeTransform(Parent);
 }
 
 /** Slide a full-length broom through both fists until its lowest twig touches the same boards it
@@ -358,8 +401,8 @@ void FMurimResidentAnimProxy::HandleBroom(FCompactPose& Pose) const
 	{
 		return;
 	}
-	const double Grip = FMath::SmoothStep(0.0, 0.32, EdgeSec);
-	const double Lift = FMath::SmoothStep(0.32, 1.1, EdgeSec);
+	const double Grip = FMath::SmoothStep(0.0, FMurimResidentPlayer::BroomGripSec, EdgeSec);
+	const double Lift = FMath::SmoothStep(FMurimResidentPlayer::BroomGripSec, 1.1, EdgeSec);
 	const FTransform InHand = FMurimResidentRig::ComponentOf(Pose, Bone);
 	const FTransform Parked = Stored[1].GetRelativeTransform(Component);
 	FTransform InUse = InHand;
@@ -387,7 +430,15 @@ void FMurimResidentAnimProxy::HandleBroom(FCompactPose& Pose) const
 			Hold.AddToTranslation(Along * (-14.0 * (1.0 - Lift)));
 		}
 		const double Share = Hand == 1 ? Grip : FMath::SmoothStep(0.58, 0.95, Lift);
-		Rig.FollowGrip(Pose, Hand, InHand.Inverse() * Hold, Share);
+		FMurimResidentRig::FGripHint Hint{FVector::ZeroVector, 0.0};
+		if (Hand == 0 && Body.Fit == EMurimResidentFit::Silk)
+		{
+			// Lift the lower elbow clear of the shaft as the fingers close around it.
+			const double Out = FMath::Clamp((Share - 0.15) / 0.85, 0.0, 1.0);
+			Hint.Direction = FVector(1.0, 0.0, -0.1 - 1.5 * Along.Y);
+			Hint.Weight = Out * Out;
+		}
+		Rig.FollowGrip(Pose, Hand, InHand.Inverse() * Hold, Share, Hint);
 	}
 }
 
@@ -399,8 +450,15 @@ void FMurimResidentAnimProxy::ServeMeal(FCompactPose& Pose) const
 	{
 		Rig.FollowGrip(Pose, 0, FTransform(Serving.RestLeft), Body.AtStool);
 	}
-	if (Handoff != EMurimResidentMove::Eat || EdgeSec >= 1.1 || Spine[0] == INDEX_NONE)
+	constexpr double RaisedSec = 1.28;
+	if (Handoff != EMurimResidentMove::Eat || Spine[0] == INDEX_NONE)
 	{
+		return;
+	}
+	if (EdgeSec >= RaisedSec)
+	{
+		Rig.FollowGrip(Pose, 0, FTransform(-Serving.UnderBowlCm * FVector::UpVector), 1.0);
+		SkimRice(Pose);
 		return;
 	}
 	const FBoneContainer& Bones = Pose.GetBoneContainer();
@@ -409,8 +467,8 @@ void FMurimResidentAnimProxy::ServeMeal(FCompactPose& Pose) const
 	{
 		return;
 	}
-	const double Grip = FMath::SmoothStep(0.0, 0.4, EdgeSec);
-	const double Lift = FMath::SmoothStep(0.4, 1.1, EdgeSec);
+	const double Grip = FMath::SmoothStep(0.0, FMurimResidentPlayer::MealGripSec, EdgeSec);
+	const double Lift = FMath::SmoothStep(FMurimResidentPlayer::MealGripSec, RaisedSec, EdgeSec);
 	const double Lean = Grip * (1.0 - Lift);
 	const FTransform Pelvis = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Waist));
 	const FVector Hip = Pelvis.GetLocation();
@@ -433,6 +491,41 @@ void FMurimResidentAnimProxy::ServeMeal(FCompactPose& Pose) const
 		}
 	}
 	TakeDishes(Pose, Bend, Ahead, Grip, Lift);
+	if (Lift > 0.0)
+	{
+		SkimRice(Pose);
+	}
+}
+
+/** The two tips sit 15.5 cm along the shafts from the pinch. Let them dip into the rice
+ * near the middle but lift the wrist as they cross the lip, even when setting down. */
+void FMurimResidentAnimProxy::SkimRice(FCompactPose& Pose) const
+{
+	const FBoneContainer& Bones = Pose.GetBoneContainer();
+	if (Spares[2] == INDEX_NONE || Spares[3] == INDEX_NONE)
+	{
+		return;
+	}
+	const FCompactPoseBoneIndex Left = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Spares[2]));
+	const FCompactPoseBoneIndex Right = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Spares[3]));
+	if (!Left.IsValid() || !Right.IsValid())
+	{
+		return;
+	}
+	const FTransform Bowl = FTransform(ToJoint[0].Inverse()) * FMurimResidentRig::ComponentOf(Pose, Left);
+	const FTransform Sticks = FMurimResidentRig::ComponentOf(Pose, Right);
+	const FVector End = Sticks.TransformPosition(ToJoint[1].UnrotateVector(FVector(0, 15.5, 0)));
+	const FVector Tip = Bowl.InverseTransformPosition(End);
+	const double Radius = Tip.Size2D();
+	const double Near = (1.0 - FMath::SmoothStep(-3.0, 9.0, Tip.Z)) * (1.0 - FMath::SmoothStep(7.5, 13.0, Radius));
+	if (Near > 0.0)
+	{
+		const double Rim = FMath::SmoothStep(1.8, 5.0, Radius);
+		const FVector Rise = Bowl.TransformVector(FVector(0, 0, Near * (3.25 + 1.95 * Rim)));
+		const FTransform Parent = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Right));
+		Pose[Right].AddToTranslation(Parent.InverseTransformVector(Rise));
+		Rig.FollowGrip(Pose, 1, FTransform(Rise), 1.0);
+	}
 }
 
 void FMurimResidentAnimProxy::TakeDishes(FCompactPose& Pose, const FTransform& Bend, const FVector& Ahead, double Grip,
@@ -454,13 +547,18 @@ void FMurimResidentAnimProxy::TakeDishes(FCompactPose& Pose, const FTransform& B
 			continue;
 		}
 		const FTransform InHand = FMurimResidentRig::ComponentOf(Pose, Bone);
+		const bool bBowl = Side == 0;
+		const double Arc = 4.0 * Lift * (1.0 - Lift);
 		FTransform At;
 		At.Blend(Stored[Side].GetRelativeTransform(Component), InHand, Lift);
-		At.AddToTranslation(Up * (4.0 * 14.0 * Lift * (1.0 - Lift)));
+		// Bring the tips over the rim before turning them towards the rice.
+		const FVector& Path = Serving.OverTable;
+		const FVector DrawBack = Path.X * Ahead + Path.Y * Right + Path.Z * Up;
+		const FVector Over = bBowl ? FVector::ZeroVector : 9.0 * Up + 6.0 * Right;
+		At.AddToTranslation((DrawBack + Over) * Arc);
 		const FTransform Parent = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Bone));
 		Pose[Bone] = At.GetRelativeTransform(Parent);
 
-		const bool bBowl = Side == 0;
 		const double Tilt = FMath::DegreesToRadians(33.0);
 		const FQuat Wrist(Up, FMath::DegreesToRadians(Serving.WristDeg));
 		const FVector Pinch = FMath::Sin(Tilt) * Right + FMath::Cos(Tilt) * Up;
@@ -468,12 +566,15 @@ void FMurimResidentAnimProxy::TakeDishes(FCompactPose& Pose, const FTransform& B
 		                                : Wrist * FRotationMatrix::MakeFromXY(Pinch, Ahead).ToQuat();
 		const FVector Offset = bBowl ? Serving.Bowl : Serving.Sticks;
 		const FVector Rim = Offset.X * Ahead + Offset.Y * Right + Offset.Z * Up;
-		const FQuat Rotate = FQuat::Slerp(Orientation * ToJoint[Side], InHand.GetRotation(), Lift);
-		const FVector AtGrip = At.GetLocation() + Rim * (1.0 - Lift) + Up * (4.0 * Serving.Arc * (1.0 - Grip));
+		const FVector Roll = bBowl ? FVector::ZeroVector : Right;
+		const FQuat Rotate = FMurimResidentRig::TurnGrip(Orientation * ToJoint[Side], InHand.GetRotation(), Lift, Roll);
+		const double Drop = bBowl ? Serving.UnderBowlCm * FMath::SmoothStep(0.01, 0.25, Lift) * (1.0 + 0.55 * Arc)
+		                          : 0.45 * (1.0 - Lift) + 0.83 * Arc;
+		const FVector AtGrip = At.GetLocation() + Rim * (1.0 - Lift) + Up * (4.0 * Serving.Arc * (1.0 - Grip) - Drop);
 		const FTransform Motion = (InHand * Bend).Inverse() * FTransform(Rotate, AtGrip);
 		const FVector Outside = -0.25 * Ahead + (bBowl ? -Right : Right) + 0.8 * Up;
 		// Keep the loose sleeves outside the knees until the hands have come up.
-		Rig.FollowGrip(Pose, Side, Motion, Grip, {Outside, 0.9 * FMath::Pow(Lean, 0.65)});
+		Rig.FollowGrip(Pose, Side, Motion, Grip, {Outside, 0.9 * FMath::Pow(Lean, 0.65), Roll});
 	}
 }
 
@@ -481,7 +582,8 @@ void FMurimResidentAnimProxy::TakeDishes(FCompactPose& Pose, const FTransform& B
 void FMurimResidentAnimProxy::LiftCrate(FCompactPose& Pose) const
 {
 	const double Phase = Body.PackPhase;
-	if (Phase < 0.0 || Phase > 0.76 || Spares[1] == INDEX_NONE)
+	// The component switch at .76 uses the preceding evaluated pose on take-off.
+	if (Phase < 0.0 || Phase > 0.80 || Spares[1] == INDEX_NONE)
 	{
 		return;
 	}
@@ -502,15 +604,54 @@ void FMurimResidentAnimProxy::LiftCrate(FCompactPose& Pose) const
 		// the shoulder. Guide them forward around the jacket before settling against the chest.
 		const FVector Pivot(0.0, -17.0, 123.0);
 		const double Over = FMath::SmoothStep(47.0, 51.0, Frame);
-		const FQuat Tilt(FVector::XAxisVector, FMath::DegreesToRadians(2.0 * Over));
-		const double Ahead = Over * (0.1 + 2.5 * (1.0 - FMath::SmoothStep(51.0, 58.0, Frame)));
+		// The rigid prop settles toward the shape of the rope on the moving shoulder.
+		const double Settle = FMath::SmoothStep(54.0, 59.0, Frame);
+		const FQuat OverShoulder(FVector::XAxisVector, FMath::DegreesToRadians(2.0 * Over));
+		const FQuat Seated(FVector(2.0, -2.0, -1.0) / 3.0, FMath::DegreesToRadians(1.5));
+		const FQuat Tilt = FQuat::Slerp(OverShoulder, Seated, Settle);
+		const double Ahead = Over * (0.1 * (1.0 - Settle) + 2.5 * (1.0 - FMath::SmoothStep(51.0, 58.0, Frame)));
 		const FTransform Loose(Tilt, Pivot - Tilt.RotateVector(Pivot) + FVector(0, Ahead, 0));
 		Raised = CrateInGrip.Inverse() * Loose * CrateInGrip * Raised;
 	}
+	// Lift from above the wooden box. Swing it clear of the knee before rolling the weight
+	// over the shoulder. Pivot in crate space so the same arc works while setting it down.
+	const double Swing = FMath::SmoothStep(34.0, 44.0, Frame) - FMath::SmoothStep(44.0, 53.0, Frame);
+	const double Arc = FMath::SmoothStep(35.0, 46.0, Frame) - FMath::SmoothStep(46.0, 56.0, Frame);
+	const FVector Centre(0.5, -7.4, 129.1);
+	const FQuat Tip(FVector::XAxisVector, FMath::DegreesToRadians(32.0 * Swing));
+	const FTransform Heave(Tip, Centre - Tip.RotateVector(Centre));
+	Raised = CrateInGrip.Inverse() * Heave * CrateInGrip * Raised;
+	Raised.AddToTranslation(FVector(5.0, -10.0, -3.0) * Arc);
 	Pose[Pack] = Raised.GetRelativeTransform(Parent);
-	// Centre of the loop at the front of the crate in the first model's bind pose.
-	const FVector Loop = CrateInGrip.TransformPosition(FVector(-10.45, 17.14, 133.73));
-	Rig.TakeRope(Pose, Raised.TransformPosition(Loop), Frame);
+	const double Bend = FMath::SmoothStep(5.0, 20.0, Frame) * (1.0 - FMath::SmoothStep(36.0, 51.0, Frame));
+	TurnSpine(Pose, -10.0 * Bend);
+	Rig.TakeRope(Pose, CrateInGrip * Raised, Frame);
+}
+
+/** The held mesh and the vertices in the body have the same bind positions. Ease each
+ * carrier onto the joint that will be drawing the piece, in either direction. */
+void FMurimResidentAnimProxy::MatchGear(FCompactPose& Pose) const
+{
+	if (Body.HandOver <= 0.0)
+	{
+		return;
+	}
+	const FBoneContainer& Bones = Pose.GetBoneContainer();
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Worn); ++Index)
+	{
+		if (Worn[Index] == INDEX_NONE || Spares[2 + Index] == INDEX_NONE)
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex Joint = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Worn[Index]));
+		const FCompactPoseBoneIndex Grip = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Spares[2 + Index]));
+		if (Joint.IsValid() && Grip.IsValid())
+		{
+			const FTransform At = InGrip[Index] * FMurimResidentRig::ComponentOf(Pose, Joint);
+			const FTransform Parent = FMurimResidentRig::ComponentOf(Pose, Bones.GetParentBoneIndex(Grip));
+			Pose[Grip].BlendWith(At.GetRelativeTransform(Parent), Body.HandOver);
+		}
+	}
 }
 
 bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
@@ -518,15 +659,28 @@ bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
 	Output.ResetToRefPose();
 	PoseBody(Output);
 	PlaceFeet(Output.Pose);
-	TurnToTable(Output.Pose);
+	if ((Body.OnQuilt > 0.0 || Body.PalmLiftCm != 0.0) && !BedHandCm.IsZero())
+	{
+		const FVector Lift = Component.InverseTransformVector(FVector::UpVector * Body.PalmLiftCm);
+		Rig.BraceOnBed(Output.Pose, Component.InverseTransformPosition(BedHandCm), Body.OnQuilt, Lift);
+	}
+	TurnWithTools(Output.Pose);
+	if (Body.ThreadTiltDeg != 0.0)
+	{
+		Rig.InspectThread(Output.Pose, Body.ThreadTiltDeg);
+	}
+	if (Body.OnBolster > 0.0)
+	{
+		Rig.SettlePorter(Output.Pose, Body.OnBolster);
+	}
 	HandleBroom(Output.Pose);
 	ServeMeal(Output.Pose);
 	LiftCrate(Output.Pose);
+	MatchGear(Output.Pose);
 	const int32 HeadJoint = Chain[ChainLength - 1];
 	const FCompactPoseBoneIndex Head =
-	    HeadJoint == INDEX_NONE
-	        ? FCompactPoseBoneIndex(INDEX_NONE)
-	        : Output.Pose.GetBoneContainer().MakeCompactPoseIndex(FMeshPoseBoneIndex(HeadJoint));
+	    HeadJoint == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE)
+	                            : Output.Pose.GetBoneContainer().MakeCompactPoseIndex(FMeshPoseBoneIndex(HeadJoint));
 	if (Head.IsValid())
 	{
 		ReadStance(FMurimResidentRig::ComponentOf(Output.Pose, Head));
@@ -549,7 +703,8 @@ void FMurimResidentAnimProxy::PostUpdate(UAnimInstance* InAnimInstance) const
 		ShowShut(*Mesh, Level < 2 ? Face.Blink : 0.0);
 		// Let the surface take over missing stitch work and plate relief only on the reduced meshes.
 		const TArray<float>& Slots = Mesh->GetCustomPrimitiveData().Data;
-		const float Shown = Slots.IsValidIndex(MurimResidentMaterial::GarmentSlot) ? Slots[MurimResidentMaterial::GarmentSlot] : 0.0f;
+		const float Shown =
+		    Slots.IsValidIndex(MurimResidentMaterial::GarmentSlot) ? Slots[MurimResidentMaterial::GarmentSlot] : 0.0f;
 		if (Shown != static_cast<float>(Level))
 		{
 			Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::GarmentSlot, static_cast<float>(Level));

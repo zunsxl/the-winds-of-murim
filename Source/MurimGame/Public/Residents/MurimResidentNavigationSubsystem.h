@@ -82,6 +82,7 @@ private:
 		bool bCrossing = false;
 		bool bStopWhenClear = false;
 		bool bRetreat = false;
+		bool bLane = false;
 
 		const FVector& Target() const
 		{
@@ -91,7 +92,9 @@ private:
 
 	bool CanStart(const AMurimResidentActor* Walker) const;
 	int32 FindJoin(const FMurimFooting& Footing, const FVector& Feet, bool bDeparting) const;
+	bool CanFinishDirectly(const FMurimFooting& Footing, const FVector& Start, const FWalk& Walk) const;
 	bool Request(AMurimResidentActor& Walker, int32 Goal, const FVector& Destination);
+	void RecheckBlocked(const FMurimFooting& Footing, const FWalk* Current, FWalk& NewWalk) const;
 	bool Plan(const FMurimFooting& Footing, const FVector& Start, FWalk& Walk) const;
 	/** The hand comes to a closed leaf before it moves. False as soon as the door may open. */
 	bool ReachesForDoor(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
@@ -124,6 +127,9 @@ private:
 		double Seconds = 0.0;
 	};
 	static bool IsOnStairs(const FWalk& Walk);
+	bool JoinsNext(const FWalk& Walk) const;
+	bool FollowSurface(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, const FRotator& Facing,
+	                   double& Distance);
 	void TakeStep(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, const FPace& Frame);
 	void ReachWaypoint(AMurimResidentActor& Walker, FWalk& Walk);
 	void Wait(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing, double Seconds);

@@ -11,12 +11,12 @@
 #include "Residents/MurimResidentDev.h"
 #include "Residents/MurimResidentMaterial.h"
 #include "Residents/MurimResidentMoveData.h"
+#include "Residents/MurimResidentPlayer.h"
 #include "Residents/MurimResidentRig.h"
 
 /** What a resident does with their body, and the things that a clip carries apart from it. */
 namespace MurimResidentActorMoves
 {
-constexpr double MostCyclesPerSec = 1.2;
 // They are taken up exactly as they were set down, or they would jump into the hands. See GetClear.
 constexpr double NearThingsCm = 3.0;
 constexpr double NearThingsDeg = 3.0;
@@ -397,7 +397,8 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 	const EMurimResidentMove Wanted = GetGait();
 	const double Stride = Anim ? Anim->GetCycleCm(Moves.ClipFor(Wanted)) * Mesh->GetRelativeScale3D().Z : 0.0;
 	// Without load and tools another clip plays, but the frail stay slow and snow stays deep.
-	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Wanted, HasOwnLoad()), Stride * MostCyclesPerSec);
+	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Wanted, HasOwnLoad()),
+	                         Stride * FMurimResidentPlayer::MostCyclesPerSec);
 	if (bSnow && Wanted != EMurimResidentMove::Snow)
 	{
 		Pace *= SnowShare;
@@ -415,7 +416,7 @@ bool AMurimResidentActor::GetReadyToWalk()
 	return Do(Gait) && MurimResidentMoves::IsGait(Moves.GetMove()) && !Moves.IsBusy();
 }
 
-void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
+void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec, double StrideShare)
 {
 	UMurimResidentAnimInstance* Anim = GetAnim();
 	if (!Anim)
@@ -432,7 +433,7 @@ void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
 	{
 		Do(EMurimResidentMove::Idle);
 	}
-	Anim->SetWalkingSpeed(Speed);
+	Anim->SetWalkingSpeed(Speed, StrideShare);
 	// A stationary actor may be taking hold of gear. A skipped pose there attaches it to the previous hand pose.
 	Mesh->bEnableUpdateRateOptimizations =
 	    Speed == 0.0 && Mesh->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;

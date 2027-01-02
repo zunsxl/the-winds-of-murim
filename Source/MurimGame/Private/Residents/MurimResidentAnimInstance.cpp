@@ -287,9 +287,9 @@ bool UMurimResidentAnimInstance::IsBlending() const
 	return Player->IsBlending();
 }
 
-void UMurimResidentAnimInstance::SetWalkingSpeed(double SpeedCmPerSec)
+void UMurimResidentAnimInstance::SetWalkingSpeed(double SpeedCmPerSec, double StrideShare)
 {
-	Player->SetSpeed(FMath::IsFinite(SpeedCmPerSec) && SpeedCmPerSec > 0.0 ? SpeedCmPerSec : 0.0);
+	Player->SetSpeed(FMath::IsFinite(SpeedCmPerSec) && SpeedCmPerSec > 0.0 ? SpeedCmPerSec : 0.0, StrideShare);
 }
 
 void UMurimResidentAnimInstance::SetWayAhead(double InStopInCm, double InYawLeftDeg)
@@ -318,6 +318,21 @@ void UMurimResidentAnimInstance::FitMeal(const FMurimMealReach& Reach)
 	GetProxyOnGameThread<FMurimResidentAnimProxy>().Serving = Reach;
 }
 
+void UMurimResidentAnimInstance::FitBed(const FVector& BedHandCm)
+{
+	GetProxyOnGameThread<FMurimResidentAnimProxy>().BedHandCm = BedHandCm;
+}
+
+void UMurimResidentAnimInstance::SetLaneSeed(TOptional<uint64> Seed)
+{
+	Player->SetLaneSeed(Seed);
+}
+
+void UMurimResidentAnimInstance::PlantAtDestination()
+{
+	Player->PlantAtDestination();
+}
+
 void UMurimResidentAnimInstance::ReachFrom(EMurimResidentThing Thing, const FTransform& Place, const FTransform& InGrip)
 {
 	auto& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
@@ -329,6 +344,7 @@ void UMurimResidentAnimInstance::ReachFrom(EMurimResidentThing Thing, const FTra
 
 void UMurimResidentAnimInstance::SetHandoffTime(double SecondsFromEdge)
 {
+	Player->SetHandoffTime(SecondsFromEdge);
 	GetProxyOnGameThread<FMurimResidentAnimProxy>().EdgeSec = SecondsFromEdge;
 }
 
@@ -341,10 +357,22 @@ void UMurimResidentAnimInstance::FitBroom(const FQuat& InGrip, double Forward, d
 	Proxy.BrushRise[1] = Upper;
 }
 
+void UMurimResidentAnimInstance::FitHandwork(EMurimResidentFit Fit)
+{
+	Player->FitHandwork(Fit);
+}
+
 void UMurimResidentAnimInstance::FitCrate(const FTransform& InGrip)
 {
-	Player->FitCrate();
-	GetProxyOnGameThread<FMurimResidentAnimProxy>().CrateInGrip = InGrip;
+	Player->FitHandwork(EMurimResidentFit::Crate);
+	auto& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
+	Proxy.CrateInGrip = InGrip;
+	const auto* Clip = Player->Find(EMurimResidentMove::PutOn);
+	const auto* Mesh = GetSkelMeshComponent() ? GetSkelMeshComponent()->GetSkeletalMeshAsset() : nullptr;
+	if (Mesh && Clip && Clip->Sequence)
+	{
+		Proxy.Rig.FitCrate(*Mesh, *Clip->Sequence);
+	}
 }
 
 void UMurimResidentAnimInstance::SetSway(const FVector& GoalCm, double Seconds)
@@ -517,6 +545,25 @@ void UMurimResidentAnimInstance::ShowSlim(double Share01)
 	Slim01 = Share01;
 }
 
+/** The mender and the drier watch the pot and the thread in their hands. Sample
+ * the last evaluated pose, just like the eyes. Let the usual gaze model do the turn. */
+void UMurimResidentAnimInstance::FollowHands(FMurimResidentGazeInput& Input, const FMurimResidentFace& Face) const
+{
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	if (!Mesh || !Face.bPosed)
+	{
+		return;
+	}
+	static const FName Left(TEXT("middle_03_l"));
+	static const FName Right(TEXT("middle_03_r"));
+	Input = ReadInput(Face, 0.5 * (Mesh->GetSocketLocation(Left) + Mesh->GetSocketLocation(Right)));
+	// Look along the work even with the hands too close or low to focus on directly.
+	const double Yaw = FMath::FindDeltaAngleDegrees(Input.StanceYawDeg, Input.TargetYawDeg);
+	Input.TargetYawDeg = Input.StanceYawDeg + FMath::Clamp(Yaw, -14.0, 14.0);
+	Input.TargetPitchDeg = FMath::Clamp(Input.TargetPitchDeg, Input.StancePitchDeg - 22.0, Input.StancePitchDeg + 12.0);
+	Input.TargetCm = FMath::Max(Input.TargetCm, 60.0);
+}
+
 void UMurimResidentAnimInstance::StepFace(float DeltaSeconds)
 {
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
@@ -533,6 +580,10 @@ void UMurimResidentAnimInstance::StepFace(float DeltaSeconds)
 		return;
 	}
 #endif
+	if (!Input.bHasTarget && Player->WatchesHands())
+	{
+		FollowHands(Input, Proxy.GetFace());
+	}
 	const bool bAsleep = Player->GetMove() == EMurimResidentMove::Sleep;
 	Asleep01 = FMath::Clamp(Asleep01 + (bAsleep ? DeltaSeconds / DropOffSec : -DeltaSeconds / WakeSec), 0.0, 1.0);
 	Input.bHasTarget &= Asleep01 == 0.0;

@@ -14,6 +14,16 @@ enum class EMurimResidentThing : uint8;
 struct FMurimResidentClipSpec;
 struct FMurimResidentReach;
 
+/** Fittings for the clothes and tools used by the live households. */
+enum class EMurimResidentFit : uint8
+{
+	Ordinary,
+	Pot,
+	Silk,
+	Crate,
+	Thread
+};
+
 /** Adjust the seated reach for a particular setting. Grip offsets are cm towards the dishes,
  * to the diner's right and up. The resting hand adjustment is in mesh space. */
 struct FMurimMealReach
@@ -26,6 +36,8 @@ struct FMurimMealReach
 	FVector Sticks = FVector(-2.0, 1.0, 3.2);
 	FVector RestLeft = FVector::ZeroVector;
 	double Arc = 12.0;
+	double UnderBowlCm = 3.5;
+	FVector OverTable = FVector(-6, 0, 2);
 };
 
 /** Plays the body, keeps the soles where they stand and turns head, eyes and lids on top. No Blueprint graph. */
@@ -85,19 +97,23 @@ public:
 	/** The present clip has not taken over the whole body yet. */
 	bool IsBlending() const;
 	/** Of the ground below a gait. The clip runs by distance, not by time. */
-	void SetWalkingSpeed(double SpeedCmPerSec);
+	void SetWalkingSpeed(double SpeedCmPerSec, double StrideShare = 1.0);
 	/** What the pose needs to know ahead of time: where the body stops, or below 0, and how far it still turns. */
 	void SetWayAhead(double StopInCm, double YawLeftDeg);
 	void SetStepSeconds(double Seconds);
 	void SetSeatLift(double Cm);
 	/** While sitting sideways on a drum, turn the shoulders towards the table. */
 	void SetMealTurn(double YawDeg);
+	void SetLaneSeed(TOptional<uint64> Seed);
+	void PlantAtDestination();
 	void FitMeal(const FMurimMealReach& Reach);
+	void FitBed(const FVector& BedHandCm);
 	/** Position of the grasp joint while its dish or broom rests in the house. */
 	void ReachFrom(EMurimResidentThing Thing, const FTransform& Place, const FTransform& InGrip);
 	void SetHandoffTime(double SecondsFromEdge);
 	/** Reach forward to clear the face, sliding each grip along the shaft in centimetres. */
 	void FitBroom(const FQuat& InGrip, double Forward, double Upper, double Lower);
+	void FitHandwork(EMurimResidentFit Fit);
 	void FitCrate(const FTransform& InGrip);
 	void SetSway(const FVector& GoalCm, double Seconds);
 	FVector GetSway() const;
@@ -137,6 +153,7 @@ private:
 	void LeaveHero();
 
 	void StepFace(float DeltaSeconds);
+	void FollowHands(FMurimResidentGazeInput& Input, const FMurimResidentFace& Face) const;
 	void ShowSlim(double Share01);
 	/** Both hands in body space. */
 	bool ReadHands(EMurimResidentMove Move, double Share01, FVector (&OutCm)[2]) const;

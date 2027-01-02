@@ -5,6 +5,7 @@
 #include "Residents/MurimResidentRig.h"
 
 class UAnimSequence;
+enum class EMurimResidentFit : uint8;
 
 /** One clip of one person with what its feet do, read from the sequence when the clip is first played. */
 struct MURIMGAME_API FMurimResidentClip
@@ -60,15 +61,26 @@ public:
 		FMurimResidentFootPose Feet[2];
 		FVector ShiftCm = FVector::ZeroVector; // Of the whole body, world axes
 		double PackPhase = -1.0;               // From the floor to the shoulders, reversed when unloading
-		double AtStool = 0.0;                  // Adjust the resting hand as the hips settle onto the seat
+		double HandOver = 0.0;                 // Match loose hand tools to their worn pose at the cut
+		double LookAhead = 1.0;
+		double WorkTurnDeg = 0.0; // Move the hands and their tools with the shoulders
+		double AtStool = 0.0;     // Adjust the resting hand as the hips settle onto the seat
+		double OnQuilt = 0.0;
+		double PalmLiftCm = 0.0;
+		double LowerHeelsCm = 0.0;
+		double OnBolster = 0.0;
+		double ThreadTiltDeg = 0.0;
+		double Tuck[2] = {};
+		EMurimResidentFit Fit{};
 		bool bFeet = false;
 	};
 
 	void Configure(const FMurimResidentRig& InRig, const UAnimSequence* Stance, double StanceSec);
-	void FitCrate()
+	void FitHandwork(EMurimResidentFit Fit)
 	{
-		bWoodenCrate = true;
+		Outcome.Fit = Fit;
 	}
+	bool WatchesHands() const;
 	void SetClip(const FMurimResidentClipSpec& Spec, const UAnimSequence* Sequence);
 	void ForgetClip(EMurimResidentMove Move)
 	{
@@ -85,11 +97,24 @@ public:
 	double LengthOf(EMurimResidentMove Move) const;
 
 	void Play(EMurimResidentMove Move, double Sec);
+	static constexpr double MealGripSec = 0.52;
+	static constexpr double BroomGripSec = 0.32;
+	static constexpr double MostCyclesPerSec = 1.2;
+	void SetHandoffTime(double SecondsFromEdge);
+	void SetLaneSeed(TOptional<uint64> Seed)
+	{
+		LaneSeed = Seed;
+	}
+	void PlantAtDestination()
+	{
+		bSeat = true;
+	}
 	/** Back to the stance at once, feet and all. */
 	void Reset();
-	void SetSpeed(double CmPerSec)
+	void SetSpeed(double CmPerSec, double StrideShare = 1.0)
 	{
 		SpeedCm = CmPerSec;
+		WantedStride = FMath::IsFinite(StrideShare) ? FMath::Clamp(StrideShare, 0.5, 1.0) : 1.0;
 	}
 	double GetSpeed() const
 	{
@@ -128,7 +153,7 @@ public:
 	void KeepTime(double RuleSec, double DeltaSec);
 	bool IsBlending() const
 	{
-		return Layers.Num() > 1;
+		return Layers.Num() > 1 && Layers.Last().Blend01 < 1.0;
 	}
 	double GetGaitShare() const
 	{
@@ -152,14 +177,24 @@ private:
 		double Sec = 0.0;
 		double Blend01 = 1.0;
 		double BlendSec = 0.2;
+		TOptional<uint64> Rhythm;
+		uint64 Cycle = 0;
+		double Sample01 = -1.0;
+		double TurnDeg = 0.0;
+		double GripSec = 0.0;
+		double EdgeSec = 0.0;
 		bool bFresh = true; // Its first frame shows the moment it was asked for
+
+		void AdvanceCycle(double Length);
 	};
 
 	const FMurimResidentClip* Tracked(EMurimResidentMove Move);
+	void PrepareLaneLayer(FPlay& Layer, EMurimResidentMove Before) const;
 	double ShareOf(const FPlay& Layer, const FMurimResidentClip& Clip) const;
 	double PhaseToStart(const FMurimResidentClip& Gait) const;
 	void AdvanceLayers(double DeltaSec);
 	void SampleLayers();
+	void SampleHandover(EMurimResidentMove Move, const FMurimResidentClip& Clip, double Share);
 	void AdvanceSway(double DeltaSec);
 	/** Where the lean will be, as long as nothing else is asked. */
 	FVector SwayAfter(double Sec) const;
@@ -173,6 +208,7 @@ private:
 	TArray<FPlay, TInlineAllocator<5>> Layers;
 	FMurimResidentStepModel Steps;
 	FOutcome Outcome;
+	TOptional<uint64> LaneSeed;
 	FVector SwayCm = FVector::ZeroVector;
 	FVector SwayGoalCm = FVector::ZeroVector;
 	FVector SwaySpeed = FVector::ZeroVector;
@@ -182,8 +218,9 @@ private:
 	double SwaySec = 0.2;
 	double HeightScale = 1.0;
 	double SpeedCm = 0.0;
+	double WantedStride = 1.0;
+	double Stride = 1.0;
 	double Phase01 = 0.0;
 	double SeatLiftNow = 0.0;
 	bool bSeat = true; // The feet have to be put down anew
-	bool bWoodenCrate = false;
 };
