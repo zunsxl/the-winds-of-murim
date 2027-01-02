@@ -2,6 +2,8 @@
 
 1 January 2027 · PR [#131](https://github.com/zunsxl/the-winds-of-murim/pull/131) at `d7c32da41` · [Scope and cast](../../specs/v0.4.0.md#one-live-lane) · [Implementation](../../specs/v0.4.0-technical-spec.md#11-one-live-lane)
 
+The [second motion pass](motion.md) covers the later changes on this PR, the dawn-to-dawn traces, the remaining close-up limits and the new frame times. The figures below describe the first pass.
+
 **Where to follow them.** On the [Shuangjin plan](../../atlas/cities/shuangjin/plan/index.html), choose **5 · Terraces** and find **D5-21 · Family home** in the building register. The lane starts between this house and **D5-19 · Silk workshop**. At about 10 in the morning, look for Bai Shuying’s straw hat and fruit basket and Duan Wanshun’s wooden pack. Jin Baorong works inside and on the silk shop porch. Follow the steps towards D5-22 and D5-23 for Meng Shunfa with a pot and Qiu Xiue with a spool. The five people share four houses. Bai and Duan live together.
 
 In the development build, press **F9** to switch from the hero to the inspection camera. Press **T** near the chosen home and choose **Next Dawn**. They rise at different times between 05:00 and 05:20. Leave the clock running and follow the person through the next dawn. Hold **Alt** for finer movement indoors. If a door closes between you and the walker, aim at the door and press **E**. A day takes 36 real minutes. Passing time again deliberately cuts to the new stop under the fade. For a repeatable inspection view, the camera at `18030 -15320 3077` cm, yaw `-120`, pitch `-13` degrees, faces the two outdoor workers.
