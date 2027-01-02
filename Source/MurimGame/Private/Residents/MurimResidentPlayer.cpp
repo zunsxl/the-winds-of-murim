@@ -476,6 +476,16 @@ void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
 		// On stairs shorten the stride with the pace so the trailing foot need not
 		// cross two risers to catch up. Ease both the phase and the predicted landing.
 		const double Cycle = Top->Spec.CycleCm * HeightScale;
+		if (LaneSeed.IsSet())
+		{
+			// Sit into a step before the lower shoe lands. Allow for a kerb even on
+			// a route that takes a full stride. The outgoing layer keeps its last bend.
+			const double Rise = FMath::Abs(Steps.GetFoot(0).Print.PlaceCm.Z - Steps.GetFoot(1).Print.PlaceCm.Z);
+			const double Level =
+			    FMath::SmoothStep(0.65, 1.0, WantedStride) * (1.0 - FMath::SmoothStep(3.0, 10.0, Rise));
+			double& Amount = Layers.Last().LevelStride;
+			Amount = FMath::FInterpConstantTo(Amount, Level, DeltaSec, Level < Amount ? 5.0 : 2.5);
+		}
 		// Take small steps during a tight walking turn. With a full stride the hips
 		// can turn over a slow plant until the legs are crossed for almost a second.
 		const double Turn = LaneSeed.IsSet() ? FMath::Abs(YawRate) / 145.0 : 0.0;
@@ -632,9 +642,10 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 	{
 		Outcome.AtStool *= SeatShare(Height);
 	}
-	SeatLiftNow = Place.SeatLiftCm == 0.0 ? 0.0 : Place.SeatLiftCm * SeatShare(Height);
-	Out.Feet[0].HipCm.Z += SeatLiftNow;
-	Out.Feet[1].HipCm.Z += SeatLiftNow;
+	// Give the step solver the same lift as the pose. A long reach or a lower tread can take it back.
+	HipLiftCm += Place.SeatLiftCm == 0.0 ? 0.0 : Place.SeatLiftCm * SeatShare(Height);
+	Out.Feet[0].HipCm.Z += HipLiftCm;
+	Out.Feet[1].HipCm.Z += HipLiftCm;
 }
 
 bool FMurimResidentPlayer::WatchesHands() const
@@ -665,6 +676,7 @@ void FMurimResidentPlayer::SampleHandover(EMurimResidentMove Move, const FMurimR
 
 void FMurimResidentPlayer::SampleLayers()
 {
+	HipLiftCm = 0.0;
 	Outcome.Layers.Reset();
 	Outcome.PackPhase = -1.0;
 	Outcome.HandOver = 0.0;
@@ -698,6 +710,11 @@ void FMurimResidentPlayer::SampleLayers()
 		Outcome.AtStool = FMath::Lerp(Outcome.AtStool, Sitting, Weight);
 		if (LaneSeed.IsSet())
 		{
+			// Ease out of the crouch as the supporting leg takes the weight. Preserve the low
+			// walk on snow and the frail gait. The loaded walk starts with a deeper bend.
+			const bool bWalk = Layer.Move == EMurimResidentMove::Walk || Layer.Move == EMurimResidentMove::WalkBare;
+			const double Rise = Layer.Move == EMurimResidentMove::Loaded ? 0.047 : bWalk ? 0.026 : 0.0;
+			HipLiftCm = FMath::Lerp(HipLiftCm, Rise * Layer.LevelStride * Rig.GetShoe(0).LegCm * HeightScale, Weight);
 			BlendBedTurn(Outcome, Layer.Move, Share, Weight);
 			if (Outcome.Fit == EMurimResidentFit::Thread)
 			{
@@ -759,5 +776,5 @@ void FMurimResidentPlayer::Update(double DeltaSec, const FMurimResidentPlace& Pl
 	}
 	Outcome.Feet[0] = Steps.GetFoot(0);
 	Outcome.Feet[1] = Steps.GetFoot(1);
-	Outcome.ShiftCm = SwayCm + Steps.GetBodyShiftCm() + FVector(0.0, 0.0, SeatLiftNow);
+	Outcome.ShiftCm = SwayCm + Steps.GetBodyShiftCm() + FVector(0.0, 0.0, HipLiftCm);
 }

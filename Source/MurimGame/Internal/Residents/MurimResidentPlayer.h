@@ -185,6 +185,7 @@ private:
 		double TurnDeg = 0.0;
 		double GripSec = 0.0;
 		double EdgeSec = 0.0;
+		double LevelStride = 1.0;
 		bool bFresh = true; // Its first frame shows the moment it was asked for
 
 		void AdvanceCycle(double Length);
@@ -223,6 +224,6 @@ private:
 	double WantedStride = 1.0;
 	double Stride = 1.0;
 	double Phase01 = 0.0;
-	double SeatLiftNow = 0.0;
+	double HipLiftCm = 0.0;
 	bool bSeat = true; // The feet have to be put down anew
 };
