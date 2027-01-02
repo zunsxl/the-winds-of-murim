@@ -543,6 +543,10 @@
     "logSha256": "145cbed9a9d51dbf00c56a132c24f3e1cc530877282cf34d3cfb4e4027d0379c",
     "casesPassed": 14,
     "winterDay21": {
+      "backLoads": [
+        {"id": 17, "wornMeshChanges": 18, "peakMatchedVertexChangeCm": 5.53, "lifts": 9, "peakPickupCm": 1.18},
+        {"id": 173, "wornMeshChanges": 16, "peakMatchedVertexChangeCm": 3.42, "lifts": 8, "peakPickupCm": 0.35}
+      ],
       "hzCycle": [20, 40, 60, 80, 100, 120],
       "secondsPerRate": 15,
       "actors": [
