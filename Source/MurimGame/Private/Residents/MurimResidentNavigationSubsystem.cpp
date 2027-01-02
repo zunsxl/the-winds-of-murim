@@ -817,34 +817,70 @@ void UMurimResidentNavigationSubsystem::ReachWaypoint(AMurimResidentActor& Walke
 /** A little further along the route than the next point, so that the body turns into a corner and not after it. */
 FVector UMurimResidentNavigationSubsystem::HeadingOf(const FVector& Feet, const FWalk& Walk) const
 {
-	FVector From = Feet;
+	FVector Ahead = Feet;
 	double Left = MurimNavigation::LookAheadCm;
 	for (int32 Index = Walk.Next; Index < Walk.Legs.Num(); ++Index)
 	{
+		const FVector From = Ahead;
 		const FVector To = Index == Walk.Next ? Walk.Target() : Walk.Legs[Index].To;
 		const double Length = FVector::Dist2D(From, To);
-		const bool bLast = Index + 1 == Walk.Legs.Num() || Walk.Passing.IsSet();
-		const bool bDoor = !bLast && OpensLater(Walk.Legs[Index + 1]);
-		if (Length > Left || bLast || bDoor ||
-		    (Walk.bLane && MurimNavigation::Pivots(From, To, Walk.Legs[Index + 1].To)))
+		if (Length > Left)
 		{
-			const FVector Ahead = Length > Left ? From + (To - From) * (Left / Length) : To;
-			const FVector Way = (Ahead - Feet).GetSafeNormal2D();
-			// Round the stool with a side step. Start turning to the door as the last foot
-			// comes down, without cutting across the furniture or leaving the surveyed path.
-			if (Walk.bLane && bDoor && Length < Left && MurimNavigation::Pivots(From, To, Walk.Legs[Index + 1].To))
-			{
-				const FVector Through = Walk.Legs[Index + 1].To - To;
-				const double Turn = FMath::FindDeltaAngleDegrees((To - From).Rotation().Yaw, Through.Rotation().Yaw);
-				const double Ease = FMath::SmoothStep(0.0, MurimNavigation::LookAheadCm, Left - Length);
-				return Way.RotateAngleAxis(0.28 * Turn * Ease, FVector::UpVector);
-			}
-			return Way.IsZero() ? (Walk.Target() - Feet).GetSafeNormal2D() : Way;
+			Ahead = From + (To - From) * (Left / Length);
+			break;
+		}
+		Ahead = To;
+		if (Index + 1 == Walk.Legs.Num() || Walk.Passing.IsSet())
+		{
+			break;
+		}
+		const FLeg& Next = Walk.Legs[Index + 1];
+		if (OpensLater(Next) || (Walk.bLane && MurimNavigation::Pivots(From, To, Next.To)))
+		{
+			break;
 		}
 		Left -= Length;
+	}
+	const FVector Way = (Ahead - Feet).GetSafeNormal2D();
+	if (Way.IsZero())
+	{
+		return (Walk.Target() - Feet).GetSafeNormal2D();
+	}
+	const double Turn = Walk.bLane && !Walk.Passing.IsSet() ? LeadDoorTurn(Feet, Walk) : 0.0;
+	return Turn == 0.0 ? Way : Way.RotateAngleAxis(Turn, FVector::UpVector);
+}
+
+/** The last leg round a stool can be shorter than one shoe. Start turning a stride away
+ * and take the last step sideways. Only the facing changes. Keep to the surveyed floor. */
+double UMurimResidentNavigationSubsystem::LeadDoorTurn(FVector From, const FWalk& Walk) const
+{
+	constexpr double StrideCm = 80.0;
+	double Left = StrideCm;
+	for (int32 Index = Walk.Next; Index + 1 < Walk.Legs.Num(); ++Index)
+	{
+		const FVector To = Walk.Legs[Index].To;
+		Left -= FVector::Dist2D(From, To);
+		if (Left <= 0.0)
+		{
+			break;
+		}
+		const FLeg& Next = Walk.Legs[Index + 1];
+		if (MurimNavigation::Pivots(From, To, Next.To))
+		{
+			if (OpensLater(Next))
+			{
+				const double Turn = FMath::FindDeltaAngleDegrees((To - From).Rotation().Yaw, (Next.To - To).Rotation().Yaw);
+				return 0.5 * Turn * FMath::SmoothStep(0.0, StrideCm, Left);
+			}
+			break;
+		}
+		if (OpensLater(Next))
+		{
+			break;
+		}
 		From = To;
 	}
-	return (Walk.Target() - Feet).GetSafeNormal2D();
+	return 0.0;
 }
 
 /** The walker will have to wait in front of this leg. */

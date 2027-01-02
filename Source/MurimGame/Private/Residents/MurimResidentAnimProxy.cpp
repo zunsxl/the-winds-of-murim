@@ -671,9 +671,9 @@ bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
 		Rig.BraceOnBed(Output.Pose, Component.InverseTransformPosition(BedHandCm), Body.OnQuilt, Lift);
 	}
 	TurnWithTools(Output.Pose);
-	if (Body.ThreadTiltDeg != 0.0)
+	if (Body.ThreadTiltDeg != 0.0 || Body.ThreadDropCm != 0.0)
 	{
-		Rig.InspectThread(Output.Pose, Body.ThreadTiltDeg);
+		Rig.InspectThread(Output.Pose, Body.ThreadTiltDeg, Body.ThreadDropCm);
 	}
 	if (Body.OnBolster > 0.0)
 	{

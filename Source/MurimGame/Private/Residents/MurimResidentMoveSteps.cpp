@@ -409,7 +409,11 @@ void UMurimResidentMoveSubsystem::StepSeat(AMurimResidentActor& Person, FErrand&
 		                    Move == EMurimResidentMove::LieDown;
 		if (bShows && !Errand.bSeatShown)
 		{
-			Person.SetSeatTop(Errand.Seat->MiddleCm, Errand.Seat->HalfCm, Errand.Seat->YawDeg);
+			// The folded flax rises up to 1.7 mm above its surveyed plane. Clear the
+			// stitching with the cloth, leaving the body and the collision hull alone.
+			const FSeat& Seat = *Errand.Seat;
+			const double SeamCm = Seat.HullCm < Seat.TopCm ? 0.18 : 0.0;
+			Person.SetSeatTop(Seat.MiddleCm + FVector(0.0, 0.0, SeamCm), Seat.HalfCm, Seat.YawDeg);
 		}
 		Errand.bSeatShown = bShows;
 		Errand.bOnSeat = true;

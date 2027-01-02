@@ -103,6 +103,7 @@ private:
 	static bool TurnsBack(const AMurimResidentActor& Walker, FWalk& Walk, double TurnLeftDeg, double Seconds);
 	bool IsOpenedByOther(const AMurimResidentActor& Walker, int32 Link) const;
 	FVector HeadingOf(const FVector& Feet, const FWalk& Walk) const;
+	double LeadDoorTurn(FVector From, const FWalk& Walk) const;
 	bool OpensLater(const FLeg& Leg) const;
 	AMurimDoorActor* DoorOf(const FLeg& Leg) const;
 	/** The speed that still allows for the corners and stops ahead. OutStopCm is where they stand, below 0 if far off.

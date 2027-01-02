@@ -71,6 +71,7 @@ public:
 		double PalmLiftCm = 0.0;
 		double OnBolster = 0.0;
 		double ThreadTiltDeg = 0.0;
+		double ThreadDropCm = 0.0;
 		double Tuck[2] = {};
 		double LowerHeelCm[2] = {};
 		EMurimResidentFit Fit{};
@@ -195,6 +196,7 @@ private:
 	void PrepareLaneLayer(FPlay& Layer, EMurimResidentMove Before) const;
 	double ShareOf(const FPlay& Layer, const FMurimResidentClip& Clip) const;
 	double PhaseToStart(const FMurimResidentClip& Gait) const;
+	void AdvanceGait(double DeltaSec);
 	void AdvanceLayers(double DeltaSec);
 	void SampleLayers();
 	void SampleHandover(EMurimResidentMove Move, const FMurimResidentClip& Clip, double Share);

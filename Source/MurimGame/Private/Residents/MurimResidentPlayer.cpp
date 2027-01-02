@@ -117,6 +117,17 @@ double TiltThread(double Share)
 	       26.0 * FMath::SmoothStep(0.51, 0.76, Share) + 9.0 * FMath::SmoothStep(0.76, 0.96, Share);
 }
 
+void BlendThread(FMurimResidentPlayer::FOutcome& Body, EMurimResidentMove Move, double Share, double Weight)
+{
+	// Carry the thread below the working height. Let the hands counter the
+	// weight shift together so that the two ends stay in the fingers.
+	const bool bCarry = Move == EMurimResidentMove::Walk || Move == EMurimResidentMove::Snow;
+	const double Rock = bCarry ? 4.5 * FMath::Sin(Share * 2.0 * UE_DOUBLE_PI) : 0.0;
+	const double Tilt = Move == EMurimResidentMove::Work ? TiltThread(Share) : Rock;
+	Body.ThreadTiltDeg = FMath::Lerp(Body.ThreadTiltDeg, Tilt, Weight);
+	Body.ThreadDropCm = FMath::Lerp(Body.ThreadDropCm, bCarry ? 4.0 : 0.0, Weight);
+}
+
 double BlendFor(EMurimResidentMove From, EMurimResidentMove To)
 {
 	switch (To)
@@ -469,7 +480,7 @@ void FMurimResidentPlayer::FPlay::AdvanceCycle(double Length)
 	}
 }
 
-void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
+void FMurimResidentPlayer::AdvanceGait(double DeltaSec)
 {
 	if (const FMurimResidentClip* Top = Clips.Find(GetMove()); Top && Top->Spec.CycleCm > 0.0)
 	{
@@ -499,6 +510,11 @@ void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
 	{
 		Stride = 1.0;
 	}
+}
+
+void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
+{
+	AdvanceGait(DeltaSec);
 	for (int32 Index = 0; Index < Layers.Num(); ++Index)
 	{
 		FPlay& Layer = Layers[Index];
@@ -690,6 +706,7 @@ void FMurimResidentPlayer::SampleLayers()
 	Outcome.LowerHeelCm[0] = Outcome.LowerHeelCm[1] = 0.0;
 	Outcome.OnBolster = 0.0;
 	Outcome.ThreadTiltDeg = 0.0;
+	Outcome.ThreadDropCm = 0.0;
 	Outcome.Tuck[0] = Outcome.Tuck[1] = 0.0;
 	for (int32 Index = 0; Index < Layers.Num(); ++Index)
 	{
@@ -718,8 +735,7 @@ void FMurimResidentPlayer::SampleLayers()
 			BlendBedTurn(Outcome, Layer.Move, Share, Weight);
 			if (Outcome.Fit == EMurimResidentFit::Thread)
 			{
-				const double Tilt = Layer.Move == EMurimResidentMove::Work ? TiltThread(Share) : 0.0;
-				Outcome.ThreadTiltDeg = FMath::Lerp(Outcome.ThreadTiltDeg, Tilt, Weight);
+				BlendThread(Outcome, Layer.Move, Share, Weight);
 			}
 			if (Index == Layers.Num() - 1)
 			{

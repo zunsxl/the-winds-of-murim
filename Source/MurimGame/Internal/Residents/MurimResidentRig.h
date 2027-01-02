@@ -55,7 +55,7 @@ struct MURIMGAME_API FMurimResidentRig
 	void TakeRope(FCompactPose& Pose, const FTransform& Crate, double Frame) const;
 	void BraceOnBed(FCompactPose& Pose, const FVector& At, double Share, const FVector& Lift) const;
 	void SettlePorter(FCompactPose& Pose, double Share) const;
-	void InspectThread(FCompactPose& Pose, double AngleDeg) const;
+	void InspectThread(FCompactPose& Pose, double AngleDeg, double DropCm) const;
 	void TuckLeg(FCompactPose& Pose, int32 Side, double Share, double LowerHeelCm) const;
 	struct FGripHint
 	{

@@ -1581,7 +1581,7 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		TestTrue(TEXT("Shouldered the pack"), bShouldered);
 		AddInfo(FString::Printf(TEXT("Orchard arrival %.1f degrees to turn, hip travel %.2f cm"), TurnToLeaf,
 		                        HighHip - LowHip));
-		TestTrue(TEXT("Already turning to the door on arrival"), TurnToLeaf < 135.0);
+		TestTrue(TEXT("Already turning to the door on arrival"), TurnToLeaf < 100.0);
 		TestTrue(TEXT("Fully opened and closed"), bOpened && Door.IsFullyClosed());
 		AddInfo(
 		    FString::Printf(TEXT("Orchard motion spine %.1f cm/s, fastest ankle %.2f cm per 1/60 s, swing %.1f deg/s"),

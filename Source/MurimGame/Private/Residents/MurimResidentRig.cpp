@@ -511,7 +511,7 @@ void FMurimResidentRig::SettlePorter(FCompactPose& Pose, double Share) const
 }
 
 /** Rotate both wrists about one point so the strand stays taut and the sliding grip follows it. */
-void FMurimResidentRig::InspectThread(FCompactPose& Pose, double AngleDeg) const
+void FMurimResidentRig::InspectThread(FCompactPose& Pose, double AngleDeg, double DropCm) const
 {
 	FCompactPoseBoneIndex Hands[2] = {FCompactPoseBoneIndex(0), FCompactPoseBoneIndex(0)};
 	if (Find(Pose, {Arms[0][2], Arms[1][2]}, Hands))
@@ -519,7 +519,7 @@ void FMurimResidentRig::InspectThread(FCompactPose& Pose, double AngleDeg) const
 		const FVector Mid =
 		    0.5 * (ComponentOf(Pose, Hands[0]).GetLocation() + ComponentOf(Pose, Hands[1]).GetLocation());
 		const FQuat Tilt(FVector::YAxisVector, FMath::DegreesToRadians(AngleDeg));
-		const FTransform Motion(Tilt, Mid - Tilt.RotateVector(Mid));
+		const FTransform Motion(Tilt, Mid - Tilt.RotateVector(Mid) - FVector::UpVector * DropCm);
 		FollowGrip(Pose, 0, Motion, 1.0);
 		FollowGrip(Pose, 1, Motion, 1.0);
 	}
