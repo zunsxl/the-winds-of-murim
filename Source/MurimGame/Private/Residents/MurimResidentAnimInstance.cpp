@@ -408,6 +408,7 @@ void UMurimResidentAnimInstance::ResetWalk()
 	ShowSlim(0.0);
 	StopInCm = -1.0;
 	YawLeftDeg = 0.0;
+	DoorGlanceDeg = 0.0;
 	SeatLiftCm = 0.0;
 	StepSec = DeliveredStepSec;
 	Asleep01 = 0.0;
@@ -577,6 +578,15 @@ void UMurimResidentAnimInstance::StepFace(float DeltaSeconds)
 	const AMurimHeroCharacter* Seen = Hero.Get();
 	FMurimResidentGazeInput Input =
 	    ReadInput(Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
+	// Navigation renews this cue only on the side step. Let the head settle as the shoulders turn.
+	if (!Input.bHasTarget && DoorGlanceDeg != 0.0)
+	{
+		Input.bHasTarget = true;
+		Input.TargetYawDeg = Input.StanceYawDeg + FMath::Clamp(DoorGlanceDeg, -36.0, 36.0);
+		Input.TargetPitchDeg = Input.StancePitchDeg - 8.0;
+		Input.TargetCm = 120.0;
+	}
+	DoorGlanceDeg = 0.0;
 #if !UE_BUILD_SHIPPING
 	if (const MurimResidentDev::FFace Held = MurimResidentDev::GetFace(); Held.bHold)
 	{

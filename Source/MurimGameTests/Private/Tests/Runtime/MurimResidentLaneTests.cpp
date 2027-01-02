@@ -1487,6 +1487,7 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		double Palm = MAX_dbl;
 		double BeforePalm = MAX_dbl;
 		double ApproachYaw = Porter->GetActorRotation().Yaw;
+		double HeadLead = 0.0;
 		double TurnToLeaf = 0.0;
 		double PeakSpeed = 0;
 		double PeakSwing = 0;
@@ -1520,6 +1521,7 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 			if (bClosed && !bOpened && FVector::DistSquared2D(BeforeStep, Porter->GetActorLocation()) > 0.001)
 			{
 				ApproachYaw = Porter->GetActorRotation().Yaw;
+				HeadLead = Porter->GetAnim()->GetGaze().HeadYawDeg;
 			}
 			if (Porter->GetMoves().GetMove() == EMurimResidentMove::DoorPull)
 			{
@@ -1582,6 +1584,9 @@ bool FMurimLaneGateTest::RunTest(const FString&)
 		AddInfo(FString::Printf(TEXT("Orchard arrival %.1f degrees to turn, hip travel %.2f cm"), TurnToLeaf,
 		                        HighHip - LowHip));
 		TestTrue(TEXT("Already turning to the door on arrival"), TurnToLeaf < 100.0);
+		AddInfo(FString::Printf(TEXT("Orchard head lead on the last moving step %.1f degrees"), HeadLead));
+		TestTrue(TEXT("Looks to the right before turning at the door"), HeadLead > 12.0);
+		TestFalse(TEXT("Leaves the door behind after the crossing"), Porter->GetAnim()->GetGaze().bFollowsTarget);
 		TestTrue(TEXT("Fully opened and closed"), bOpened && Door.IsFullyClosed());
 		AddInfo(
 		    FString::Printf(TEXT("Orchard motion spine %.1f cm/s, fastest ankle %.2f cm per 1/60 s, swing %.1f deg/s"),

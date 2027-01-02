@@ -846,8 +846,7 @@ FVector UMurimResidentNavigationSubsystem::HeadingOf(const FVector& Feet, const 
 	{
 		return (Walk.Target() - Feet).GetSafeNormal2D();
 	}
-	const double Turn = Walk.bLane && !Walk.Passing.IsSet() ? LeadDoorTurn(Feet, Walk) : 0.0;
-	return Turn == 0.0 ? Way : Way.RotateAngleAxis(Turn, FVector::UpVector);
+	return Way;
 }
 
 /** The last leg round a stool can be shorter than one shoe. Start turning a stride away
@@ -1056,7 +1055,18 @@ FVector UMurimResidentNavigationSubsystem::HeadingAtDoor(AMurimResidentActor& Wa
 	bSideways = Door != nullptr;
 	if (!Door)
 	{
-		return HeadingOf(Walker.GetActorLocation(), Walk);
+		const FVector Feet = Walker.GetActorLocation();
+		const FVector Way = HeadingOf(Feet, Walk);
+		const double Turn = Walk.bLane && !Walk.Passing.IsSet() ? LeadDoorTurn(Feet, Walk) : 0.0;
+		if (Turn == 0.0)
+		{
+			return Way;
+		}
+		if (UMurimResidentAnimInstance* Anim = Walker.GetAnim())
+		{
+			Anim->GlanceAtDoor(Turn);
+		}
+		return Way.RotateAngleAxis(Turn, FVector::UpVector);
 	}
 	// From the leaf and not from the way to it, or the bundle comes too close.
 	const FVector Across = Door->GetActorRightVector();

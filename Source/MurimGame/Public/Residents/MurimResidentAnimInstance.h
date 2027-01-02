@@ -100,6 +100,11 @@ public:
 	void SetWalkingSpeed(double SpeedCmPerSec, double StrideShare = 1.0);
 	/** What the pose needs to know ahead of time: where the body stops, or below 0, and how far it still turns. */
 	void SetWayAhead(double StopInCm, double YawLeftDeg);
+	/** For this step only. The eyes lead the last stride around a tight corner to a closed door. */
+	void GlanceAtDoor(double TurnDeg)
+	{
+		DoorGlanceDeg = TurnDeg;
+	}
 	void SetStepSeconds(double Seconds);
 	void SetSeatLift(double Cm);
 	/** While sitting sideways on a drum, turn the shoulders towards the table. */
@@ -165,6 +170,7 @@ private:
 	double WalkCycleCm = 0.0;
 	double StopInCm = -1.0;
 	double YawLeftDeg = 0.0;
+	double DoorGlanceDeg = 0.0;
 	double StepSec = 0.30;
 	double UnposedSec = 0.0;
 	int32 UnposedFrames = 0;
