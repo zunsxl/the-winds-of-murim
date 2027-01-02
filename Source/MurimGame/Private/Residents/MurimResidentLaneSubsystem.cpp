@@ -522,7 +522,8 @@ void UMurimResidentLaneSubsystem::SetOrder(FStreet& Street, FResident& Row, cons
 	// Do not get out of bed at midnight, or make a second trip when already bound for this job.
 	if (Next.Place != Row.Order.Place || Next.Task != Row.Order.Task)
 	{
-		if (!bPlace && Row.Stage == EStage::Walking && Next.Place != Row.Order.Place)
+		if (!bPlace && Row.Stage == EStage::Walking && Next.Place != Row.Order.Place &&
+		    MurimEastTerrace::EnRoute(Street.Travel.GetState(Row.Person.Get())))
 		{
 			// Stop releases an unused door but finishes a committed crossing before turning back.
 			Street.Travel.Stop(Row.Person.Get());
@@ -700,18 +701,16 @@ void UMurimResidentLaneSubsystem::StepResident(FStreet& Street, FResident& Row, 
 	{
 		return;
 	}
-	// Stopping for a new order can leave the walker partway up the steps, still on
-	// the same side as home. Carry the reservation into an immediate return trip.
-	const int32 Interrupted = State == EMurimWalkState::Idle ? Row.Passage : 0;
-	Row.Passage = 0;
+	// A new order can leave the walker partway up the steps, still on the home side.
+	// Keep that passage through retries while the return destination is occupied.
+	if (State != EMurimWalkState::Idle || Row.Stage != EStage::Leaving)
+	{
+		Row.Passage = 0;
+	}
 	switch (Row.Stage)
 	{
 	case EStage::Leaving:
 		Leave(Street, Row);
-		if (Row.Stage == EStage::Walking && !Row.Passage)
-		{
-			Row.Passage = Interrupted;
-		}
 		break;
 	case EStage::Walking:
 		if (State != EMurimWalkState::Arrived)
@@ -828,7 +827,10 @@ void UMurimResidentLaneSubsystem::Leave(FStreet& Street, FResident& Row)
 	if (Street.Travel.WalkTo(Person, Row.Goal().Feet))
 	{
 		Row.Stage = EStage::Walking;
-		Row.Passage = PassageOf(Row);
+		if (!Row.Passage)
+		{
+			Row.Passage = PassageOf(Row);
+		}
 	}
 	else
 	{

@@ -376,8 +376,14 @@ void CheckTwoApproaches(FAutomationTestBase& Test, FStreet& City)
 	City.Person->SetActorLocation(Original);
 	City.Frames(1250);
 	Test.TestTrue(TEXT("Continues through the cleared approaches"), City.AtStop(19, EPlace::Visit, TEXT("ST-04a/8")));
+}
 
+void CheckInterruptedVisit(FAutomationTestBase& Test, FStreet& City, bool bDelayReturn)
+{
 	// The same obstruction lasts almost until supper. Do not complete a 38 m journey to a stale stop.
+	const FVector Original = City.Person->GetActorLocation();
+	const FVector Between(16220, -11776.15, 2447);
+	auto* Mender = City.Cast->FindResident(19);
 	City.At(3, 35500);
 	City.Person->SetActorLocation(Between);
 	City.Frames(2800);
@@ -388,6 +394,11 @@ void CheckTwoApproaches(FAutomationTestBase& Test, FStreet& City)
 	                  City.Lane->HoldsPassageForTest(19) &&
 	                  City.Travel->GetState(City.Cast->FindResident(19)) == EMurimWalkState::Walking);
 	const FVector Turn = Mender->GetActorLocation();
+	if (bDelayReturn)
+	{
+		// Occupy the measured approach to the dinner stool before the new walk is requested.
+		City.Person->SetActorLocation(FVector(16544.33, -11402.53, 2446.50));
+	}
 	double Farthest = 0;
 	bool bReturning = false;
 	for (int32 Frame = 0; Frame < 850; ++Frame)
@@ -400,6 +411,14 @@ void CheckTwoApproaches(FAutomationTestBase& Test, FStreet& City)
 			Test.AddInfo(FString::Printf(TEXT("Supper replaces the visit at %s"), *Here.ToString()));
 			Test.TestTrue(TEXT("Keeps the lower steps for the return before crossing the landing"),
 			              Here.Y > -12200 && City.Lane->HoldsPassageForTest(19));
+			if (bDelayReturn)
+			{
+				City.Frames(40);
+				Test.TestTrue(TEXT("Still waiting on the steps for a free place at supper"),
+				              City.Travel->GetState(Mender) == EMurimWalkState::Idle &&
+				                  City.Lane->HoldsPassageForTest(19));
+				City.Person->SetActorLocation(Original);
+			}
 		}
 		Farthest = FMath::Max(Farthest, FVector::Dist2D(Turn, Mender->GetActorLocation()));
 	}
@@ -407,6 +426,30 @@ void CheckTwoApproaches(FAutomationTestBase& Test, FStreet& City)
 	Test.TestTrue(*FString::Printf(TEXT("Turns for supper when the order changes (farthest %.1f cm)"), Farthest),
 	              Farthest < 1000 && City.Lane->CurrentOrder(19)->Place == EPlace::Table &&
 	                  City.Lane->IsAtAppointment(19));
+}
+
+void CheckArrivalAtDeadline(FAutomationTestBase& Test, FStreet& City)
+{
+	City.At(3, 35500);
+	auto* Mender = City.Cast->FindResident(19);
+	for (int32 Frame = 0; Frame < 400 && !City.Lane->HoldsPassageForTest(19); ++Frame)
+	{
+		City.Frames(1);
+	}
+	// Finish at the home porch just before the lane processes the new appointment.
+	Test.TestTrue(TEXT("Has an outbound reservation"), City.Lane->HoldsPassageForTest(19));
+	Test.TestTrue(TEXT("Can finish at the porch"), City.Travel->WalkToPlace(Mender, TEXT("D5-23_R1")));
+	for (int32 Frame = 0; Frame < 300 && City.Travel->GetState(Mender) != EMurimWalkState::Arrived; ++Frame)
+	{
+		City.Frames(1);
+	}
+	Test.TestTrue(TEXT("Arrived before the lane step"), City.Travel->GetState(Mender) == EMurimWalkState::Arrived &&
+	                                                   City.Lane->HoldsPassageForTest(19));
+	auto Clock = City.Time->GetClockModel();
+	Clock.AdvanceByTicks(38500 - Clock.GetTickInDay());
+	City.Lane->StepForTest(Clock, 20260101, 0.05);
+	Test.TestTrue(TEXT("A completed trip cannot reserve the steps for a local walk"),
+	              City.Lane->CurrentOrder(19)->Place == EPlace::Table && !City.Lane->HoldsPassageForTest(19));
 }
 
 void CheckResume(FAutomationTestBase& Test, FStreet& City)
@@ -499,6 +542,9 @@ bool FMurimLaneJumpTest::RunTest(const FString&)
 	CheckPause(*this, City);
 	CheckOccupiedJunction(*this, City);
 	CheckTwoApproaches(*this, City);
+	CheckInterruptedVisit(*this, City, false);
+	CheckInterruptedVisit(*this, City, true);
+	CheckArrivalAtDeadline(*this, City);
 	CheckResume(*this, City);
 	CheckCamera(*this, City);
 	CheckTitle(*this, City);

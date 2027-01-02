@@ -543,6 +543,13 @@
     "logSha256": "145cbed9a9d51dbf00c56a132c24f3e1cc530877282cf34d3cfb4e4027d0379c",
     "casesPassed": 14,
     "winterDay21": {
+      "handheld": [
+        {"id": 17, "hand": "right", "wornMeshChanges": 18, "peakMatchedVertexChangeCm": 2.22, "peakCmPer60HzFrame": 0.74},
+        {"id": 19, "hand": "left", "wornMeshChanges": 18, "peakMatchedVertexChangeCm": 5.45, "peakCmPer60HzFrame": 1.82},
+        {"id": 19, "hand": "right", "wornMeshChanges": 18, "peakMatchedVertexChangeCm": 7.69, "peakCmPer60HzFrame": 2.56},
+        {"id": 170, "hand": "left", "wornMeshChanges": 16, "peakMatchedVertexChangeCm": 5.48, "peakCmPer60HzFrame": 1.83},
+        {"id": 174, "hand": "right", "wornMeshChanges": 19, "peakMatchedVertexChangeCm": 2.9, "peakCmPer60HzFrame": 0.97}
+      ],
       "backLoads": [
         {"id": 17, "wornMeshChanges": 18, "peakMatchedVertexChangeCm": 5.53, "lifts": 9, "peakPickupCm": 1.18},
         {"id": 173, "wornMeshChanges": 16, "peakMatchedVertexChangeCm": 3.42, "lifts": 8, "peakPickupCm": 0.35}
